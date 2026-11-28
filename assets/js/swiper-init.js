@@ -11018,9 +11018,13 @@
 
         if (getDirectMediaRequest($gallery) && ($gallery.attr('data-mode') || 'gallery') === 'gallery') {
             // A gallery shows its grey tiles right away, like a Google Photos album, and
-            // fills them in once the direct URLs are known.
+            // fills them in once the direct URLs are known. It waits for that one request
+            // however long it takes (it has its own timeout) rather than DIRECT_MEDIA_WAIT_MS:
+            // giving up early would send every tile through its stable URL, one WordPress
+            // start each, and on a slow host they queue for 10-25 s. That is what a visitor
+            // saw when the album's URL map had expired and the request took 5-9 s.
             $gallery.data('jzsaDirectMediaDeferred', true);
-            whenDirectMediaReady($gallery, function() {
+            loadDirectMediaUrls(getDirectMediaRequest($gallery)).always(function() {
                 releaseDeferredGalleryMedia($gallery);
             });
             initializeGalleryMode(element);

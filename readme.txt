@@ -4,7 +4,7 @@ Tags: google-photos, icloud, gallery, album, embed
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 3.0.20
+Stable tag: 3.0.21
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -137,6 +137,9 @@ Optional. Used only when a WordPress administrator opens the Community page or c
 Contact: support@janzeman.com
 
 == Changelog ==
+
+= 3.0.21 =
+* Faster first load of iCloud galleries on slower hosting when the album was not viewed for a while. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
 
 = 3.0.20 =
 * Security: stricter URL check for photo metadata requests.
@@ -388,6 +391,9 @@ Contact: support@janzeman.com
 * Responsive design with touch gestures
 
 == Upgrade Notice ==
+
+= 3.0.21 =
+Faster first load of iCloud galleries on slower hosting.
 
 = 3.0.20 =
 Security fix. Update recommended.
