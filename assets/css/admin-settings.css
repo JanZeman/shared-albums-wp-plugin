@@ -1144,3 +1144,8 @@
 .jzsa-sample-links-actions .button {
     margin-right: 8px;
 }
+
+/* One-line pointer between Guide sections: align with the sections' inner padding. */
+.jzsa-cache-moved-notice {
+    margin: 0 24px 20px;
+}
