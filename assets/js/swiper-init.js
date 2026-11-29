@@ -4084,6 +4084,7 @@
         var carouselZoneFormats = config.carouselZoneFormats || null;
         var carouselTotalCount = parseInt(config.carouselTotalCount, 10) || photos.length || 0;
         var carouselAlbumTitle = config.carouselAlbumTitle || '';
+        var deferSrc = typeof config.deferSrc === 'function' ? !!config.deferSrc() : !!config.deferSrc;
         var html = '';
         photos.forEach(function(photo, index) {
             var globalIndex = getPhotoGlobalIndex(photo, index);
@@ -4149,9 +4150,13 @@
                     loadingAttr = ' loading="' + (index === eagerIndex ? 'eager' : 'lazy') + '" decoding="async"';
                 }
 
+                // A gallery's hidden viewer built while the gallery still waits for its direct
+                // URLs gets them with the tiles (releaseDeferredGalleryMedia); a stable URL here
+                // would cost a WordPress start per slide just when the site is busiest.
+                var srcAttr = deferSrc ? 'data-jzsa-src' : 'src';
                 html += '<div class="swiper-slide" data-carousel-photo-index="' + globalIndex + '" data-jzsa-global-index="' + globalIndex + '">' +
                     '<div class="swiper-zoom-container">' +
-                    '<img src="' + previewUrl + '" ' +
+                    '<img ' + srcAttr + '="' + (deferSrc ? baseUrl : previewUrl) + '" ' +
                     (baseUrl !== fullUrl ? 'data-full-src="' + fullUrl + '" ' : '') +
                     'alt="' + escapeHtml(altText) + '" class="jzsa-progressive-image"' + loadingAttr + ' decoding="async" referrerpolicy="no-referrer" />' +
                     '</div>' +
@@ -6898,7 +6903,12 @@
             carouselTotalCount: totalCount,
             carouselAlbumTitle: albumTitle,
             lazyHints: shouldUseLazyHints,
-            eagerIndex: initialSlide
+            eagerIndex: initialSlide,
+            // Asked each time slides are built: the gallery may have its URLs by then.
+            deferSrc: function() {
+                return $container.hasClass('jzsa-gallery-slideshow') &&
+                    !!$('#' + ($container.attr('id') || '').replace(/-slideshow$/, '')).data('jzsaDirectMediaDeferred');
+            }
         };
 
         function renderSwiperBootstrapSlides() {
