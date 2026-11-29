@@ -534,6 +534,14 @@ if ( ! function_exists( 'wp_schedule_single_event' ) ) {
         return true;
     }
 }
+if ( ! function_exists( 'wp_unschedule_hook' ) ) {
+    function wp_unschedule_hook( $hook ) {
+        $GLOBALS['jzsa_test_scheduled'] = array_values(
+            array_filter( $GLOBALS['jzsa_test_scheduled'] ?? array(), function ( $event ) use ( $hook ) { return $event['hook'] !== $hook; } )
+        );
+        return 0;
+    }
+}
 if ( ! function_exists( 'jzsa_get_frontend_i18n_strings' ) ) {
     function jzsa_get_frontend_i18n_strings() {
         return array(

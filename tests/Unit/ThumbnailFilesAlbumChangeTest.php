@@ -232,4 +232,19 @@ class ThumbnailFilesAlbumChangeTest extends TestCase {
 		$this->assertFalse( JZSA_Thumbnail_Files::can_store() );
 		unset( $GLOBALS['jzsa_test_filesystem_method'] );
 	}
+
+	public function test_deactivation_leaves_no_files_folder_or_scheduled_downloads(): void {
+		$this->store( 'A1' );
+		file_put_contents( $this->uploads . '/jzsa-thumbnails/index.php', "<?php\n" );
+		$GLOBALS['jzsa_test_scheduled'] = array(
+			array( 'time' => 1, 'hook' => JZSA_Thumbnail_Files::CRON_HOOK, 'args' => array( self::ALBUM ) ),
+			array( 'time' => 1, 'hook' => 'other_plugin_hook', 'args' => array() ),
+		);
+
+		JZSA_Thumbnail_Files::deactivate();
+
+		$this->assertDirectoryDoesNotExist( $this->uploads . '/jzsa-thumbnails' );
+		$this->assertSame( array( 'other_plugin_hook' ), array_column( $GLOBALS['jzsa_test_scheduled'], 'hook' ) );
+		$this->assertSame( '1', $GLOBALS['jzsa_test_options'][ JZSA_Thumbnail_Files::ENABLED_OPTION ] );
+	}
 }

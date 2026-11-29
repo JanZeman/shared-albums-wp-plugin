@@ -336,5 +336,7 @@ add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'jzsa_add_plug
 function jzsa_deactivate() {
 	// Clear all plugin transients on deactivation.
 	jzsa_clear_all_plugin_caches();
+	// Also remove the empty thumbnail folder and scheduled thumbnail downloads.
+	JZSA_Thumbnail_Files::deactivate();
 }
 register_deactivation_hook( __FILE__, 'jzsa_deactivate' );

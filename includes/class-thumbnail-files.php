@@ -391,6 +391,21 @@ class JZSA_Thumbnail_Files {
 	}
 
 	/**
+	 * Clean up when the plugin is deactivated: no stored files, no empty
+	 * folder, no scheduled downloads. Settings stay.
+	 */
+	public static function deactivate() {
+		self::clear_all();
+		$base = self::base();
+		$fs   = self::filesystem();
+		if ( null !== $base && null !== $fs && is_dir( $base['dir'] ) && ! self::list_dirs( $base['dir'] ) ) {
+			wp_delete_file( $base['dir'] . '/index.php' );
+			$fs->rmdir( $base['dir'] );
+		}
+		wp_unschedule_hook( self::CRON_HOOK );
+	}
+
+	/**
 	 * Disk use of the stored thumbnails, from the index.
 	 *
 	 * @return array{bytes:int,files:int,albums:int,limit:int}
