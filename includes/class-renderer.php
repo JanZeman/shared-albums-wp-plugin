@@ -705,7 +705,7 @@ class JZSA_Renderer {
 			'<p style="' . $text . '">%4$s</p>' .
 			'<p style="' . $text . ' margin-bottom: 4px; font-weight: 600;">%5$s</p>' .
 			'<ol style="' . $text . ' padding-left: 22px;">' .
-			'<li>%6$s</li><li>%7$s</li><li><a href="%8$s" style="color: #856404;">%9$s</a></li>' .
+			'<li>%6$s</li><li>%7$s</li><li><a href="%8$s" target="_blank" rel="noopener" style="color: #856404;">%9$s</a></li>' .
 			'</ol>' .
 			'<p style="' . $text . ' margin-bottom: 0;">%10$s</p>' .
 			'</div>',
@@ -753,7 +753,7 @@ class JZSA_Renderer {
 			'<div class="jzsa-warning" style="border: 2px solid #f0ad4e; border-radius: 4px; padding: 12px; margin: 8px; background: #fff9e6; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
 			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 13px; font-weight: 600;">%1$s %2$s</p>' .
 			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 12px;">%3$s %4$s</p>' .
-			'<p style="margin: 0; color: #856404; font-size: 12px;"><a href="%5$s" style="color: #856404;">%6$s</a> %7$s</p>' .
+			'<p style="margin: 0; color: #856404; font-size: 12px;"><a href="%5$s" target="_blank" rel="noopener" style="color: #856404;">%6$s</a> %7$s</p>' .
 			'</div>',
 			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
 			sprintf(

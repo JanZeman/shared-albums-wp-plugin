@@ -88,8 +88,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 								printf(
 									/* translators: 1: link to the Google Photos page, 2: link to the Apple iCloud page. */
 									esc_html__( 'Details: %1$s, %2$s.', 'janzeman-shared-albums-for-google-photos' ),
-									'<a href="' . esc_url( admin_url( 'admin.php?page=' . JZSA_Admin_Pages::GOOGLE_SOURCE_SLUG ) ) . '">' . esc_html__( 'Google Photos', 'janzeman-shared-albums-for-google-photos' ) . '</a>',
-									'<a href="' . esc_url( admin_url( 'admin.php?page=' . JZSA_Admin_Pages::ICLOUD_SOURCE_SLUG ) ) . '">' . esc_html__( 'Apple iCloud', 'janzeman-shared-albums-for-google-photos' ) . '</a>'
+									'<a href="' . esc_url( admin_url( 'admin.php?page=' . JZSA_Admin_Pages::GOOGLE_SOURCE_SLUG ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Google Photos', 'janzeman-shared-albums-for-google-photos' ) . '</a>',
+									'<a href="' . esc_url( admin_url( 'admin.php?page=' . JZSA_Admin_Pages::ICLOUD_SOURCE_SLUG ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Apple iCloud', 'janzeman-shared-albums-for-google-photos' ) . '</a>'
 								);
 								?><br><br><strong style="color: #d32f2f; font-size: 1.1em;">⚠️ IMPORTANT LIMITATION (Google Photos only): Google Photos limits descriptions to 100 characters. Longer descriptions are truncated. Use info-wrap="true" to allow wrapping if you have longer descriptions, but be aware of this hard limit from Google.</strong></td>
 								<td>Tūī bird, New Zealand</td>

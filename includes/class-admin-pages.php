@@ -299,7 +299,7 @@ class JZSA_Admin_Pages {
 			return;
 		}
 		?>
-		<p class="jzsa-help-text jzsa-cache-moved-notice"><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Plugin Cache section on the Settings page */ __( 'Looking for the cache buttons? Plugin Cache has moved to <a href="%s">Settings</a>.', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_settings_page_url() . '#jzsa-plugin-cache' ) ) ); ?></p>
+		<p class="jzsa-help-text jzsa-cache-moved-notice"><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Plugin Cache section on the Settings page */ __( 'Looking for the cache buttons? Plugin Cache has moved to <a href="%s" target="_blank" rel="noopener">Settings</a> (opens in a new tab).', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_settings_page_url() . '#jzsa-plugin-cache' ) ) ); ?></p>
 		<?php
 	}
 
@@ -750,37 +750,23 @@ class JZSA_Admin_Pages {
 	}
 
 	/**
-	 * Render the Shortcode Parameters reference block.
-	 *
-	 * @param bool $show_detached_link Whether to show the open-in-new-tab link.
+	 * Render the Shortcode Parameters reference block (Parameters page).
 	 */
-	private function render_shortcode_parameters_section( $show_detached_link = false ) {
+	private function render_shortcode_parameters_section() {
 		?>
 		<div class="jzsa-section">
 			<h2><?php esc_html_e( 'Shortcode Parameters', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
-			<?php if ( $show_detached_link ) : ?>
-				<p class="jzsa-help-text" style="margin-top: 0;">
-					<a href="<?php echo esc_url( self::get_shortcode_parameters_page_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Open this reference in a separate browser tab for faster reference and navigation.', 'janzeman-shared-albums-for-google-photos' ); ?></a>
-				</p>
-			<?php endif; ?>
 			<?php require JZSA_PLUGIN_DIR . 'includes/admin/reference-parameters.php'; ?>
 		</div>
 		<?php
 	}
 
 	/**
-	 * Render the Placeholders reference block.
-	 *
-	 * @param bool $show_detached_link Whether to show the open-in-new-tab link.
+	 * Render the Placeholders reference block (Placeholders page).
 	 */
-	private function render_placeholders_reference( $show_detached_link = false ) {
+	private function render_placeholders_reference() {
 		?>
 		<h3 style="margin-top: 28px;"><?php esc_html_e( 'What Goes in the Boxes: Placeholders', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-		<?php if ( $show_detached_link ) : ?>
-			<p class="jzsa-help-text" style="margin-top: 0;">
-				<a href="<?php echo esc_url( self::get_placeholders_page_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Open this reference in a separate browser tab for faster reference and navigation.', 'janzeman-shared-albums-for-google-photos' ); ?></a>
-			</p>
-		<?php endif; ?>
 		<?php require JZSA_PLUGIN_DIR . 'includes/admin/reference-placeholders.php'; ?>
 		<?php
 	}
@@ -2589,8 +2575,8 @@ class JZSA_Admin_Pages {
 							<h3><?php esc_html_e( 'Get the Album Link', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Share the album by link and copy the link. Each source page has the exact steps and the supported link formats:', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 							<ul class="jzsa-substeps">
-								<li><a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::GOOGLE_SOURCE_SLUG ) ); ?>"><?php esc_html_e( 'Google Photos', 'janzeman-shared-albums-for-google-photos' ); ?></a></li>
-								<li><a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::ICLOUD_SOURCE_SLUG ) ); ?>"><?php esc_html_e( 'Apple iCloud', 'janzeman-shared-albums-for-google-photos' ); ?></a></li>
+								<li><a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::GOOGLE_SOURCE_SLUG ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Google Photos', 'janzeman-shared-albums-for-google-photos' ); ?></a></li>
+								<li><a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::ICLOUD_SOURCE_SLUG ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Apple iCloud', 'janzeman-shared-albums-for-google-photos' ); ?></a></li>
 							</ul>
 						</div>
 					</div>
@@ -2622,7 +2608,10 @@ class JZSA_Admin_Pages {
 					</div>
 				</div>
 
-				<?php $this->render_shortcode_parameters_section( true ); ?>
+				<div class="jzsa-section">
+					<h2><?php esc_html_e( 'Shortcode Parameters', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
+					<p><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Parameters page */ __( 'Every parameter, with its values and default, is listed on the <a href="%s" target="_blank" rel="noopener">Parameters</a> page (opens in a new tab).', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_shortcode_parameters_page_url() ) ) ); ?></p>
+				</div>
 
 				<!-- Photo Info Overlay -->
 				<div class="jzsa-section jzsa-photo-info-section">
@@ -2649,7 +2638,8 @@ class JZSA_Admin_Pages {
 
 					<p style="margin-top: 16px;"><?php esc_html_e( 'Each box has an inline variant and a fullscreen variant. When the fullscreen variant is omitted, it inherits the inline value. You can show different content in fullscreen - for example, a short date inline and a full EXIF line in fullscreen.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 
-					<?php $this->render_placeholders_reference( true ); ?>
+					<h3 style="margin-top: 28px;"><?php esc_html_e( 'What Goes in the Boxes: Placeholders', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+					<p><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Placeholders page */ __( 'All placeholders, such as {date} or {camera}, are listed on the <a href="%s" target="_blank" rel="noopener">Placeholders</a> page (opens in a new tab).', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_placeholders_page_url() ) ) ); ?></p>
 
 					<h3 style="margin-top: 28px;"><?php esc_html_e( 'Example Shortcodes', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 
@@ -2936,7 +2926,7 @@ class JZSA_Admin_Pages {
 						<h3><?php esc_html_e( 'Changes Not Showing Up?', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<ul>
 							<li><?php esc_html_e( 'Save or update your post - the cache clears automatically.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
-							<li><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Plugin Cache section on the Settings page */ __( 'Still the old photos? Clear the album data in <a href="%s">Settings, Plugin Cache</a>.', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_settings_page_url() . '#jzsa-plugin-cache' ) ) ); ?></li>
+							<li><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Plugin Cache section on the Settings page */ __( 'Still the old photos? Clear the album data in <a href="%s" target="_blank" rel="noopener">Settings, Plugin Cache</a> (opens in a new tab).', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_settings_page_url() . '#jzsa-plugin-cache' ) ) ); ?></li>
 							<li><?php esc_html_e( 'If issues persist, try clearing your browser cache.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
 						</ul>
 					</div>
