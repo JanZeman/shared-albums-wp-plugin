@@ -278,4 +278,53 @@ class RendererGalleryTest extends TestCase {
         $this->assertStringContainsString( 'width: 900px', $html );
         $this->assertStringContainsString( 'max-width: 100%', $html );
     }
+
+    // -------------------------------------------------------------------------
+    // Early direct media request (iCloud)
+    // -------------------------------------------------------------------------
+
+    private function stable( string $id, string $rendition ): string {
+        return 'https://site.example/?' . http_build_query(
+            [ 'jzsa_media' => '1', 'album' => 'https://photos.icloud.com/shared/album/ABC', 'id' => $id, 'r' => $rendition ],
+            '',
+            '&',
+            PHP_QUERY_RFC3986
+        );
+    }
+
+    public function test_icloud_album_starts_the_direct_media_request_while_the_page_loads(): void {
+        $html = $this->render(
+            [
+                'photos' => [
+                    [ 'type' => 'image', 'preview' => $this->stable( 'P1', 'Original' ), 'full' => $this->stable( 'P1', 'Original' ), 'tile' => $this->stable( 'P1', 'JPEGThumb' ) ],
+                    [ 'type' => 'video', 'preview' => $this->stable( 'V1', 'JPEGMed' ), 'video' => $this->stable( 'V1', 'VidMed' ) ],
+                ],
+            ]
+        );
+
+        // Same key as getDirectMediaRequest() in swiper-init.js: album|sorted renditions, videos left out.
+        $this->assertStringContainsString( 'k="https://photos.icloud.com/shared/album/ABC|JPEGThumb,Original"', $html );
+        $this->assertStringContainsString( '"https://site.example/wp-admin/admin-ajax.php?action=jzsa_media_urls\u0026album=https%3A%2F%2Fphotos.icloud.com%2Fshared%2Falbum%2FABC\u0026r=JPEGThumb%2COriginal"', $html );
+        $this->assertStringContainsString( '<script id="jzsa-media-prefetch-', $html );
+    }
+
+    public function test_video_thumbnails_count_when_videos_open_in_the_viewer(): void {
+        $html = $this->render(
+            [
+                'gallery-video-inline' => false,
+                'lightbox-toggle'      => 'button',
+                'photos'               => [
+                    [ 'type' => 'video', 'preview' => $this->stable( 'V1', 'JPEGMed' ), 'video' => $this->stable( 'V1', 'VidMed' ) ],
+                ],
+            ]
+        );
+
+        $this->assertStringContainsString( '|JPEGMed"', $html );
+    }
+
+    public function test_google_album_needs_no_early_request(): void {
+        $html = $this->render( [ 'photos' => [ [ 'preview' => 'https://lh3.googleusercontent.com/a=w800', 'full' => 'https://lh3.googleusercontent.com/a=w1920' ] ] ] );
+
+        $this->assertStringNotContainsString( 'jzsa-media-prefetch', $html );
+    }
 }
