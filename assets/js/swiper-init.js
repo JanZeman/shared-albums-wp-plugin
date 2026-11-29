@@ -41,6 +41,7 @@
 	var DIRECT_MEDIA_MIN_TTL_S = 60;
 	var _directMediaByAlbum = {};
 	var _directMediaRequests = {};
+	var DIRECT_MEDIA_REQUEST_TIMEOUT_MS = 15000;
 	var _stableByDirectUrl = {};
 
 	function parseStableMediaUrl(url) {
@@ -113,7 +114,21 @@
 		return album && list.length ? { album: album, renditions: list } : null;
 	}
 
+	// Remember the direct URLs of one jzsa_media_urls answer.
+	function storeDirectMediaUrls(request, response, requestedAt) {
+		var data = response && response.success ? response.data : null;
+		var ttl = data ? parseInt(data.ttl, 10) : 0;
+		if (data && data.urls && typeof data.urls === 'object' && ttl >= DIRECT_MEDIA_MIN_TTL_S) {
+			// Count the lifetime from when the request started, to stay on the safe side.
+			var existing = _directMediaByAlbum[request.album];
+			var urls = existing && Date.now() < existing.validUntil ? $.extend(true, {}, existing.urls, data.urls) : data.urls;
+			_directMediaByAlbum[request.album] = { urls: urls, validUntil: requestedAt + ttl * 1000 };
+		}
+	}
+
 	// One request per album; resolves when the direct URLs are stored or the request failed.
+	// The album's inline script (render_media_prefetch_script() in PHP) usually started it
+	// already while the page was loading; then its answer is used instead of a new request.
 	function loadDirectMediaUrls(request) {
 		var key = request.album + '|' + request.renditions.join(',');
 		if (_directMediaRequests[key]) {
@@ -121,6 +136,20 @@
 		}
 		var deferred = $.Deferred();
 		_directMediaRequests[key] = deferred.promise();
+		var prefetched = window.jzsaMediaPrefetch = window.jzsaMediaPrefetch || {};
+		var early = prefetched[key];
+		if (early && early.p && typeof early.p.then === 'function') {
+			var timer = window.setTimeout(function() { deferred.resolve(); }, DIRECT_MEDIA_REQUEST_TIMEOUT_MS);
+			early.p.then(function(response) {
+				storeDirectMediaUrls(request, response, early.at);
+			}).then(null, function() {}).then(function() {
+				window.clearTimeout(timer);
+				deferred.resolve();
+			});
+			return _directMediaRequests[key];
+		}
+		// Tell an inline script that runs only now (moved by an optimizer) not to ask again.
+		prefetched[key] = prefetched[key] || { at: Date.now() };
 		if (typeof jzsaAjax === 'undefined' || !jzsaAjax.ajaxUrl) {
 			deferred.resolve();
 			return _directMediaRequests[key];
@@ -130,17 +159,10 @@
 			url: jzsaAjax.ajaxUrl,
 			type: 'GET',
 			dataType: 'json',
-			timeout: 15000,
+			timeout: DIRECT_MEDIA_REQUEST_TIMEOUT_MS,
 			data: { action: 'jzsa_media_urls', album: request.album, r: request.renditions.join(',') }
 		}).done(function(response) {
-			var data = response && response.success ? response.data : null;
-			var ttl = data ? parseInt(data.ttl, 10) : 0;
-			if (data && data.urls && typeof data.urls === 'object' && ttl >= DIRECT_MEDIA_MIN_TTL_S) {
-				// Count the lifetime from when the request started, to stay on the safe side.
-				var existing = _directMediaByAlbum[request.album];
-				var urls = existing && Date.now() < existing.validUntil ? $.extend(true, {}, existing.urls, data.urls) : data.urls;
-				_directMediaByAlbum[request.album] = { urls: urls, validUntil: requestedAt + ttl * 1000 };
-			}
+			storeDirectMediaUrls(request, response, requestedAt);
 		}).always(function() {
 			deferred.resolve();
 		});

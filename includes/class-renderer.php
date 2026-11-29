@@ -52,6 +52,7 @@ class JZSA_Renderer {
 		}
 
 		$html .= $this->render_album_texts( $config, 'top' ) . $this->render_album_more_link( $config, 'top' );
+		$html .= $this->render_media_prefetch_script( $config );
 
 		// Gallery mode: plain thumbnail gallery, no Swiper structure
 		if ( isset( $config['mode'] ) && 'gallery' === $config['mode'] ) {
@@ -63,6 +64,105 @@ class JZSA_Renderer {
 		$html .= $this->build_gallery_container( $gallery_id, $config );
 
 		return $html . $this->render_album_more_link( $config, 'bottom' ) . $this->render_album_texts( $config, 'bottom' );
+	}
+
+	/**
+	 * Ask for an iCloud album's direct photo URLs while the page is still loading.
+	 *
+	 * The album script asks for them only once it runs, which on a slow site with
+	 * deferred scripts is several seconds after the HTML arrived; when the album's
+	 * URL map has expired, that request itself takes several more. This small
+	 * script starts the same request right away and the album script picks up its
+	 * answer (see loadDirectMediaUrls() in swiper-init.js). It asks for exactly
+	 * what getDirectMediaRequest() there would, so both share one request.
+	 *
+	 * @param array $config Gallery configuration.
+	 * @return string Inline script, or '' when the album has no stable media URLs.
+	 */
+	private function render_media_prefetch_script( $config ) {
+		$request = $this->direct_media_request( $config );
+		if ( null === $request ) {
+			return '';
+		}
+
+		$key = $request['album'] . '|' . implode( ',', $request['renditions'] );
+		$url = admin_url( 'admin-ajax.php' ) . '?action=jzsa_media_urls&album=' . rawurlencode( $request['album'] ) . '&r=' . rawurlencode( implode( ',', $request['renditions'] ) );
+		$flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES;
+
+		return sprintf(
+			'<script id="jzsa-media-prefetch-%1$s">(function(w){var s=w.jzsaMediaPrefetch=w.jzsaMediaPrefetch||{},k=%2$s;if(s[k]||!w.fetch){return;}s[k]={at:Date.now(),p:w.fetch(%3$s,{credentials:"same-origin"}).then(function(r){return r.json();})};})(window);</script>',
+			esc_attr( substr( md5( $key ), 0, 8 ) ),
+			wp_json_encode( $key, $flags ),
+			wp_json_encode( $url, $flags )
+		);
+	}
+
+	/**
+	 * Album and renditions the album script will ask direct URLs for.
+	 *
+	 * Mirrors getDirectMediaRequest() in swiper-init.js: the preview (or full),
+	 * thumb and tile of every item, videos only when they show as plain thumbnails.
+	 *
+	 * @param array $config Gallery configuration.
+	 * @return array|null album, renditions (sorted); null when there is nothing to ask for.
+	 */
+	private function direct_media_request( $config ) {
+		if ( empty( $config['photos'] ) || ! is_array( $config['photos'] ) ) {
+			return null;
+		}
+
+		$video_thumbs_are_images = isset( $config['mode'] ) && 'gallery' === $config['mode'] && ! $this->effective_gallery_video_inline( $config );
+		$album                   = '';
+		$renditions              = array();
+		foreach ( $config['photos'] as $photo ) {
+			if ( ! is_array( $photo ) || ( isset( $photo['type'] ) && 'video' === $photo['type'] && ! $video_thumbs_are_images ) ) {
+				continue;
+			}
+			$main = ! empty( $photo['preview'] ) ? $photo['preview'] : ( $photo['full'] ?? '' );
+			foreach ( array( $main, $photo['thumb'] ?? '', $photo['tile'] ?? '' ) as $url ) {
+				$parsed = $this->parse_stable_media_url( $url );
+				if ( null !== $parsed && ( '' === $album || $parsed['album'] === $album ) ) {
+					$album                            = $parsed['album'];
+					$renditions[ $parsed['rendition'] ] = true;
+				}
+			}
+		}
+		if ( '' === $album || empty( $renditions ) ) {
+			return null;
+		}
+
+		$renditions = array_keys( $renditions );
+		sort( $renditions, SORT_STRING );
+
+		return array(
+			'album'      => $album,
+			'renditions' => $renditions,
+		);
+	}
+
+	/**
+	 * Album and rendition of a stable media URL (?jzsa_media=1), like parseStableMediaUrl() in swiper-init.js.
+	 *
+	 * @param mixed $url URL.
+	 * @return array|null album, rendition.
+	 */
+	private function parse_stable_media_url( $url ) {
+		if ( ! is_string( $url ) || false === strpos( $url, 'jzsa_media=1' ) ) {
+			return null;
+		}
+		$query = wp_parse_url( $url, PHP_URL_QUERY );
+		if ( ! is_string( $query ) ) {
+			return null;
+		}
+		parse_str( $query, $params );
+		if ( ! isset( $params['jzsa_media'] ) || '1' !== $params['jzsa_media'] || empty( $params['album'] ) || empty( $params['id'] ) || empty( $params['r'] ) || ! is_string( $params['album'] ) || ! is_string( $params['r'] ) ) {
+			return null;
+		}
+
+		return array(
+			'album'     => $params['album'],
+			'rendition' => $params['r'],
+		);
 	}
 
 	/**

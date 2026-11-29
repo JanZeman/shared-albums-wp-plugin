@@ -316,6 +316,7 @@ class JZSA_Shared_Albums {
 			array(
 				preg_quote( $this->get_plugin_dir_name(), '#' ),
 				'jzsa-init-js',
+				'jzsa-media-prefetch',
 				'jquery-core-js',
 				'jquery-migrate-js',
 				'/jquery-?[0-9.]*(\.min|\.slim|\.slim\.min)?\.js',
