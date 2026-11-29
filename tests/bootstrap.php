@@ -166,7 +166,11 @@ if ( ! function_exists( 'wp_kses_post' ) ) {
     function wp_kses_post( $data ) { return $data; }
 }
 if ( ! function_exists( 'current_user_can' ) ) {
-    function current_user_can( $capability ) { return $GLOBALS['jzsa_test_current_user_can'] ?? false; }
+    function current_user_can( $capability ) {
+        // true/false for every capability, or capability => bool for a specific role.
+        $can = $GLOBALS['jzsa_test_current_user_can'] ?? false;
+        return is_array( $can ) ? ! empty( $can[ $capability ] ) : $can;
+    }
 }
 if ( ! function_exists( 'is_user_logged_in' ) ) {
     function is_user_logged_in() { return $GLOBALS['jzsa_test_is_user_logged_in'] ?? false; }
@@ -483,7 +487,7 @@ if ( ! defined( 'FS_CHMOD_FILE' ) ) {
     define( 'FS_CHMOD_FILE', 0644 );
 }
 if ( ! function_exists( 'get_filesystem_method' ) ) {
-    function get_filesystem_method() { return 'direct'; }
+    function get_filesystem_method() { return $GLOBALS['jzsa_test_filesystem_method'] ?? 'direct'; }
 }
 if ( ! class_exists( 'JZSA_Test_Filesystem' ) ) {
     // Minimal WP_Filesystem_Direct stand-in: real files in the temp upload dir.

@@ -1149,3 +1149,7 @@
 .jzsa-cache-moved-notice {
     margin: 0 24px 20px;
 }
+
+.jzsa-thumbnail-files-warning {
+    color: #b32d2e;
+}

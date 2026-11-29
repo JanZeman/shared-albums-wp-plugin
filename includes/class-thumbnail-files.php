@@ -143,6 +143,15 @@ class JZSA_Thumbnail_Files {
 	}
 
 	/**
+	 * Whether this site can store files: an uploads folder WordPress may write to directly.
+	 *
+	 * @return bool
+	 */
+	public static function can_store() {
+		return null !== self::base() && null !== self::filesystem();
+	}
+
+	/**
 	 * Note that an album was shown; ask for a background download when files are missing.
 	 *
 	 * @param string $album_url Album URL.
@@ -527,9 +536,12 @@ class JZSA_Thumbnail_Files {
 			'connect_timeout'  => 10,
 			'follow_redirects' => false,
 		);
-		if ( class_exists( '\WpOrg\Requests\Requests' ) ) {
+		// Parallel downloads go around the WordPress HTTP API, so a site that must use
+		// a proxy (WP_PROXY_HOST) downloads one by one through it instead.
+		$use_proxy = defined( 'WP_PROXY_HOST' ) && '' !== (string) WP_PROXY_HOST;
+		if ( ! $use_proxy && class_exists( '\WpOrg\Requests\Requests' ) ) {
 			$responses = \WpOrg\Requests\Requests::request_multiple( $requests, $options );
-		} elseif ( class_exists( 'Requests' ) ) {
+		} elseif ( ! $use_proxy && class_exists( 'Requests' ) ) {
 			$responses = \Requests::request_multiple( $requests, $options );
 		} else {
 			$responses = array();

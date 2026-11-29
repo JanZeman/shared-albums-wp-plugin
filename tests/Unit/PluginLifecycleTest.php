@@ -107,4 +107,13 @@ class PluginLifecycleTest extends TestCase {
 		jzsa_activate();
 		$this->assertFalse( get_option( JZSA_CACHE_MOVED_NOTICE_OPTION, false ), 'reactivation on 3.0.23' );
 	}
+
+	public function test_updates_and_activation_keep_the_stored_thumbnail_files(): void {
+		update_option( JZSA_VERSION_OPTION, '3.0.20' );
+		jzsa_maybe_run_version_migration();
+		jzsa_activate();
+
+		$this->assertSame( array( 'album_data', 'album', 'photo_meta', 'album_data', 'album', 'photo_meta' ), $GLOBALS['jzsa_test_clear_cache_calls'] );
+		$this->assertNotContains( 'all', $GLOBALS['jzsa_test_clear_cache_calls'] );
+	}
 }

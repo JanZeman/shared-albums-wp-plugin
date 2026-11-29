@@ -197,4 +197,39 @@ class ThumbnailFilesAlbumChangeTest extends TestCase {
 		$this->assertCount( 1, $this->downloads() );
 		$this->assertSame( array( array( self::PAGE_ID ) ), $this->purged_pages() );
 	}
+
+	public function test_playground_previews_do_not_store_thumbnail_files(): void {
+		$items        = $this->icloud_items();
+		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
+		$reflection   = new ReflectionClass( $orchestrator );
+		$reflection->getProperty( 'rendering_admin_preview' )->setValue( $orchestrator, true );
+		$this->store( 'A1' );
+
+		$photos = $reflection->getMethod( 'prepare_photo_urls' )->invoke( $orchestrator, $items, 1920, 1080, 800, 600 );
+
+		$this->assertStringNotContainsString( 'jzsa-thumbnails', $photos[0]['tile'] );
+		$this->assertSame( array(), $GLOBALS['jzsa_test_scheduled'] );
+	}
+
+	public function test_sites_that_cannot_write_files_directly_are_told_so(): void {
+		$GLOBALS['jzsa_test_current_user_can'] = true;
+		$admin                                 = new \JZSA_Admin_Pages();
+		$render                                = ( new ReflectionClass( $admin ) )->getMethod( 'render_thumbnail_files_setting' );
+
+		ob_start();
+		$render->invoke( $admin );
+		$this->assertStringNotContainsString( 'This site cannot store the files', ob_get_clean() );
+
+		$GLOBALS['wp_filesystem']               = null;
+		$GLOBALS['jzsa_test_filesystem_method'] = 'ftpext';
+		ob_start();
+		$render->invoke( $admin );
+		$html = ob_get_clean();
+		unset( $GLOBALS['jzsa_test_filesystem_method'], $GLOBALS['jzsa_test_current_user_can'] );
+
+		$this->assertStringContainsString( 'This site cannot store the files', $html );
+		$GLOBALS['jzsa_test_filesystem_method'] = 'ftpext';
+		$this->assertFalse( JZSA_Thumbnail_Files::can_store() );
+		unset( $GLOBALS['jzsa_test_filesystem_method'] );
+	}
 }

@@ -337,19 +337,26 @@ class JZSA_Admin_Pages {
 	 * The Thumbnail files setting (Settings page only).
 	 */
 	private function render_thumbnail_files_setting() {
-		$enabled = JZSA_Thumbnail_Files::is_enabled();
-		$limit   = JZSA_Thumbnail_Files::get_limit_mb();
+		$enabled  = JZSA_Thumbnail_Files::is_enabled();
+		$limit    = JZSA_Thumbnail_Files::get_limit_mb();
+		$can_edit = current_user_can( 'manage_options' );
 		?>
 		<div class="jzsa-thumbnail-files-setting">
 			<h3><?php esc_html_e( 'Thumbnail Files for iCloud Albums', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 			<p><?php esc_html_e( 'Apple\'s photo links expire after about 15 minutes. When nobody has opened an iCloud album for that long, the first visitor waits until WordPress gets new links from Apple, which can take 5 to 10 seconds on slower hosting. With this setting on, the plugin also stores the small thumbnail of every iCloud photo on this site (about 100 KB each), so galleries show their thumbnails right away. Sharper versions for high-resolution screens and the viewer still come from iCloud. Google Photos albums do not need this.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-			<label><input type="checkbox" id="jzsa-thumbnail-files-enabled" <?php checked( $enabled ); ?>> <?php esc_html_e( 'Store thumbnails of iCloud albums on this site', 'janzeman-shared-albums-for-google-photos' ); ?></label>
+			<label><input type="checkbox" id="jzsa-thumbnail-files-enabled" <?php checked( $enabled ); ?> <?php disabled( ! $can_edit ); ?>> <?php esc_html_e( 'Store thumbnails of iCloud albums on this site', 'janzeman-shared-albums-for-google-photos' ); ?></label>
 			<p>
 				<label for="jzsa-thumbnail-files-limit"><?php esc_html_e( 'Size limit', 'janzeman-shared-albums-for-google-photos' ); ?></label>
-				<input type="number" id="jzsa-thumbnail-files-limit" class="small-text" min="<?php echo esc_attr( JZSA_Thumbnail_Files::MIN_LIMIT_MB ); ?>" max="<?php echo esc_attr( JZSA_Thumbnail_Files::MAX_LIMIT_MB ); ?>" step="10" value="<?php echo esc_attr( $limit ); ?>"> MB
-				<button type="button" class="button" id="jzsa-thumbnail-files-save"><?php esc_html_e( 'Save', 'janzeman-shared-albums-for-google-photos' ); ?></button>
+				<input type="number" id="jzsa-thumbnail-files-limit" class="small-text" min="<?php echo esc_attr( JZSA_Thumbnail_Files::MIN_LIMIT_MB ); ?>" max="<?php echo esc_attr( JZSA_Thumbnail_Files::MAX_LIMIT_MB ); ?>" step="10" value="<?php echo esc_attr( $limit ); ?>" <?php disabled( ! $can_edit ); ?>> MB
+				<button type="button" class="button" id="jzsa-thumbnail-files-save" <?php disabled( ! $can_edit ); ?>><?php esc_html_e( 'Save', 'janzeman-shared-albums-for-google-photos' ); ?></button>
 				<span id="jzsa-thumbnail-files-status" aria-live="polite"></span>
 			</p>
+			<?php if ( ! $can_edit ) : ?>
+				<p><em><?php esc_html_e( 'Only Administrators can change this setting.', 'janzeman-shared-albums-for-google-photos' ); ?></em></p>
+			<?php endif; ?>
+			<?php if ( ! JZSA_Thumbnail_Files::can_store() ) : ?>
+				<p class="jzsa-thumbnail-files-warning"><strong><?php esc_html_e( 'This site cannot store the files:', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php esc_html_e( 'WordPress cannot write directly to the uploads folder (wp-content/uploads), so thumbnails keep coming from iCloud even with this setting on. Your hosting provider can enable direct file access.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+			<?php endif; ?>
 			<p class="jzsa-help-text"><?php esc_html_e( 'When the limit is reached, the thumbnails of the album shown longest ago are deleted first; that album then loads its thumbnails from iCloud until it is shown again. Thumbnails are stored in the background after an album is shown. Turning the setting off deletes the stored thumbnails.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 			<p class="jzsa-help-text">
 				<?php
@@ -427,6 +434,10 @@ class JZSA_Admin_Pages {
 	 */
 	public function handle_set_thumbnail_files() {
 		$this->verify_shortcode_tool_request( 'jzsa_set_thumbnail_files' );
+		// Disk space on the server is the site administrator's call, as with Access.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( __( 'Insufficient permissions', 'janzeman-shared-albums-for-google-photos' ), 403 );
+		}
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified by verify_shortcode_tool_request() above.
 		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
 		$limit   = isset( $_POST['limit'] ) ? JZSA_Thumbnail_Files::sanitize_limit_mb( sanitize_text_field( wp_unslash( $_POST['limit'] ) ) ) : JZSA_Thumbnail_Files::get_limit_mb();

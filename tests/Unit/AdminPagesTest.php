@@ -89,6 +89,10 @@ class AdminPagesTest extends TestCase {
 				'handle_set_admin_access',
 				array( 'nonce' => 'test-nonce', 'access' => 'administrators' ),
 			),
+			'thumbnail files' => array(
+				'handle_set_thumbnail_files',
+				array( 'nonce' => 'test-nonce', 'enabled' => '1', 'limit' => '500' ),
+			),
 			'sample albums' => array(
 				'handle_save_sample_links',
 				array( 'nonce' => 'test-nonce', 'source' => 'icloud', 'photo' => 'https://photos.icloud.com/shared/album/0X' ),
@@ -163,6 +167,27 @@ class AdminPagesTest extends TestCase {
 
 		$this->assertTrue( $response->success );
 		$this->assertSame( 'administrators', get_option( JZSA_ADMIN_ACCESS_OPTION ) );
+	}
+
+	public function test_only_administrators_change_the_thumbnail_files_setting(): void {
+		$_POST = array( 'nonce' => 'test-nonce', 'enabled' => '1', 'limit' => '100000' );
+
+		// An Editor opens the plugin pages but does not decide about the server's disk.
+		$GLOBALS['jzsa_test_current_user_can'] = array( 'edit_pages' => true );
+		$response = $this->callAjax( 'handle_set_thumbnail_files' );
+		$this->assertSame( 403, $response->status_code );
+		$this->assertFalse( get_option( JZSA_Thumbnail_Files::ENABLED_OPTION, false ) );
+
+		ob_start();
+		$this->reflection->getMethod( 'render_thumbnail_files_setting' )->invoke( $this->admin_pages );
+		$html = ob_get_clean();
+		$this->assertMatchesRegularExpression( '/id="jzsa-thumbnail-files-enabled"[^>]*disabled/', $html );
+		$this->assertStringContainsString( 'Only Administrators can change this setting.', $html );
+
+		$GLOBALS['jzsa_test_current_user_can'] = array( 'edit_pages' => true, 'manage_options' => true );
+		$response = $this->callAjax( 'handle_set_thumbnail_files' );
+		$this->assertTrue( $response->success );
+		$this->assertSame( '1', get_option( JZSA_Thumbnail_Files::ENABLED_OPTION ) );
 	}
 
 	public function test_primary_source_endpoint_saves_only_known_sources(): void {

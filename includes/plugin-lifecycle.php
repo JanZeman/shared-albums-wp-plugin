@@ -30,7 +30,9 @@ function jzsa_maybe_run_version_migration() {
 		return;
 	}
 
-	jzsa_clear_all_plugin_caches();
+	// Album data may have changed shape between versions; stored thumbnail files
+	// have not, so they stay (deleting them would slow every gallery after each update).
+	jzsa_clear_album_data();
 
 	if ( $is_upgrade ) {
 		update_option( JZSA_VIEWER_MIGRATION_NOTICE_OPTION, '1', false );
@@ -64,7 +66,7 @@ function jzsa_maybe_flag_cache_moved_notice( $stored_version, $fresh_activation 
  * Initialize activation state without overwriting an existing viewer choice.
  */
 function jzsa_activate() {
-	jzsa_clear_all_plugin_caches();
+	jzsa_clear_album_data();
 	$stored_version = get_option( JZSA_VERSION_OPTION, '' );
 	$default_viewer = get_option( JZSA_DEFAULT_VIEWER_OPTION, '' );
 	$is_upgrade     = JZSA_Shortcode_Tools::is_legacy_upgrade( $stored_version, JZSA_VIEWER_MIGRATION_CUTOFF_VERSION, true );

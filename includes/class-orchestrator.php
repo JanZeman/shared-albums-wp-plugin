@@ -25,6 +25,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class JZSA_Shared_Albums {
 
+	/**
+	 * Whether a Playground preview is being rendered (admin AJAX).
+	 *
+	 * @var bool
+	 */
+	private $rendering_admin_preview = false;
 
 	/**
 	 * Default cache refresh interval in hours (7 days).
@@ -3112,8 +3118,8 @@ class JZSA_Shared_Albums {
 	 * @return array Photo.
 	 */
 	private function use_thumbnail_file( $photo, $item, &$thumbnail_albums ) {
-		// Admin pages (Guide samples) never fill the site's disk with sample albums.
-		if ( empty( $item['media_album'] ) || empty( $item['id'] ) || ! JZSA_Thumbnail_Files::is_enabled() || ( is_admin() && ! wp_doing_ajax() ) ) {
+		// Admin pages and Playground previews (Guide samples) never fill the site's disk with sample albums.
+		if ( empty( $item['media_album'] ) || empty( $item['id'] ) || ! JZSA_Thumbnail_Files::is_enabled() || ( is_admin() && ! wp_doing_ajax() ) || $this->rendering_admin_preview ) {
 			return $photo;
 		}
 		$album_url = (string) $item['media_album'];
@@ -3952,7 +3958,10 @@ class JZSA_Shared_Albums {
 			}
 		}
 
-		$html = do_shortcode( $shortcode );
+		// Playground previews (often the Guide's sample albums) never store thumbnail files.
+		$this->rendering_admin_preview = true;
+		$html                          = do_shortcode( $shortcode );
+		$this->rendering_admin_preview = false;
 
 		if ( '' === $html ) {
 			wp_send_json_error( __( 'Shortcode did not produce any output.', 'janzeman-shared-albums-for-google-photos' ) );
