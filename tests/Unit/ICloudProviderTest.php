@@ -173,6 +173,46 @@ class ICloudProviderTest extends TestCase {
 		$this->assertArrayNotHasKey( 'tile', $photos[0] );
 	}
 
+	public function test_tiles_use_stored_thumbnail_files_when_the_setting_is_on(): void {
+		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
+		$method       = ( new ReflectionClass( $orchestrator ) )->getMethod( 'prepare_photo_urls' );
+
+		$this->stubAlbum();
+		$GLOBALS['jzsa_test_http_responses']['https://p36-sharedstreams.icloud.com/B0aGWZuqDGtB9r/sharedstreams/webstream'] = array(
+			'response' => array( 'code' => 330 ),
+			'body'     => '{"X-Apple-MMe-Host":"p23-sharedstreams.icloud.com"}',
+		);
+		$items   = $this->provider->fetch_album( self::ALBUM_URL )['data']['photos'];
+		$uploads = sys_get_temp_dir() . '/jzsa-tiles-' . uniqid();
+		$GLOBALS['jzsa_test_upload_dir'] = $uploads;
+		$GLOBALS['jzsa_test_scheduled']  = array();
+
+		// Off (default): tiles keep their iCloud URL and nothing is scheduled.
+		$photos = $method->invoke( $orchestrator, $items, 1920, 1080, 800, 600 );
+		$this->assertSame( $this->mediaUrl( 'GUID-IMAGE-1', '342' ), $photos[0]['tile'] );
+		$this->assertSame( array(), $GLOBALS['jzsa_test_scheduled'] );
+
+		// On, file not stored yet: still iCloud, and a background run is asked for.
+		$GLOBALS['jzsa_test_options'][ \JZSA_Thumbnail_Files::ENABLED_OPTION ] = '1';
+		$photos = $method->invoke( $orchestrator, $items, 1920, 1080, 800, 600 );
+		$this->assertSame( $this->mediaUrl( 'GUID-IMAGE-1', '342' ), $photos[0]['tile'] );
+		$this->assertCount( 1, $GLOBALS['jzsa_test_scheduled'] );
+
+		// On, file stored: the tile is the file, with the iCloud URL as fallback.
+		$dir = $uploads . '/jzsa-thumbnails/' . md5( self::ALBUM_URL );
+		mkdir( $dir, 0777, true );
+		file_put_contents( $dir . '/GUID-IMAGE-1.jpg', 'x' );
+		$photos = $method->invoke( $orchestrator, $items, 1920, 1080, 800, 600 );
+		$this->assertSame( 'https://site.example/wp-content/uploads/jzsa-thumbnails/' . md5( self::ALBUM_URL ) . '/GUID-IMAGE-1.jpg', $photos[0]['tile'] );
+		$this->assertSame( $this->mediaUrl( 'GUID-IMAGE-1', '342' ), $photos[0]['tile_fallback'] );
+
+		unlink( $dir . '/GUID-IMAGE-1.jpg' );
+		rmdir( $dir );
+		rmdir( dirname( $dir ) );
+		rmdir( $uploads );
+		unset( $GLOBALS['jzsa_test_options'][ \JZSA_Thumbnail_Files::ENABLED_OPTION ], $GLOBALS['jzsa_test_upload_dir'] );
+	}
+
 	private function stubCloudKitAlbum(): void {
 		$GLOBALS['jzsa_test_http_responses'] = array(
 			self::CLOUDKIT_RESOLVE => array(

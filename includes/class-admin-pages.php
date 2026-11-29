@@ -51,6 +51,7 @@ class JZSA_Admin_Pages {
 		add_action( 'wp_ajax_jzsa_set_default_viewer', array( $this, 'handle_set_default_viewer' ) );
 		add_action( 'wp_ajax_jzsa_set_primary_source', array( $this, 'handle_set_primary_source' ) );
 		add_action( 'wp_ajax_jzsa_set_admin_access', array( $this, 'handle_set_admin_access' ) );
+		add_action( 'wp_ajax_jzsa_set_thumbnail_files', array( $this, 'handle_set_thumbnail_files' ) );
 		add_action( 'wp_ajax_jzsa_save_sample_links', array( $this, 'handle_save_sample_links' ) );
 	}
 
@@ -241,6 +242,161 @@ class JZSA_Admin_Pages {
 			<?php $this->render_shortcode_migration_tool(); ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * The Plugin Cache section: what is stored, how much, and the buttons to clear it.
+	 *
+	 * Shown on the Settings page (with the Thumbnail files setting) and on the
+	 * Guide page (without it, with a link to Settings), from this one function.
+	 *
+	 * @param bool $with_settings Whether to show the Thumbnail files setting.
+	 */
+	private function render_cache_section( $with_settings ) {
+		?>
+		<div class="jzsa-section jzsa-cache-section" id="jzsa-plugin-cache">
+			<h2><?php esc_html_e( 'Plugin Cache', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
+			<p class="jzsa-cache-info"><?php esc_html_e( 'The plugin keeps what it loads from Google Photos and iCloud, so pages load quickly and the photo services are asked as rarely as possible. Clear it only when you need fresh album data or want to free space.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+
+			<div id="jzsa-cache-usage" class="jzsa-cache-usage" aria-live="polite">
+				<?php
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+				echo self::get_cache_usage_html();
+				?>
+			</div>
+
+			<div class="jzsa-cache-actions-row">
+				<button type="button" id="jzsa-clear-cache-btn" class="button button-secondary" data-jzsa-clear-cache-scope="all" data-jzsa-idle-label="<?php echo esc_attr__( 'Clear All Cache', 'janzeman-shared-albums-for-google-photos' ); ?>"><?php esc_html_e( 'Clear All Cache', 'janzeman-shared-albums-for-google-photos' ); ?></button>
+				<button type="button" class="button-link" data-jzsa-clear-cache-scope="album" data-jzsa-idle-label="<?php echo esc_attr__( 'Clear Album Data', 'janzeman-shared-albums-for-google-photos' ); ?>"><?php esc_html_e( 'Clear Album Data', 'janzeman-shared-albums-for-google-photos' ); ?></button>
+				<button type="button" class="button-link" data-jzsa-clear-cache-scope="thumbnails" data-jzsa-idle-label="<?php echo esc_attr__( 'Clear Thumbnail Files', 'janzeman-shared-albums-for-google-photos' ); ?>"><?php esc_html_e( 'Clear Thumbnail Files', 'janzeman-shared-albums-for-google-photos' ); ?></button>
+				<span id="jzsa-clear-cache-result" class="jzsa-cache-result" aria-live="polite"></span>
+			</div>
+
+			<?php if ( $with_settings ) : ?>
+				<?php $this->render_thumbnail_files_setting(); ?>
+			<?php else : ?>
+				<p class="jzsa-help-text"><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Settings page */ __( 'Thumbnail files are set up on the <a href="%s">Settings</a> page.', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_settings_page_url() . '#jzsa-plugin-cache' ) ) ); ?></p>
+			<?php endif; ?>
+
+			<details class="jzsa-cache-explainer">
+				<summary><?php esc_html_e( 'How the cache works', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
+				<div class="jzsa-cache-explainer__body">
+					<p>
+						<strong><?php esc_html_e( 'Album data (database)', 'janzeman-shared-albums-for-google-photos' ); ?></strong> - <?php esc_html_e( 'Each album\'s photo list and title, kept for the time set by album-cache-refresh (default: 7 days), and each photo\'s details (description, camera info), kept for 30 days. Updating a page or post clears the album data of its albums, so newly added photos show up right away.', 'janzeman-shared-albums-for-google-photos' ); ?><br>
+						<strong><?php esc_html_e( 'If cleared:', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php esc_html_e( 'Albums are loaded again from Google Photos or iCloud on their next view, with any added or removed photos. Photo details are loaded again as photos are viewed.', 'janzeman-shared-albums-for-google-photos' ); ?>
+					</p>
+					<p>
+						<strong><?php esc_html_e( 'Thumbnail files (disk, iCloud only)', 'janzeman-shared-albums-for-google-photos' ); ?></strong> - <?php esc_html_e( 'Copies of the small thumbnails of iCloud photos, stored in wp-content/uploads when the Thumbnail files setting is on. Off by default.', 'janzeman-shared-albums-for-google-photos' ); ?><br>
+						<strong><?php esc_html_e( 'If cleared:', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php esc_html_e( 'Galleries load their thumbnails from iCloud again until the files are stored anew in the background.', 'janzeman-shared-albums-for-google-photos' ); ?>
+					</p>
+					<p><?php esc_html_e( 'This is the plugin\'s own cache. Caching plugins (such as WP Rocket or WP Super Cache) and the browser cache are separate; clear those through their own settings when needed.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+				</div>
+			</details>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The Thumbnail files setting (Settings page only).
+	 */
+	private function render_thumbnail_files_setting() {
+		$enabled = JZSA_Thumbnail_Files::is_enabled();
+		$limit   = JZSA_Thumbnail_Files::get_limit_mb();
+		?>
+		<div class="jzsa-thumbnail-files-setting">
+			<h3><?php esc_html_e( 'Thumbnail Files for iCloud Albums', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+			<p><?php esc_html_e( 'Apple\'s photo links expire after about 15 minutes. When nobody has opened an iCloud album for that long, the first visitor waits until WordPress gets new links from Apple, which can take 5 to 10 seconds on slower hosting. With this setting on, the plugin also stores the small thumbnail of every iCloud photo on this site (about 100 KB each), so galleries show their thumbnails right away. Sharper versions for high-resolution screens and the viewer still come from iCloud. Google Photos albums do not need this.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+			<label><input type="checkbox" id="jzsa-thumbnail-files-enabled" <?php checked( $enabled ); ?>> <?php esc_html_e( 'Store thumbnails of iCloud albums on this site', 'janzeman-shared-albums-for-google-photos' ); ?></label>
+			<p>
+				<label for="jzsa-thumbnail-files-limit"><?php esc_html_e( 'Size limit', 'janzeman-shared-albums-for-google-photos' ); ?></label>
+				<input type="number" id="jzsa-thumbnail-files-limit" class="small-text" min="<?php echo esc_attr( JZSA_Thumbnail_Files::MIN_LIMIT_MB ); ?>" max="<?php echo esc_attr( JZSA_Thumbnail_Files::MAX_LIMIT_MB ); ?>" step="10" value="<?php echo esc_attr( $limit ); ?>"> MB
+				<button type="button" class="button" id="jzsa-thumbnail-files-save"><?php esc_html_e( 'Save', 'janzeman-shared-albums-for-google-photos' ); ?></button>
+				<span id="jzsa-thumbnail-files-status" aria-live="polite"></span>
+			</p>
+			<p class="jzsa-help-text"><?php esc_html_e( 'When the limit is reached, the thumbnails of the album shown longest ago are deleted first; that album then loads its thumbnails from iCloud until it is shown again. Thumbnails are stored in the background after an album is shown. If your site uses a page cache, its pages pick up the stored thumbnails once the page cache renews them. Turning the setting off deletes the stored thumbnails.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Usage bars of the Plugin Cache section.
+	 *
+	 * @return string HTML.
+	 */
+	public static function get_cache_usage_html() {
+		global $wpdb;
+
+		// Read-only size of the plugin's own transients; not worth caching.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$db = ! is_object( $wpdb ) ? null : $wpdb->get_row(
+			"SELECT SUM(LENGTH(option_value)) AS bytes, SUM(CASE WHEN option_name LIKE '_transient_jzsa_album_%' THEN 1 ELSE 0 END) AS albums FROM {$wpdb->options} WHERE option_name LIKE '_transient_jzsa_%'"
+		);
+		$db_bytes  = $db ? (int) $db->bytes : 0;
+		$db_albums = $db ? (int) $db->albums : 0;
+
+		$files   = JZSA_Thumbnail_Files::get_usage();
+		$enabled = JZSA_Thumbnail_Files::is_enabled();
+		$percent = $files['limit'] > 0 ? min( 100, (int) round( 100 * $files['bytes'] / $files['limit'] ) ) : 0;
+		if ( $files['bytes'] > 0 && 0 === $percent ) {
+			$percent = 1;
+		}
+
+		$db_text = sprintf(
+			/* translators: 1: size such as "0.4 MB", 2: number of albums */
+			_n( '%1$s, %2$d album', '%1$s, %2$d albums', $db_albums, 'janzeman-shared-albums-for-google-photos' ),
+			size_format( $db_bytes, 1 ) ? size_format( $db_bytes, 1 ) : '0 B',
+			$db_albums
+		);
+		if ( $enabled || $files['files'] > 0 ) {
+			$files_text = sprintf(
+				/* translators: 1: used size, 2: size limit, 3: percent, 4: number of albums, 5: number of files */
+				__( '%1$s of %2$s (%3$d%%), %4$d albums, %5$d files', 'janzeman-shared-albums-for-google-photos' ),
+				size_format( $files['bytes'], 1 ) ? size_format( $files['bytes'], 1 ) : '0 B',
+				size_format( $files['limit'] ),
+				$percent,
+				$files['albums'],
+				$files['files']
+			);
+		} else {
+			$files_text = __( 'Off (see the Thumbnail Files setting)', 'janzeman-shared-albums-for-google-photos' );
+		}
+
+		return '<div class="jzsa-cache-usage__row">'
+			. '<span class="jzsa-cache-usage__label">' . esc_html__( 'Album data (database)', 'janzeman-shared-albums-for-google-photos' ) . '</span>'
+			. '<span class="jzsa-cache-usage__value">' . esc_html( $db_text ) . '</span>'
+			. '</div>'
+			. '<div class="jzsa-cache-usage__row">'
+			. '<span class="jzsa-cache-usage__label">' . esc_html__( 'Thumbnail files (disk, iCloud)', 'janzeman-shared-albums-for-google-photos' ) . '</span>'
+			. '<span class="jzsa-cache-usage__value">' . esc_html( $files_text ) . '</span>'
+			. ( $enabled || $files['files'] > 0
+				? '<span class="jzsa-cache-usage__bar" role="img" aria-label="' . esc_attr( $percent . '%' ) . '"><span style="width:' . (int) $percent . '%"></span></span>'
+				: '' )
+			. '</div>';
+	}
+
+	/**
+	 * Save the Thumbnail files setting; turning it off deletes the stored files.
+	 */
+	public function handle_set_thumbnail_files() {
+		$this->verify_shortcode_tool_request( 'jzsa_set_thumbnail_files' );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified by verify_shortcode_tool_request() above.
+		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
+		$limit   = isset( $_POST['limit'] ) ? JZSA_Thumbnail_Files::sanitize_limit_mb( sanitize_text_field( wp_unslash( $_POST['limit'] ) ) ) : JZSA_Thumbnail_Files::get_limit_mb();
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		update_option( JZSA_Thumbnail_Files::ENABLED_OPTION, $enabled ? '1' : '0', true );
+		update_option( JZSA_Thumbnail_Files::LIMIT_OPTION, $limit, false );
+		if ( ! $enabled ) {
+			JZSA_Thumbnail_Files::clear_all();
+		}
+
+		wp_send_json_success(
+			array(
+				'enabled'   => $enabled,
+				'limit'     => $limit,
+				'usageHtml' => self::get_cache_usage_html(),
+			)
+		);
 	}
 
 	private function render_admin_access_setting_section() {
@@ -504,6 +660,7 @@ class JZSA_Admin_Pages {
 				'defaultViewerNonce' => wp_create_nonce( 'jzsa_set_default_viewer' ),
 				'primarySourceNonce' => wp_create_nonce( 'jzsa_set_primary_source' ),
 				'adminAccessNonce'   => wp_create_nonce( 'jzsa_set_admin_access' ),
+				'thumbnailFilesNonce' => wp_create_nonce( 'jzsa_set_thumbnail_files' ),
 				'sampleLinksNonce'   => wp_create_nonce( 'jzsa_save_sample_links' ),
 			)
 		);
@@ -673,6 +830,7 @@ class JZSA_Admin_Pages {
 		$this->render_admin_access_setting_section();
 		$this->render_primary_source_setting_section();
 		$this->render_default_viewer_setting_section();
+		$this->render_cache_section( true );
 		$this->render_page_shell_end();
 	}
 
@@ -1066,53 +1224,7 @@ class JZSA_Admin_Pages {
 					</div>
 				</div>
 
-				<!-- Plugin Cache Section -->
-				<div class="jzsa-section jzsa-cache-section" id="jzsa-plugin-cache">
-					<h2><?php esc_html_e( 'Plugin Cache', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
-
-					<div class="jzsa-cache-row">
-							<div class="jzsa-cache-info">
-								<?php esc_html_e( 'Server-side caching is important because it significantly reduces requests to Google Photos and iCloud and speeds up page loads. Only clear the cache when you need fresh album data.', 'janzeman-shared-albums-for-google-photos' ); ?>
-							</div>
-							<div class="jzsa-cache-action">
-								<div class="jzsa-cache-actions-row">
-									<button type="button" id="jzsa-clear-cache-btn" class="button button-secondary" data-jzsa-clear-cache-scope="all" data-jzsa-idle-label="<?php echo esc_attr__( 'Clear All Cache', 'janzeman-shared-albums-for-google-photos' ); ?>">
-										<?php esc_html_e( 'Clear All Cache', 'janzeman-shared-albums-for-google-photos' ); ?>
-									</button>
-								<button type="button" class="button-link" data-jzsa-clear-cache-scope="album" data-jzsa-idle-label="<?php echo esc_attr__( 'Clear Album Cache', 'janzeman-shared-albums-for-google-photos' ); ?>">
-									<?php esc_html_e( 'Clear Album Cache', 'janzeman-shared-albums-for-google-photos' ); ?>
-								</button>
-									<button type="button" class="button-link" data-jzsa-clear-cache-scope="photo_meta" data-jzsa-idle-label="<?php echo esc_attr__( 'Clear Metadata Cache', 'janzeman-shared-albums-for-google-photos' ); ?>">
-										<?php esc_html_e( 'Clear Metadata Cache', 'janzeman-shared-albums-for-google-photos' ); ?>
-									</button>
-									<span id="jzsa-clear-cache-result" class="jzsa-cache-result" aria-live="polite"></span>
-								</div>	
-							</div>
-						</div>
-
-					<p class="jzsa-help-text" style="margin: 16px 0 0 0;"><em><?php esc_html_e( 'Tip: Lowering album-cache-refresh makes newly added photos appear sooner, without re-fetching metadata for photos already in the metadata cache.', 'janzeman-shared-albums-for-google-photos' ); ?></em></p>
-
-					<details class="jzsa-cache-explainer">
-						<summary><?php esc_html_e( 'How the cache works', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
-						<div class="jzsa-cache-explainer__body">
-							<p>
-								<strong><?php esc_html_e( 'Album cache', 'janzeman-shared-albums-for-google-photos' ); ?></strong> - <?php esc_html_e( 'Stores the album\'s photo list and title. Lifetime is controlled by the album-cache-refresh shortcode attribute (default: 7 days) and refreshes automatically when it expires.', 'janzeman-shared-albums-for-google-photos' ); ?><br>
-								<strong><?php esc_html_e( 'If cleared:', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php esc_html_e( 'The plugin re-fetches the full photo list from Google Photos or iCloud on the next page load, picking up any added or removed photos. Per-photo metadata is not affected.', 'janzeman-shared-albums-for-google-photos' ); ?>
-							</p>
-							<p>
-								<strong><?php esc_html_e( 'Metadata cache', 'janzeman-shared-albums-for-google-photos' ); ?></strong> - <?php esc_html_e( 'Stores per-photo data, filename, description, camera, and EXIF (aperture, shutter, ISO, focal length). Fixed 30-day lifetime, fully independent of the album cache. Populated lazily - metadata is fetched the first time a photo is viewed, then served from cache on all later visits.', 'janzeman-shared-albums-for-google-photos' ); ?><br>
-								<strong><?php esc_html_e( 'If cleared:', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php esc_html_e( 'Each photo\'s metadata is re-fetched from Google Photos on the next visit. Use this when you have updated photo descriptions in Google Photos and want the changes reflected in the gallery. Avoid clearing this routinely as re-fetching metadata for large albums is heavier.', 'janzeman-shared-albums-for-google-photos' ); ?>
-							</p>
-							<p>
-								<?php esc_html_e( 'This section describes the server-side', 'janzeman-shared-albums-for-google-photos' ); ?> <strong><?php esc_html_e( 'plugin cache.', 'janzeman-shared-albums-for-google-photos' ); ?></strong>
-								<ul style="margin: 6px 0 0 16px; list-style: disc;">
-									<li><?php esc_html_e( 'It is not about WP caching plugins (e.g. WP Fastest Cache, WP Super Cache) - clear those separately via their own recommendations if needed.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
-									<li><?php esc_html_e( 'Neither is it about your local browser cache - that is something you manage through your browser settings.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
-								</ul>
-							</p>
-						</div>
-					</details>
-			</div>
+				<?php $this->render_cache_section( false ); ?>
 
 				<!-- jzsa-source-compare -->
 				<div class="jzsa-section jzsa-source-compare-section">

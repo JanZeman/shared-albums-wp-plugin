@@ -164,51 +164,20 @@ class OrchestratorAdminAjaxTest extends TestCase {
         $this->assertSame( array(), $GLOBALS['jzsa_test_clear_cache_calls'] );
     }
 
-	    public function test_clear_cache_ajax_defaults_unknown_scope_to_all(): void {
-	        $_POST = array(
-	            'nonce' => 'ok',
-	            'scope' => 'everything-please',
-        );
-
-        $response = $this->callAjax( 'handle_clear_cache' );
-
-	        $this->assertTrue( $response->success );
-	        $this->assertSame( 'Cleared 2 cached albums and 3 cached photo metadata entries.', $response->data['message'] );
-	        $this->assertSame( array( 'all', 'album', 'photo_meta' ), $GLOBALS['jzsa_test_clear_cache_calls'] );
-	    }
-
-	    public function test_clear_cache_ajax_reports_album_scope_count(): void {
-	        $_POST = array(
-	            'nonce' => 'ok',
-	            'scope' => 'album',
-        );
-
-        $response = $this->callAjax( 'handle_clear_cache' );
-
-	        $this->assertTrue( $response->success );
-	        $this->assertSame( 'Cleared 2 cached albums.', $response->data['message'] );
-	        $this->assertSame( array( 'album' ), $GLOBALS['jzsa_test_clear_cache_calls'] );
-	    }
-
-    public function test_clear_cache_ajax_reports_photo_meta_scope_count(): void {
+    public function test_clear_cache_ajax_defaults_unknown_scope_to_all(): void {
         $_POST = array(
             'nonce' => 'ok',
-            'scope' => 'photo_meta',
+            'scope' => 'everything-please',
         );
 
         $response = $this->callAjax( 'handle_clear_cache' );
 
         $this->assertTrue( $response->success );
-        $this->assertSame( 'Cleared 3 cached photo metadata entries.', $response->data['message'] );
-        $this->assertSame( array( 'photo_meta' ), $GLOBALS['jzsa_test_clear_cache_calls'] );
+        $this->assertSame( 'Cleared album data of 2 albums and 3 photo details. There were no thumbnail files.', $response->data['message'] );
+        $this->assertSame( array( 'album_data', 'album', 'photo_meta' ), $GLOBALS['jzsa_test_clear_cache_calls'] );
     }
 
-    public function test_clear_cache_ajax_reports_album_scope_empty(): void {
-        $GLOBALS['jzsa_test_clear_album_result'] = array(
-            'album_transient_rows'      => 0,
-            'photo_meta_transient_rows' => 0,
-            'expiry_rows'               => 0,
-        );
+    public function test_clear_album_data_clears_album_lists_and_photo_details_together(): void {
         $_POST = array(
             'nonce' => 'ok',
             'scope' => 'album',
@@ -217,15 +186,11 @@ class OrchestratorAdminAjaxTest extends TestCase {
         $response = $this->callAjax( 'handle_clear_cache' );
 
         $this->assertTrue( $response->success );
-        $this->assertSame( 'Album caches were already empty.', $response->data['message'] );
+        $this->assertSame( 'Cleared album data of 2 albums and 3 photo details.', $response->data['message'] );
+        $this->assertSame( array( 'album_data', 'album', 'photo_meta' ), $GLOBALS['jzsa_test_clear_cache_calls'] );
     }
 
-    public function test_clear_cache_ajax_reports_photo_meta_scope_empty(): void {
-        $GLOBALS['jzsa_test_clear_photo_meta_result'] = array(
-            'album_transient_rows'      => 0,
-            'photo_meta_transient_rows' => 0,
-            'expiry_rows'               => 0,
-        );
+    public function test_old_photo_meta_scope_clears_the_album_data(): void {
         $_POST = array(
             'nonce' => 'ok',
             'scope' => 'photo_meta',
@@ -234,34 +199,30 @@ class OrchestratorAdminAjaxTest extends TestCase {
         $response = $this->callAjax( 'handle_clear_cache' );
 
         $this->assertTrue( $response->success );
-        $this->assertSame( 'Photo metadata caches were already empty.', $response->data['message'] );
+        $this->assertSame( array( 'album_data', 'album', 'photo_meta' ), $GLOBALS['jzsa_test_clear_cache_calls'] );
     }
 
-    public function test_clear_cache_ajax_reports_all_scope_empty(): void {
+    public function test_clear_thumbnail_files_leaves_the_album_data(): void {
+        $_POST = array(
+            'nonce' => 'ok',
+            'scope' => 'thumbnails',
+        );
+
+        $response = $this->callAjax( 'handle_clear_cache' );
+
+        $this->assertTrue( $response->success );
+        $this->assertSame( 'There were no thumbnail files.', $response->data['message'] );
+        $this->assertSame( array(), $GLOBALS['jzsa_test_clear_cache_calls'] );
+    }
+
+    public function test_clear_cache_ajax_reports_empty_album_data(): void {
         $empty = array(
             'album_transient_rows'      => 0,
             'photo_meta_transient_rows' => 0,
             'expiry_rows'               => 0,
         );
-        $GLOBALS['jzsa_test_clear_album_result']     = $empty;
+        $GLOBALS['jzsa_test_clear_album_result']      = $empty;
         $GLOBALS['jzsa_test_clear_photo_meta_result'] = $empty;
-        $_POST = array(
-            'nonce' => 'ok',
-            'scope' => 'all',
-        );
-
-        $response = $this->callAjax( 'handle_clear_cache' );
-
-        $this->assertTrue( $response->success );
-        $this->assertSame( 'All plugin caches were already empty.', $response->data['message'] );
-    }
-
-    public function test_clear_cache_ajax_reports_single_album_singular_form(): void {
-        $GLOBALS['jzsa_test_clear_album_result'] = array(
-            'album_transient_rows'      => 2,
-            'photo_meta_transient_rows' => 0,
-            'expiry_rows'               => 0,
-        );
         $_POST = array(
             'nonce' => 'ok',
             'scope' => 'album',
@@ -270,24 +231,7 @@ class OrchestratorAdminAjaxTest extends TestCase {
         $response = $this->callAjax( 'handle_clear_cache' );
 
         $this->assertTrue( $response->success );
-        $this->assertSame( 'Cleared 1 cached album.', $response->data['message'] );
-    }
-
-    public function test_clear_cache_ajax_reports_single_photo_meta_singular_form(): void {
-        $GLOBALS['jzsa_test_clear_photo_meta_result'] = array(
-            'album_transient_rows'      => 0,
-            'photo_meta_transient_rows' => 2,
-            'expiry_rows'               => 0,
-        );
-        $_POST = array(
-            'nonce' => 'ok',
-            'scope' => 'photo_meta',
-        );
-
-        $response = $this->callAjax( 'handle_clear_cache' );
-
-        $this->assertTrue( $response->success );
-        $this->assertSame( 'Cleared 1 cached photo metadata entry.', $response->data['message'] );
+        $this->assertSame( 'Album data was already empty.', $response->data['message'] );
     }
 
     public function test_clear_cache_does_nothing_when_post_not_found(): void {

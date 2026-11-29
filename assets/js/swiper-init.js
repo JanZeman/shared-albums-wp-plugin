@@ -190,8 +190,9 @@
 	// src attribute of a gallery thumbnail. While a gallery waits for its direct URLs it
 	// is already shown as grey tiles; their images get the URL once it is known (see
 	// releaseDeferredGalleryMedia), so no thumbnail goes the slow way through the site.
+	// A thumbnail stored on the site (Thumbnail files setting) needs no direct URL and loads at once.
 	function galleryThumbSrcAttr($container, url) {
-		if ($container.data('jzsaDirectMediaDeferred')) {
+		if ($container.data('jzsaDirectMediaDeferred') && parseStableMediaUrl(url)) {
 			return ' data-jzsa-src="' + url + '"';
 		}
 		return ' src="' + directMediaUrl(url) + '"';
@@ -215,12 +216,26 @@
 				this.setAttribute('src', direct);
 			}
 		});
+		scheduleGalleryTileUpgrades();
 	}
 
 	// A direct URL that fails (expired, clock skew) falls back to its stable URL.
+	// A stored thumbnail file that is gone (deleted after the page was cached)
+	// falls back to the thumbnail from iCloud.
 	document.addEventListener('error', function(event) {
 		var el = event.target;
 		if (!el || el.tagName !== 'IMG') {
+			return;
+		}
+		var tileFallback = el.getAttribute('data-jzsa-tile-fallback');
+		if (tileFallback) {
+			el.removeAttribute('data-jzsa-tile-fallback');
+			if ($(el).closest('.jzsa-gallery-album').data('jzsaDirectMediaDeferred')) {
+				el.removeAttribute('src');
+				el.setAttribute('data-jzsa-src', tileFallback);
+			} else {
+				el.setAttribute('src', directMediaUrl(tileFallback));
+			}
 			return;
 		}
 		var src = el.getAttribute('src') || '';
@@ -299,7 +314,7 @@
 		}
 		img.removeAttribute('data-jzsa-near-src');
 		var $gallery = $(img).closest('.jzsa-gallery-album');
-		if ($gallery.data('jzsaDirectMediaDeferred')) {
+		if ($gallery.data('jzsaDirectMediaDeferred') && parseStableMediaUrl(url)) {
 			img.setAttribute('data-jzsa-src', url);
 		} else {
 			img.setAttribute('src', directMediaUrl(url));
@@ -353,6 +368,11 @@
 
 	function galleryTileUpgradeAttrs(tileSrc, largeSrc) {
 		return tileSrc === largeSrc ? '' : ' data-jzsa-upgrade-src="' + largeSrc + '"';
+	}
+
+	// iCloud thumbnail of a tile shown from a stored file, in case that file is gone.
+	function galleryTileFallbackAttr(photo) {
+		return photo && photo.tile_fallback ? ' data-jzsa-tile-fallback="' + photo.tile_fallback + '"' : '';
 	}
 
 	// Order in which tiles get upgraded: visible ones first (top to bottom), then the
@@ -432,6 +452,11 @@
 			var img = imgs[i];
 			var priority = galleryTileUpgradePriority(img.getBoundingClientRect(), viewportHeight);
 			if (priority === Infinity) {
+				continue;
+			}
+			// A gallery still waiting for its direct URLs (thumbnails from stored files
+			// show already) upgrades once it has them, instead of through the site.
+			if ($(img).closest('.jzsa-gallery-album').data('jzsaDirectMediaDeferred')) {
 				continue;
 			}
 			// Nothing is upgraded while a thumbnail on the screen is still loading.
@@ -8524,6 +8549,7 @@
                     '<img class="jzsa-gallery-thumb' + tileFillClass + '"' +
                     galleryTileSrcAttrs($container, tileSrc, tileSrc !== baseSrc, position) +
                     galleryTileUpgradeAttrs(tileSrc, baseSrc) +
+                    galleryTileFallbackAttr(isVideo ? null : photo) +
                     (tileSrc !== photo.full ? ' data-full-src="' + photo.full + '"' : '') +
                     ' data-index="' + globalIndex + '"' +
                     ' alt="' + mediaLabel.charAt(0).toUpperCase() + mediaLabel.slice(1) + ' ' + (globalIndex + 1) + '"' +
@@ -8693,6 +8719,7 @@
                         '<img class="jzsa-gallery-thumb jzsa-justified-thumb"' +
                         galleryTileSrcAttrs($container, tileSrc, tileSrc !== src, tilePosition++) +
                         galleryTileUpgradeAttrs(tileSrc, src) +
+                        galleryTileFallbackAttr(isVideo ? null : item.photo) +
                         (tileSrc !== item.photo.full ? ' data-full-src="' + item.photo.full + '"' : '') +
                         ' data-index="' + item.index + '"' +
                         ' alt="' + mediaLabel.charAt(0).toUpperCase() + mediaLabel.slice(1) + ' ' + (item.index + 1) + '"' +

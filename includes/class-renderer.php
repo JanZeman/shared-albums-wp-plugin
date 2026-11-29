@@ -53,6 +53,7 @@ class JZSA_Renderer {
 
 		$html .= $this->render_album_texts( $config, 'top' ) . $this->render_album_more_link( $config, 'top' );
 		$html .= $this->render_media_prefetch_script( $config );
+		$html .= $this->render_thumbnail_file_preloads( $config );
 
 		// Gallery mode: plain thumbnail gallery, no Swiper structure
 		if ( isset( $config['mode'] ) && 'gallery' === $config['mode'] ) {
@@ -95,6 +96,35 @@ class JZSA_Renderer {
 			wp_json_encode( $key, $flags ),
 			wp_json_encode( $url, $flags )
 		);
+	}
+
+	/** Gallery tiles from stored thumbnail files that start loading with the page. */
+	const THUMBNAIL_FILE_PRELOADS = 12;
+
+	/**
+	 * Start loading the first gallery tiles that are stored thumbnail files.
+	 *
+	 * The tiles themselves are built by the album script, which on a slow site
+	 * runs seconds after the HTML arrived. Files stored on the site need nothing
+	 * from the script, so the browser can fetch the first screen right away.
+	 * Not for shuffled albums, whose first tiles are only known in the browser.
+	 *
+	 * @param array $config Gallery configuration.
+	 * @return string Preload links, or ''.
+	 */
+	private function render_thumbnail_file_preloads( $config ) {
+		if ( ! isset( $config['mode'] ) || 'gallery' !== $config['mode'] || empty( $config['photos'] ) || ! is_array( $config['photos'] )
+			|| ( isset( $config['order'] ) && 'shuffle' === $config['order'] ) ) {
+			return '';
+		}
+
+		$html = '';
+		foreach ( array_slice( $config['photos'], 0, self::THUMBNAIL_FILE_PRELOADS ) as $photo ) {
+			if ( is_array( $photo ) && ! empty( $photo['tile'] ) && ! empty( $photo['tile_fallback'] ) ) {
+				$html .= sprintf( '<link rel="preload" as="image" href="%s" fetchpriority="high">', esc_url( $photo['tile'] ) );
+			}
+		}
+		return $html;
 	}
 
 	/**

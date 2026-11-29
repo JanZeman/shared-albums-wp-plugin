@@ -446,6 +446,49 @@ if ( ! function_exists( 'jzsa_clear_all_plugin_caches' ) ) {
         );
     }
 }
+if ( ! function_exists( 'esc_attr__' ) ) {
+    function esc_attr__( $text, $domain = '' ) { return htmlspecialchars( (string) $text, ENT_QUOTES ); }
+}
+if ( ! function_exists( 'jzsa_clear_album_data' ) ) {
+    function jzsa_clear_album_data() {
+        $GLOBALS['jzsa_test_clear_cache_calls'][] = 'album_data';
+        $album_result = jzsa_clear_album_caches();
+        $photo_result = jzsa_clear_photo_meta_caches();
+
+        return array(
+            'album_transient_rows'      => (int) ( $album_result['album_transient_rows'] ?? 0 ),
+            'photo_meta_transient_rows' => (int) ( $photo_result['photo_meta_transient_rows'] ?? 0 ),
+            'expiry_rows'               => (int) ( $album_result['expiry_rows'] ?? 0 ),
+        );
+    }
+}
+if ( ! function_exists( 'wp_upload_dir' ) ) {
+    function wp_upload_dir( $time = null, $create_dir = true ) {
+        $dir = $GLOBALS['jzsa_test_upload_dir'] ?? sys_get_temp_dir() . '/jzsa-test-uploads';
+        return array( 'basedir' => $dir, 'baseurl' => 'https://site.example/wp-content/uploads', 'error' => false );
+    }
+}
+if ( ! function_exists( 'size_format' ) ) {
+    function size_format( $bytes, $decimals = 0 ) {
+        if ( $bytes >= 1048576 ) { return number_format( $bytes / 1048576, $decimals ) . ' MB'; }
+        if ( $bytes >= 1024 ) { return number_format( $bytes / 1024, $decimals ) . ' KB'; }
+        return $bytes > 0 ? $bytes . ' B' : false;
+    }
+}
+if ( ! function_exists( 'wp_next_scheduled' ) ) {
+    function wp_next_scheduled( $hook, $args = array() ) {
+        foreach ( $GLOBALS['jzsa_test_scheduled'] ?? array() as $event ) {
+            if ( $event['hook'] === $hook && $event['args'] === $args ) { return $event['time']; }
+        }
+        return false;
+    }
+}
+if ( ! function_exists( 'wp_schedule_single_event' ) ) {
+    function wp_schedule_single_event( $time, $hook, $args = array() ) {
+        $GLOBALS['jzsa_test_scheduled'][] = array( 'time' => $time, 'hook' => $hook, 'args' => $args );
+        return true;
+    }
+}
 if ( ! function_exists( 'jzsa_get_frontend_i18n_strings' ) ) {
     function jzsa_get_frontend_i18n_strings() {
         return array(
@@ -610,6 +653,7 @@ $includes = dirname( __DIR__ ) . '/includes/';
 require_once $includes . 'class-data-provider.php';
 require_once $includes . 'class-icloud-provider.php';
 require_once $includes . 'class-renderer.php';
+require_once $includes . 'class-thumbnail-files.php';
 require_once $includes . 'class-shortcode-tools.php';
 require_once $includes . 'class-community.php';
 require_once $includes . 'class-admin-pages.php';

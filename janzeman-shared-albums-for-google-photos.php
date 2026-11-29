@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/JanZeman/shared-albums-wp-plugin
  * Author URI: https://github.com/JanZeman
  * Description: Display publicly shared Google Photos and Apple iCloud albums with a modern Swiper-based gallery viewer. Not affiliated with Google or Apple.
- * Version: 3.0.22
+ * Version: 3.0.23
  * Requires at least: 5.5
  * Requires PHP: 7.0
  * Author: Jan Zeman
@@ -32,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'JZSA_VERSION', '3.0.22' );
+define( 'JZSA_VERSION', '3.0.23' );
 
 // Community API URL. Local development can override this constant before the plugin loads:
 // define( 'JZSA_COMMUNITY_API_URL', 'http://localhost:3000' );
@@ -138,6 +138,7 @@ function jzsa_get_frontend_i18n_strings() {
 require_once JZSA_PLUGIN_DIR . 'includes/class-data-provider.php';
 require_once JZSA_PLUGIN_DIR . 'includes/class-icloud-provider.php';
 require_once JZSA_PLUGIN_DIR . 'includes/class-renderer.php';
+require_once JZSA_PLUGIN_DIR . 'includes/class-thumbnail-files.php';
 require_once JZSA_PLUGIN_DIR . 'includes/class-shortcode-tools.php';
 require_once JZSA_PLUGIN_DIR . 'includes/class-orchestrator.php';
 require_once JZSA_PLUGIN_DIR . 'includes/class-admin-pages.php';
@@ -197,16 +198,12 @@ function jzsa_clear_photo_meta_caches() {
 }
 
 /**
- * Clear all plugin-managed caches.
- *
- * This includes:
- * - album transients
- * - per-photo metadata transients
- * - stored album expiry options
+ * Clear the album data kept in the database: album lists, iCloud URL maps,
+ * expiry options and photo details (descriptions, camera info).
  *
  * @return array<string,int>
  */
-function jzsa_clear_all_plugin_caches() {
+function jzsa_clear_album_data() {
 	$album_result = jzsa_clear_album_caches();
 	$photo_result = jzsa_clear_photo_meta_caches();
 
@@ -215,6 +212,23 @@ function jzsa_clear_all_plugin_caches() {
 		'photo_meta_transient_rows' => (int) $photo_result['photo_meta_transient_rows'],
 		'expiry_rows'               => (int) $album_result['expiry_rows'],
 	);
+}
+
+/**
+ * Clear all plugin-managed caches.
+ *
+ * This includes:
+ * - album transients
+ * - per-photo metadata transients
+ * - stored album expiry options
+ * - stored thumbnail files
+ *
+ * @return array<string,int>
+ */
+function jzsa_clear_all_plugin_caches() {
+	JZSA_Thumbnail_Files::clear_all();
+
+	return jzsa_clear_album_data();
 }
 
 /**
@@ -229,6 +243,7 @@ function jzsa_add_privacy_policy_content() {
 
 	$content  = '<h3>' . esc_html__( 'Core gallery feature', 'janzeman-shared-albums-for-google-photos' ) . '</h3>';
 	$content .= '<p>' . esc_html__( 'The core gallery feature does not collect, store, or transmit any visitor data. It fetches publicly shared Google Photos albums from photos.google.com and image files from *.googleusercontent.com, or publicly shared iCloud albums from icloud.com and media files from *.icloud-content.com, and caches the result locally in WordPress transients. No personal information is involved.', 'janzeman-shared-albums-for-google-photos' ) . '</p>';
+	$content .= '<p>' . esc_html__( 'If the optional Thumbnail files setting is turned on, the small thumbnails of iCloud photos shown on the site are also stored as image files in wp-content/uploads/jzsa-thumbnails. They are deleted when the photo leaves the album, when the cache is cleared, when the setting is turned off, or when the plugin is deactivated.', 'janzeman-shared-albums-for-google-photos' ) . '</p>';
 
 	$content .= '<h3>' . esc_html__( 'Community Directory (optional, opt-in)', 'janzeman-shared-albums-for-google-photos' ) . '</h3>';
 	$content .= '<p>' . esc_html__( 'The Community Directory is entirely optional. Browsing community examples makes read-only requests to sa.janzeman.com. Account, publishing, and rating features are active only when an authorized WordPress user explicitly connects to the community.', 'janzeman-shared-albums-for-google-photos' ) . '</p>';

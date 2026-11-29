@@ -259,6 +259,7 @@ class JZSA_Shared_Albums {
 		add_action( 'wp_ajax_nopriv_jzsa_refresh_urls', array( $this, 'handle_refresh_urls' ) );
 		add_action( 'wp_ajax_jzsa_shortcode_preview', array( $this, 'handle_shortcode_preview' ) );
 		add_action( 'wp_ajax_jzsa_clear_cache', array( $this, 'handle_clear_cache' ) );
+		add_action( JZSA_Thumbnail_Files::CRON_HOOK, array( $this, 'store_thumbnail_files' ) );
 		add_action( 'wp_ajax_jzsa_fetch_photo_meta', array( $this, 'handle_fetch_photo_meta' ) );
 		add_action( 'wp_ajax_nopriv_jzsa_fetch_photo_meta', array( $this, 'handle_fetch_photo_meta' ) );
 		add_action( 'wp_ajax_jzsa_fetch_album_chunk', array( $this, 'handle_fetch_album_chunk' ) );
@@ -2708,7 +2709,10 @@ class JZSA_Shared_Albums {
 		}
 
 		$stored = $this->build_media_map( $result['data']['photos'] );
-		$this->drop_album_cache_if_changed( $album_url, array_keys( $stored['urls'] ) );
+		if ( $this->drop_album_cache_if_changed( $album_url, array_keys( $stored['urls'] ) ) && JZSA_Thumbnail_Files::is_enabled() ) {
+			// Photos were removed or added: bring the stored thumbnails in line too.
+			JZSA_Thumbnail_Files::schedule( $album_url );
+		}
 		$this->store_media_map( $map_key, $stored );
 
 		return $stored;
@@ -2779,6 +2783,11 @@ class JZSA_Shared_Albums {
 		$stored = $this->build_media_map( $photos );
 		if ( ! empty( $stored['urls'] ) ) {
 			$this->store_media_map( 'jzsa_media_' . md5( $album_url ), $stored );
+		}
+		if ( JZSA_Thumbnail_Files::is_enabled() ) {
+			// The album was just loaded again and may have changed: remove the files of
+			// photos that left it (new photos are noticed when the page is prepared).
+			JZSA_Thumbnail_Files::schedule( $album_url );
 		}
 	}
 
@@ -2991,7 +3000,8 @@ class JZSA_Shared_Albums {
 			$limit = self::MAX_PHOTOS;
 		}
 
-		$photos = array();
+		$photos           = array();
+		$thumbnail_albums = array();
 		foreach ( $base_items as $item ) {
 			// Support both plain URL strings (backward compat) and object format.
 			if ( is_array( $item ) ) {
@@ -3023,6 +3033,7 @@ class JZSA_Shared_Albums {
 						$tile     = $this->stable_media_url( $item, isset( $smallest['rendition'] ) ? $smallest['rendition'] : '', $smallest['url'] );
 						if ( $tile !== $photo['preview'] ) {
 							$photo['tile'] = $tile;
+							$photo         = $this->use_thumbnail_file( $photo, $item, $thumbnail_albums );
 						}
 					}
 				}
@@ -3078,7 +3089,94 @@ class JZSA_Shared_Albums {
 			}
 		}
 
+		foreach ( $thumbnail_albums as $album_url => $missing ) {
+			JZSA_Thumbnail_Files::album_shown( $album_url, $missing );
+		}
+
 		return $photos;
+	}
+
+	/**
+	 * Point a gallery tile at its stored thumbnail file when the site keeps them.
+	 *
+	 * The stable URL stays as tile_fallback, for a file deleted after the page
+	 * was cached. Albums with missing files are noted, so a background run
+	 * stores them (see store_thumbnail_files()).
+	 *
+	 * @param array $photo            Prepared photo with a tile.
+	 * @param array $item             Album item.
+	 * @param array $thumbnail_albums Album URL => whether files are missing; updated.
+	 * @return array Photo.
+	 */
+	private function use_thumbnail_file( $photo, $item, &$thumbnail_albums ) {
+		// Admin pages (Guide samples) never fill the site's disk with sample albums.
+		if ( empty( $item['media_album'] ) || empty( $item['id'] ) || ! JZSA_Thumbnail_Files::is_enabled() || ( is_admin() && ! wp_doing_ajax() ) ) {
+			return $photo;
+		}
+		$album_url = (string) $item['media_album'];
+		$local     = JZSA_Thumbnail_Files::local_url( $album_url, $item['id'] );
+		if ( ! isset( $thumbnail_albums[ $album_url ] ) ) {
+			$thumbnail_albums[ $album_url ] = false;
+		}
+		if ( '' === $local ) {
+			$thumbnail_albums[ $album_url ] = true;
+			return $photo;
+		}
+		$photo['tile_fallback'] = $photo['tile'];
+		$photo['tile']          = $local;
+		return $photo;
+	}
+
+	/**
+	 * Background run (WP-Cron): store the thumbnails of an iCloud album as files.
+	 *
+	 * Uses the album's current direct URLs, fetching them from Apple when they
+	 * expired, so it does not depend on a visitor's page.
+	 *
+	 * @param string $album_url Album URL.
+	 * @return void
+	 */
+	public function store_thumbnail_files( $album_url ) {
+		$album_url = (string) $album_url;
+		if ( ! JZSA_Thumbnail_Files::is_enabled() || ! JZSA_ICloud_Provider::is_icloud_url( $album_url ) ) {
+			return;
+		}
+		$cached = get_transient( $this->get_cache_key( $album_url ) );
+		if ( ! is_array( $cached ) || empty( $cached['photos'] ) || ! is_array( $cached['photos'] ) ) {
+			$cached = get_transient( $this->get_backup_cache_key( $album_url ) );
+		}
+		if ( ! is_array( $cached ) || empty( $cached['photos'] ) || ! is_array( $cached['photos'] ) ) {
+			return;
+		}
+		$map = $this->get_media_map( $album_url );
+		if ( false === $map ) {
+			return;
+		}
+
+		$wanted = array();
+		foreach ( $cached['photos'] as $item ) {
+			if ( ! is_array( $item ) || empty( $item['id'] ) || empty( $item['sources'] ) || ( isset( $item['type'] ) && 'video' === $item['type'] ) ) {
+				continue;
+			}
+			$smallest  = reset( $item['sources'] );
+			$rendition = isset( $smallest['rendition'] ) ? (string) $smallest['rendition'] : '';
+			$url       = isset( $map[ $item['id'] ][ $rendition ] ) ? (string) $map[ $item['id'] ][ $rendition ] : '';
+			if ( '' !== $url && $this->is_icloud_media_url( $url ) ) {
+				$wanted[ (string) $item['id'] ] = $url;
+			}
+			if ( count( $wanted ) >= self::MAX_PHOTOS ) {
+				break;
+			}
+		}
+		if ( empty( $wanted ) ) {
+			return;
+		}
+
+		$result = JZSA_Thumbnail_Files::sync_album( $album_url, $wanted );
+		if ( $result['missing'] > 0 && $result['stored'] > 0 ) {
+			// Out of time for this run: carry on in the next one.
+			JZSA_Thumbnail_Files::schedule( $album_url );
+		}
 	}
 
 	/**
@@ -3881,81 +3979,58 @@ class JZSA_Shared_Albums {
 		}
 
 		$scope = isset( $_POST['scope'] ) ? sanitize_key( wp_unslash( $_POST['scope'] ) ) : 'all';
-		if ( ! in_array( $scope, array( 'all', 'album', 'photo_meta' ), true ) ) {
+		if ( 'photo_meta' === $scope ) {
+			// Older admin pages had a separate metadata button; it is part of the album data now.
+			$scope = 'album';
+		}
+		if ( ! in_array( $scope, array( 'all', 'album', 'thumbnails' ), true ) ) {
 			$scope = 'all';
 		}
 
-		if ( 'album' === $scope ) {
-			$result = function_exists( 'jzsa_clear_album_caches' )
-				? jzsa_clear_album_caches()
-				: array(
-					'album_transient_rows'      => 0,
-					'photo_meta_transient_rows' => 0,
-					'expiry_rows'               => 0,
-				);
-		} elseif ( 'photo_meta' === $scope ) {
-			$result = function_exists( 'jzsa_clear_photo_meta_caches' )
-				? jzsa_clear_photo_meta_caches()
-				: array(
-					'album_transient_rows'      => 0,
-					'photo_meta_transient_rows' => 0,
-					'expiry_rows'               => 0,
-				);
-		} else {
-			$result = function_exists( 'jzsa_clear_all_plugin_caches' )
-				? jzsa_clear_all_plugin_caches()
-				: array(
-					'album_transient_rows'      => 0,
-					'photo_meta_transient_rows' => 0,
-					'expiry_rows'               => 0,
-				);
+		$album_count = 0;
+		$photo_count = 0;
+		$files       = array(
+			'files' => 0,
+			'bytes' => 0,
+		);
+		if ( 'thumbnails' !== $scope ) {
+			$result      = jzsa_clear_album_data();
+			$album_count = (int) floor( max( 0, (int) $result['album_transient_rows'] ) / 2 );
+			$photo_count = (int) floor( max( 0, (int) $result['photo_meta_transient_rows'] ) / 2 );
+		}
+		if ( 'album' !== $scope ) {
+			$files = JZSA_Thumbnail_Files::clear_all();
 		}
 
-		$album_count = (int) floor( max( 0, (int) $result['album_transient_rows'] ) / 2 );
-		$photo_count = (int) floor( max( 0, (int) $result['photo_meta_transient_rows'] ) / 2 );
-
-		if ( 'album' === $scope ) {
-			if ( $album_count > 0 ) {
-				$message = sprintf(
-					/* translators: %d: number of cached albums cleared */
-					_n(
-						'Cleared %d cached album.',
-						'Cleared %d cached albums.',
-						$album_count,
-						'janzeman-shared-albums-for-google-photos'
-					),
-					$album_count
-				);
-			} else {
-				$message = __( 'Album caches were already empty.', 'janzeman-shared-albums-for-google-photos' );
-			}
-		} elseif ( 'photo_meta' === $scope ) {
-			if ( $photo_count > 0 ) {
-				$message = sprintf(
-					/* translators: %d: number of cached photo metadata entries cleared */
-					_n(
-						'Cleared %d cached photo metadata entry.',
-						'Cleared %d cached photo metadata entries.',
-						$photo_count,
-						'janzeman-shared-albums-for-google-photos'
-					),
+		$parts = array();
+		if ( 'thumbnails' !== $scope ) {
+			$parts[] = ( $album_count > 0 || $photo_count > 0 )
+				? sprintf(
+					/* translators: 1: number of albums, 2: number of photo details entries */
+					__( 'Cleared album data of %1$d albums and %2$d photo details.', 'janzeman-shared-albums-for-google-photos' ),
+					$album_count,
 					$photo_count
-				);
-			} else {
-				$message = __( 'Photo metadata caches were already empty.', 'janzeman-shared-albums-for-google-photos' );
-			}
-		} elseif ( $album_count > 0 || $photo_count > 0 ) {
-			$message = sprintf(
-				/* translators: 1: number of cached albums cleared, 2: number of cached photo metadata entries cleared */
-				__( 'Cleared %1$d cached albums and %2$d cached photo metadata entries.', 'janzeman-shared-albums-for-google-photos' ),
-				$album_count,
-				$photo_count
-			);
-		} else {
-			$message = __( 'All plugin caches were already empty.', 'janzeman-shared-albums-for-google-photos' );
+				)
+				: __( 'Album data was already empty.', 'janzeman-shared-albums-for-google-photos' );
 		}
+		if ( 'album' !== $scope ) {
+			$parts[] = $files['files'] > 0
+				? sprintf(
+					/* translators: 1: number of files, 2: size such as "5 MB" */
+					_n( 'Deleted %1$d thumbnail file (%2$s).', 'Deleted %1$d thumbnail files (%2$s).', $files['files'], 'janzeman-shared-albums-for-google-photos' ),
+					$files['files'],
+					size_format( $files['bytes'], 1 )
+				)
+				: __( 'There were no thumbnail files.', 'janzeman-shared-albums-for-google-photos' );
+		}
+		$message = implode( ' ', $parts );
 
-		wp_send_json_success( array( 'message' => $message ) );
+		wp_send_json_success(
+			array(
+				'message'   => $message,
+				'usageHtml' => class_exists( 'JZSA_Admin_Pages' ) ? JZSA_Admin_Pages::get_cache_usage_html() : '',
+			)
+		);
 	}
 
 	/**

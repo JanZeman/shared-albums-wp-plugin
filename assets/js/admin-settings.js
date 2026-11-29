@@ -1696,6 +1696,10 @@ function jzsaInitAdminSettings() {
 							button.disabled = false;
 							button.textContent = button.getAttribute( 'data-jzsa-idle-label' ) || button.textContent;
 						} );
+						var usage = document.getElementById( 'jzsa-cache-usage' );
+						if ( usage && data.success && data.data.usageHtml ) {
+							usage.innerHTML = data.data.usageHtml;
+						}
 						if ( clearCacheResult ) {
 							clearCacheResult.textContent = data.success ? data.data.message : ( data.data || 'Error clearing cache.' );
 							clearCacheResult.className = 'jzsa-cache-result ' + ( data.success ? 'jzsa-cache-result--success' : 'jzsa-cache-result--error' );
@@ -1840,6 +1844,7 @@ function jzsaSetupMigrationTool() {
 	jzsaBindRadioSetting( 'jzsa-admin-access', 'jzsa-admin-access-status', 'jzsa_set_admin_access',
 		jzsaAdminAjax.adminAccessNonce, 'access' );
 	jzsaBindSampleLinks();
+	jzsaBindThumbnailFilesSetting();
 
 	// No separate save button: selecting an option takes effect immediately, matching how a
 	// WordPress admin radio setting like this is normally expected to behave.
@@ -1880,6 +1885,55 @@ function jzsaSetupMigrationTool() {
  * @param {string} nonce    AJAX nonce.
  * @param {string} field    POST field that carries the value.
  */
+// Thumbnail files setting: the checkbox saves at once, the size limit with its Save button.
+function jzsaBindThumbnailFilesSetting() {
+	var checkbox = document.getElementById( 'jzsa-thumbnail-files-enabled' );
+	var limit = document.getElementById( 'jzsa-thumbnail-files-limit' );
+	var saveBtn = document.getElementById( 'jzsa-thumbnail-files-save' );
+	var status = document.getElementById( 'jzsa-thumbnail-files-status' );
+	if ( ! checkbox || ! limit || ! saveBtn || ! status ) {
+		return;
+	}
+	var sequence = 0;
+	function save() {
+		var current = ++sequence;
+		status.textContent = 'Saving…';
+		checkbox.disabled = true;
+		saveBtn.disabled = true;
+		jzsaAdminPost( 'jzsa_set_thumbnail_files', jzsaAdminAjax.thumbnailFilesNonce, {
+			enabled: checkbox.checked ? '1' : '0',
+			limit: limit.value
+		} ).then( function ( response ) {
+			if ( current !== sequence ) { return; }
+			if ( ! response.success ) {
+				status.textContent = 'Could not save the setting.';
+				return;
+			}
+			limit.value = response.data.limit;
+			status.textContent = 'Saved.';
+			var usage = document.getElementById( 'jzsa-cache-usage' );
+			if ( usage && response.data.usageHtml ) {
+				usage.innerHTML = response.data.usageHtml;
+			}
+		} ).catch( function () {
+			if ( current !== sequence ) { return; }
+			status.textContent = 'Could not save the setting.';
+		} ).finally( function () {
+			if ( current !== sequence ) { return; }
+			checkbox.disabled = false;
+			saveBtn.disabled = false;
+		} );
+	}
+	checkbox.addEventListener( 'change', function () {
+		if ( ! checkbox.checked && ! window.confirm( 'Turning this off deletes the stored thumbnail files. Continue?' ) ) {
+			checkbox.checked = true;
+			return;
+		}
+		save();
+	} );
+	saveBtn.addEventListener( 'click', save );
+}
+
 function jzsaBindRadioSetting( name, statusId, action, nonce, field ) {
 	var radios = document.querySelectorAll( 'input[name="' + name + '"]' );
 	var status = document.getElementById( statusId );
