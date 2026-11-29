@@ -4,7 +4,7 @@ Tags: google-photos, icloud, gallery, album, embed
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 3.0.24
+Stable tag: 3.0.25
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -137,6 +137,9 @@ Optional. Used only when a WordPress administrator opens the Community page or c
 Contact: support@janzeman.com
 
 == Changelog ==
+
+= 3.0.25 =
+* Fixed: in Google albums, a short video without a file size took the date of the next photo, and that photo lost its date and was sorted last. Thanks to [@rickfitz](https://github.com/rickfitz).
 
 = 3.0.24 =
 * Faster first load of iCloud galleries on slower hosting when the album was not viewed for a while. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
@@ -395,6 +398,9 @@ Contact: support@janzeman.com
 * Responsive design with touch gestures
 
 == Upgrade Notice ==
+
+= 3.0.25 =
+Fixes a missing photo date in some Google albums with videos.
 
 = 3.0.24 =
 Faster iCloud galleries. Thumbnails of iCloud albums are now stored on your site by default; you can turn this off in Settings, Plugin Cache.

@@ -493,9 +493,11 @@ class JZSA_Data_Provider {
 	private function enrich_with_metadata( $html, $items ) {
 		// Stage 0: Build url → id + dimensions + filesize + timestamp lookup map.
 		// Structure per photo: ["AF1Qip…", ["url", WIDTH, HEIGHT, null×5, […], [FILESIZE]], TIMESTAMP, "", TZ_OFFSET]
+		// [FILESIZE] is missing for some items (e.g. short videos). The URL array is matched only up to
+		// its own closing bracket, so a record without a file size can never take the next item's date.
 		$url_meta = array();
 		if ( preg_match_all(
-			'/\["(AF1Qip[^"]+)"\s*,\s*\["(https?:\/\/[^"]+googleusercontent\.com[^"]+)"\s*,\s*(\d+)\s*,\s*(\d+).*?\[(\d+)\].*?\]\s*,\s*(\d{10,13})\s*,\s*"[^"]*"\s*,\s*(-?\d+)/is',
+			'/\["(AF1Qip[^"]+)"\s*,\s*\["(https?:\/\/[^"]+googleusercontent\.com[^"]+)"\s*,\s*(\d+)\s*,\s*(\d+)((?:[^\[\]]++|(\[(?:[^\[\]]++|(?6))*\]))*)\]\s*,\s*(\d{10,13})\s*,\s*"[^"]*"\s*,\s*(-?\d+)/i',
 			$html,
 			$id_matches
 		) ) {
@@ -507,9 +509,9 @@ class JZSA_Data_Provider {
 						'id'        => $id,
 						'width'     => (int) $id_matches[3][ $i ],
 						'height'    => (int) $id_matches[4][ $i ],
-						'filesize'  => (int) $id_matches[5][ $i ],
-						'timestamp' => (int) $id_matches[6][ $i ],
-						'tz_offset' => (int) $id_matches[7][ $i ],
+						'filesize'  => preg_match( '/\[(\d+)\]/', $id_matches[5][ $i ], $size_match ) ? (int) $size_match[1] : null,
+						'timestamp' => (int) $id_matches[7][ $i ],
+						'tz_offset' => (int) $id_matches[8][ $i ],
 					);
 				}
 			}
@@ -546,7 +548,9 @@ class JZSA_Data_Provider {
 			$item['timestamp'] = $meta['timestamp'];
 			$item['width']     = $meta['width'];
 			$item['height']    = $meta['height'];
-			$item['filesize']  = $meta['filesize'];
+			if ( null !== $meta['filesize'] ) {
+				$item['filesize'] = $meta['filesize'];
+			}
 
 			// Stage 2a: Filename extraction (windowed search per media ID).
 			$filename = $this->extract_filename_for_media_id( $html, $meta['id'] );

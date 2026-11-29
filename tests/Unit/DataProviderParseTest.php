@@ -250,6 +250,28 @@ class DataProviderParseTest extends TestCase {
 		$this->assertSame( 1760378090026, $first['timestamp'] );
 	}
 
+	public function test_metadata_enrichment_keeps_dates_when_an_item_has_no_filesize(): void {
+		// Short videos can come without a file size. Issue #15: the video then took the date
+		// of the next photo, and that photo lost its date and was sorted last.
+		$video_url = 'https://lh3.googleusercontent.com/pw/no-filesize-video';
+		$photo_url = 'https://lh3.googleusercontent.com/pw/next-photo';
+		$html      = '<title>No filesize - Google Photos</title><script>'
+			. '["AF1QipNoFilesizeVideo",["' . $video_url . '",1080,1920,null,null,null,null,null,[null,null,1]],1657513583000,"token1",3600000,1795777271751,["AF1QipOwner"],[[2],[31,0,1],[8]],2,{"15":632}],'
+			. '["AF1QipNextPhoto",["' . $photo_url . '",4032,3024,null,null,null,null,null,[null,null,1],[5593972]],1655751649377,"token2",3600000,1795777271751,["AF1QipOwner"],[[2],[31,0,1],[8]],2,{"15":632}]'
+			. '</script>';
+
+		$GLOBALS['jzsa_test_http_responses']['*'] = array( 'body' => $html );
+		$result = $this->provider->fetch_album( 'https://photos.google.com/share/AF1QipNoFilesizeAlbum' );
+
+		$this->assertTrue( $result['success'] );
+		list( $video, $photo ) = $result['data']['photos'];
+		$this->assertSame( 1657513583000, $video['timestamp'], 'The item without a file size keeps its own date' );
+		$this->assertSame( 1080, $video['width'] );
+		$this->assertArrayNotHasKey( 'filesize', $video );
+		$this->assertSame( 1655751649377, $photo['timestamp'], 'The next item keeps its own date' );
+		$this->assertSame( 5593972, $photo['filesize'] );
+	}
+
 	// -------------------------------------------------------------------------
 	// Video album fixture (album-video.html)
 	// -------------------------------------------------------------------------
