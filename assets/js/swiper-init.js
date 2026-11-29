@@ -1623,7 +1623,19 @@
 
         $el.addClass('jzsa-pseudo-fullscreen jzsa-is-fullscreen');
         $('html, body').addClass('jzsa-no-scroll');
+        refreshSwiperLayout(element);
         return true;
+    }
+
+    // Pseudo fullscreen resizes the album without resizing the window. Swiper
+    // 11 notices that through its ResizeObserver, but an older Swiper loaded
+    // by another plugin (e.g. The Events Calendar Pro) can replace ours and
+    // only listens to window resize, leaving slides at the old size.
+    function refreshSwiperLayout(element) {
+        var swiper = (element && element.swiper) || (element && swipers[element.id]);
+        if (swiper && !swiper.destroyed && typeof swiper.update === 'function') {
+            swiper.update();
+        }
     }
 
     function exitPseudoFullscreen(element) {
@@ -1651,11 +1663,13 @@
         // keeps jzsa-is-fullscreen, the scroll lock and the saved scroll.
         if ($el.hasClass('jzsa-lightbox-active')) {
             $el.removeClass('jzsa-pseudo-fullscreen');
+            refreshSwiperLayout(element);
             return;
         }
 
         $el.removeClass('jzsa-pseudo-fullscreen jzsa-is-fullscreen');
         $('html, body').removeClass('jzsa-no-scroll');
+        refreshSwiperLayout(element);
 
         notifyGalleryOnFullscreenExit(element, swipers[element.id]);
     }

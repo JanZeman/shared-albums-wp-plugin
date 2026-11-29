@@ -4,7 +4,7 @@ Tags: google-photos, icloud, gallery, album, embed
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 3.0.23
+Stable tag: 3.0.24
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,10 +138,11 @@ Contact: support@janzeman.com
 
 == Changelog ==
 
-= 3.0.23 =
+= 3.0.24 =
 * Faster first load of iCloud galleries on slower hosting when the album was not viewed for a while. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
 * New optional setting (Settings, Plugin Cache, off by default): store the thumbnails of iCloud albums on your site, so galleries show them right away.
 * Plugin Cache: album lists and photo details are now cleared together as Album data, and the section shows how much space the cache takes.
+* Fixed: on iPhone, fullscreen from the lightbox kept the lightbox photo size on sites where another plugin loads an older Swiper. Thanks to [@peterpolow](https://profiles.wordpress.org/peterpolow/).
 
 = 3.0.20 =
 * Security: stricter URL check for photo metadata requests.
@@ -394,7 +395,7 @@ Contact: support@janzeman.com
 
 == Upgrade Notice ==
 
-= 3.0.23 =
+= 3.0.24 =
 Faster first load of iCloud galleries on slower hosting, and optional thumbnail files for iCloud albums.
 
 = 3.0.20 =
