@@ -29,6 +29,7 @@ class JZSA_Thumbnail_Files {
 	const ENABLED_OPTION = 'jzsa_thumbnail_files';
 	const LIMIT_OPTION   = 'jzsa_thumbnail_files_limit_mb';
 	const INDEX_OPTION   = 'jzsa_thumbnail_files_index';
+	const PAGES_OPTION   = 'jzsa_thumbnail_files_pages';
 	const CRON_HOOK      = 'jzsa_store_thumbnail_files';
 	const DIR_NAME       = 'jzsa-thumbnails';
 
@@ -44,6 +45,9 @@ class JZSA_Thumbnail_Files {
 
 	/** Seconds one background run may spend downloading before it continues in a new run. */
 	const RUN_TIME_BUDGET = 20;
+
+	/** Pages remembered per album, for clearing their page cache. */
+	const MAX_PAGES_PER_ALBUM = 20;
 
 	/** How often the "last shown" time of an album is written (seconds). */
 	const USED_WRITE_INTERVAL = 3600;
@@ -155,9 +159,108 @@ class JZSA_Thumbnail_Files {
 			self::save_index( $index );
 		}
 
+		self::remember_page( $key );
+
 		if ( $missing ) {
 			self::schedule( $album_url );
 		}
+	}
+
+	/**
+	 * Remember the page (post ID) that shows an album, for clearing its page cache later.
+	 *
+	 * @param string $key Album key.
+	 * @return void
+	 */
+	private static function remember_page( $key ) {
+		$post_id = function_exists( 'is_singular' ) && is_singular() ? (int) get_queried_object_id() : 0;
+		if ( $post_id <= 0 ) {
+			return;
+		}
+		$pages = get_option( self::PAGES_OPTION, array() );
+		$pages = is_array( $pages ) ? $pages : array();
+		$ids   = isset( $pages[ $key ] ) && is_array( $pages[ $key ] ) ? array_map( 'intval', $pages[ $key ] ) : array();
+		if ( in_array( $post_id, $ids, true ) ) {
+			return;
+		}
+		$ids[]         = $post_id;
+		$pages[ $key ] = array_slice( $ids, -self::MAX_PAGES_PER_ALBUM );
+		update_option( self::PAGES_OPTION, $pages, false );
+	}
+
+	/**
+	 * Clear the page cache of the pages that show these albums.
+	 *
+	 * Cached pages keep the tile addresses they were made with: after files were
+	 * stored they would not use them until the page cache renews, and after files
+	 * were deleted their tiles take the slower way through iCloud. The common
+	 * caching plugins are asked to drop just those pages; others can listen to
+	 * the jzsa_thumbnail_files_changed action.
+	 *
+	 * @param string[]|null $keys Album keys; null for every album.
+	 * @return int[] Post IDs whose cache was cleared.
+	 */
+	public static function purge_pages( $keys = null ) {
+		$pages = get_option( self::PAGES_OPTION, array() );
+		$pages = is_array( $pages ) ? $pages : array();
+		$ids   = array();
+		foreach ( $pages as $key => $album_ids ) {
+			if ( ( null === $keys || in_array( (string) $key, $keys, true ) ) && is_array( $album_ids ) ) {
+				$ids = array_merge( $ids, array_map( 'intval', $album_ids ) );
+			}
+		}
+		$ids = array_values( array_unique( array_filter( $ids ) ) );
+
+		foreach ( $ids as $post_id ) {
+			if ( function_exists( 'rocket_clean_post' ) ) {
+				rocket_clean_post( $post_id ); // WP Rocket.
+			}
+			if ( function_exists( 'w3tc_flush_post' ) ) {
+				w3tc_flush_post( $post_id ); // W3 Total Cache.
+			}
+			if ( function_exists( 'wp_cache_post_change' ) ) {
+				wp_cache_post_change( $post_id ); // WP Super Cache.
+			}
+			if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+				sg_cachepress_purge_cache( get_permalink( $post_id ) ); // SiteGround Speed Optimizer.
+			}
+			// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Other plugins' hooks.
+			do_action( 'litespeed_purge_post', $post_id ); // LiteSpeed Cache.
+			do_action( 'wpfc_clear_post_cache_by_id', false, $post_id ); // WP Fastest Cache.
+			// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		}
+
+		if ( ! empty( $ids ) ) {
+			/**
+			 * Fires after the stored thumbnails of albums changed, with the posts that show them.
+			 *
+			 * @param int[] $ids Post IDs.
+			 */
+			do_action( 'jzsa_thumbnail_files_changed', $ids );
+		}
+		return $ids;
+	}
+
+	/**
+	 * Name of a page cache plugin whose pages are cleared automatically, if one is active.
+	 *
+	 * @return string '' when none is recognized.
+	 */
+	public static function detected_page_cache() {
+		$known = array(
+			'WP Rocket'                  => function_exists( 'rocket_clean_post' ),
+			'LiteSpeed Cache'            => defined( 'LSCWP_V' ),
+			'W3 Total Cache'             => function_exists( 'w3tc_flush_post' ),
+			'WP Super Cache'             => function_exists( 'wp_cache_post_change' ),
+			'WP Fastest Cache'           => class_exists( 'WpFastestCache' ),
+			'SiteGround Speed Optimizer' => function_exists( 'sg_cachepress_purge_cache' ),
+		);
+		foreach ( $known as $name => $active ) {
+			if ( $active ) {
+				return $name;
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -249,6 +352,9 @@ class JZSA_Thumbnail_Files {
 		}
 
 		self::record_album( $key, $album_url, $dir );
+		if ( $result['stored'] > 0 || $result['removed'] > 0 ) {
+			self::purge_pages( array( $key ) );
+		}
 		return $result;
 	}
 
@@ -266,6 +372,9 @@ class JZSA_Thumbnail_Files {
 			}
 		}
 		delete_option( self::INDEX_OPTION );
+		if ( $usage['files'] > 0 ) {
+			self::purge_pages();
+		}
 		return array(
 			'files' => $usage['files'],
 			'bytes' => $usage['bytes'],
@@ -317,7 +426,8 @@ class JZSA_Thumbnail_Files {
 				return (int) $a['used'] - (int) $b['used'];
 			}
 		);
-		$base = self::base();
+		$base    = self::base();
+		$evicted = array();
 		foreach ( $index as $key => $entry ) {
 			if ( $total + $needed <= $limit ) {
 				break;
@@ -326,10 +436,14 @@ class JZSA_Thumbnail_Files {
 				continue;
 			}
 			self::delete_album_dir( $base['dir'] . '/' . $key );
-			$total -= (int) $entry['bytes'];
+			$total    -= (int) $entry['bytes'];
+			$evicted[] = (string) $key;
 			unset( $index[ $key ] );
 		}
 		self::save_index( $index );
+		if ( ! empty( $evicted ) ) {
+			self::purge_pages( $evicted );
+		}
 
 		return $total + $needed <= $limit;
 	}

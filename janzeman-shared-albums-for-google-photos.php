@@ -58,6 +58,8 @@ define( 'JZSA_SAMPLE_LINKS_OPTION', 'jzsa_sample_links' );
 define( 'JZSA_VIEWER_MIGRATION_NOTICE_OPTION', 'jzsa_viewer_migration_notice' );
 define( 'JZSA_ADMIN_ACCESS_OPTION', 'jzsa_admin_access' );
 define( 'JZSA_VIEWER_MIGRATION_CUTOFF_VERSION', '2.4.0' );
+define( 'JZSA_CACHE_MOVED_NOTICE_OPTION', 'jzsa_cache_moved_notice' );
+define( 'JZSA_CACHE_MOVED_CUTOFF_VERSION', '3.0.23' );
 
 /**
  * Get the capability required to access plugin admin pages and admin AJAX actions.

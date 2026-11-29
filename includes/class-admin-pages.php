@@ -247,12 +247,10 @@ class JZSA_Admin_Pages {
 	/**
 	 * The Plugin Cache section: what is stored, how much, and the buttons to clear it.
 	 *
-	 * Shown on the Settings page (with the Thumbnail files setting) and on the
-	 * Guide page (without it, with a link to Settings), from this one function.
-	 *
-	 * @param bool $with_settings Whether to show the Thumbnail files setting.
+	 * Shown on the Settings page only. The Guide links here on sites upgraded
+	 * from a version that had it on the Guide (see render_cache_moved_notice()).
 	 */
-	private function render_cache_section( $with_settings ) {
+	private function render_cache_section() {
 		?>
 		<div class="jzsa-section jzsa-cache-section" id="jzsa-plugin-cache">
 			<h2><?php esc_html_e( 'Plugin Cache', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
@@ -272,11 +270,7 @@ class JZSA_Admin_Pages {
 				<span id="jzsa-clear-cache-result" class="jzsa-cache-result" aria-live="polite"></span>
 			</div>
 
-			<?php if ( $with_settings ) : ?>
-				<?php $this->render_thumbnail_files_setting(); ?>
-			<?php else : ?>
-				<p class="jzsa-help-text"><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Settings page */ __( 'Thumbnail files are set up on the <a href="%s">Settings</a> page.', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_settings_page_url() . '#jzsa-plugin-cache' ) ) ); ?></p>
-			<?php endif; ?>
+			<?php $this->render_thumbnail_files_setting(); ?>
 
 			<details class="jzsa-cache-explainer">
 				<summary><?php esc_html_e( 'How the cache works', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
@@ -297,6 +291,19 @@ class JZSA_Admin_Pages {
 	}
 
 	/**
+	 * One-line pointer on the Guide to the Plugin Cache section, which moved to
+	 * Settings in 3.0.23. Shown only on sites upgraded from an older version.
+	 */
+	private function render_cache_moved_notice() {
+		if ( '1' !== get_option( JZSA_CACHE_MOVED_NOTICE_OPTION, '' ) ) {
+			return;
+		}
+		?>
+		<p class="jzsa-help-text jzsa-cache-moved-notice"><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Plugin Cache section on the Settings page */ __( 'Looking for the cache buttons? Plugin Cache has moved to <a href="%s">Settings</a>.', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_settings_page_url() . '#jzsa-plugin-cache' ) ) ); ?></p>
+		<?php
+	}
+
+	/**
 	 * The Thumbnail files setting (Settings page only).
 	 */
 	private function render_thumbnail_files_setting() {
@@ -313,7 +320,18 @@ class JZSA_Admin_Pages {
 				<button type="button" class="button" id="jzsa-thumbnail-files-save"><?php esc_html_e( 'Save', 'janzeman-shared-albums-for-google-photos' ); ?></button>
 				<span id="jzsa-thumbnail-files-status" aria-live="polite"></span>
 			</p>
-			<p class="jzsa-help-text"><?php esc_html_e( 'When the limit is reached, the thumbnails of the album shown longest ago are deleted first; that album then loads its thumbnails from iCloud until it is shown again. Thumbnails are stored in the background after an album is shown. If your site uses a page cache, its pages pick up the stored thumbnails once the page cache renews them. Turning the setting off deletes the stored thumbnails.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+			<p class="jzsa-help-text"><?php esc_html_e( 'When the limit is reached, the thumbnails of the album shown longest ago are deleted first; that album then loads its thumbnails from iCloud until it is shown again. Thumbnails are stored in the background after an album is shown. Turning the setting off deletes the stored thumbnails.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+			<p class="jzsa-help-text">
+				<?php
+				$page_cache = JZSA_Thumbnail_Files::detected_page_cache();
+				if ( '' !== $page_cache ) {
+					/* translators: %s: name of a caching plugin, such as WP Rocket */
+					echo esc_html( sprintf( __( '%s is active: the plugin clears its cached copy of the pages showing an album whenever that album\'s thumbnails are stored or deleted, so visitors get the new thumbnails right away.', 'janzeman-shared-albums-for-google-photos' ), $page_cache ) );
+				} else {
+					esc_html_e( 'If your site uses a page cache, clear it once after turning this on and visiting your albums, so cached pages use the stored thumbnails. WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache and SiteGround Speed Optimizer are cleared automatically.', 'janzeman-shared-albums-for-google-photos' );
+				}
+				?>
+			</p>
 		</div>
 		<?php
 	}
@@ -830,7 +848,7 @@ class JZSA_Admin_Pages {
 		$this->render_admin_access_setting_section();
 		$this->render_primary_source_setting_section();
 		$this->render_default_viewer_setting_section();
-		$this->render_cache_section( true );
+		$this->render_cache_section();
 		$this->render_page_shell_end();
 	}
 
@@ -1224,7 +1242,7 @@ class JZSA_Admin_Pages {
 					</div>
 				</div>
 
-				<?php $this->render_cache_section( false ); ?>
+				<?php $this->render_cache_moved_notice(); ?>
 
 				<!-- jzsa-source-compare -->
 				<div class="jzsa-section jzsa-source-compare-section">
@@ -2918,6 +2936,7 @@ class JZSA_Admin_Pages {
 						<h3><?php esc_html_e( 'Changes Not Showing Up?', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<ul>
 							<li><?php esc_html_e( 'Save or update your post - the cache clears automatically.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
+							<li><?php echo wp_kses_post( sprintf( /* translators: %s: URL of the Plugin Cache section on the Settings page */ __( 'Still the old photos? Clear the album data in <a href="%s">Settings, Plugin Cache</a>.', 'janzeman-shared-albums-for-google-photos' ), esc_url( self::get_settings_page_url() . '#jzsa-plugin-cache' ) ) ); ?></li>
 							<li><?php esc_html_e( 'If issues persist, try clearing your browser cache.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
 						</ul>
 					</div>

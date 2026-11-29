@@ -695,7 +695,7 @@ class JZSA_Renderer {
 			);
 		}
 
-		$cache_url = JZSA_Admin_Pages::get_guide_page_url() . '#jzsa-plugin-cache';
+		$cache_url = JZSA_Admin_Pages::get_settings_page_url() . '#jzsa-plugin-cache';
 		$text      = 'margin: 0 0 10px 0; color: #856404; font-size: 13px; line-height: 1.5;';
 
 		return sprintf(
@@ -725,7 +725,7 @@ class JZSA_Renderer {
 			esc_html__( 'Convert the videos to MP4 or MOV, for example with QuickTime Player (File > Export As) or the free HandBrake.', 'janzeman-shared-albums-for-google-photos' ),
 			esc_html__( 'Replace the old videos in the album with the converted ones.', 'janzeman-shared-albums-for-google-photos' ),
 			esc_url( $cache_url ),
-			esc_html__( 'Clear the album cache on the Guide page.', 'janzeman-shared-albums-for-google-photos' ),
+			esc_html__( 'Clear the album cache in Settings, Plugin Cache.', 'janzeman-shared-albums-for-google-photos' ),
 			esc_html__( 'Converting pays off twice. The videos play in every browser, and they become many times smaller, so they load much faster.', 'janzeman-shared-albums-for-google-photos' )
 		);
 	}

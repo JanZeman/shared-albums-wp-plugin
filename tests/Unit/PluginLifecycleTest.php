@@ -86,4 +86,25 @@ class PluginLifecycleTest extends TestCase {
 
 		$this->assertSame( 'lightbox', get_option( JZSA_DEFAULT_VIEWER_OPTION ) );
 	}
+
+	public function test_cache_moved_notice_is_flagged_only_for_sites_upgraded_from_before_3_0_23(): void {
+		jzsa_activate();
+		$this->assertFalse( get_option( JZSA_CACHE_MOVED_NOTICE_OPTION, false ), 'fresh install' );
+
+		$GLOBALS['jzsa_test_options'] = array( JZSA_VERSION_OPTION => '3.0.20' );
+		jzsa_maybe_run_version_migration();
+		$this->assertSame( '1', get_option( JZSA_CACHE_MOVED_NOTICE_OPTION ), 'upgrade from 3.0.20' );
+
+		$GLOBALS['jzsa_test_options'] = array( JZSA_VERSION_OPTION => '3.0.22' );
+		jzsa_activate();
+		$this->assertSame( '1', get_option( JZSA_CACHE_MOVED_NOTICE_OPTION ), 'reactivation after 3.0.22' );
+
+		$GLOBALS['jzsa_test_options'] = array( JZSA_VERSION_OPTION => '3.0.23' );
+		jzsa_maybe_run_version_migration();
+		$this->assertFalse( get_option( JZSA_CACHE_MOVED_NOTICE_OPTION, false ), 'upgrade from 3.0.23' );
+
+		$GLOBALS['jzsa_test_options'] = array( JZSA_VERSION_OPTION => '3.0.23' );
+		jzsa_activate();
+		$this->assertFalse( get_option( JZSA_CACHE_MOVED_NOTICE_OPTION, false ), 'reactivation on 3.0.23' );
+	}
 }

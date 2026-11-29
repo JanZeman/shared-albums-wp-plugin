@@ -407,6 +407,31 @@ class AdminPagesTest extends TestCase {
 		$this->assertStringNotContainsString( 'Only Administrators can change this setting.', $output );
 	}
 
+	public function test_plugin_cache_section_is_on_settings_and_not_on_the_guide(): void {
+		ob_start();
+		$this->reflection->getMethod( 'render_settings_page' )->invoke( $this->admin_pages );
+		$settings = ob_get_clean();
+		ob_start();
+		$this->reflection->getMethod( 'render_cache_moved_notice' )->invoke( $this->admin_pages );
+		$notice = ob_get_clean();
+
+		$this->assertStringContainsString( 'id="jzsa-plugin-cache"', $settings );
+		$this->assertStringContainsString( 'id="jzsa-thumbnail-files-enabled"', $settings );
+		$this->assertSame( '', trim( $notice ), 'no Guide pointer on new installs' );
+	}
+
+	public function test_guide_points_upgraded_sites_to_the_plugin_cache_in_settings(): void {
+		update_option( JZSA_CACHE_MOVED_NOTICE_OPTION, '1' );
+
+		ob_start();
+		$this->reflection->getMethod( 'render_cache_moved_notice' )->invoke( $this->admin_pages );
+		$notice = ob_get_clean();
+
+		$this->assertStringContainsString( 'Plugin Cache has moved to', $notice );
+		$this->assertStringContainsString( '#jzsa-plugin-cache', $notice );
+		$this->assertStringNotContainsString( 'data-jzsa-clear-cache-scope', $notice );
+	}
+
 	public function test_settings_page_renders_the_migration_tool_on_upgraded_sites(): void {
 		update_option( JZSA_VIEWER_MIGRATION_NOTICE_OPTION, '1' );
 		$method = $this->reflection->getMethod( 'render_settings_page' );

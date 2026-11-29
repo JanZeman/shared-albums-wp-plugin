@@ -19,6 +19,8 @@ define( 'JZSA_SAMPLE_LINKS_OPTION', 'jzsa_sample_links' );
 define( 'JZSA_VIEWER_MIGRATION_NOTICE_OPTION', 'jzsa_viewer_migration_notice' );
 define( 'JZSA_ADMIN_ACCESS_OPTION', 'jzsa_admin_access' );
 define( 'JZSA_VIEWER_MIGRATION_CUTOFF_VERSION', '2.4.0' );
+define( 'JZSA_CACHE_MOVED_NOTICE_OPTION', 'jzsa_cache_moved_notice' );
+define( 'JZSA_CACHE_MOVED_CUTOFF_VERSION', '3.0.23' );
 
 function jzsa_get_primary_source() {
     $value = get_option( JZSA_PRIMARY_SOURCE_OPTION, 'google' );
@@ -448,6 +450,15 @@ if ( ! function_exists( 'jzsa_clear_all_plugin_caches' ) ) {
 }
 if ( ! function_exists( 'esc_attr__' ) ) {
     function esc_attr__( $text, $domain = '' ) { return htmlspecialchars( (string) $text, ENT_QUOTES ); }
+}
+if ( ! function_exists( 'is_singular' ) ) {
+    function is_singular( $post_types = '' ) { return ! empty( $GLOBALS['jzsa_test_queried_object_id'] ); }
+}
+if ( ! function_exists( 'get_queried_object_id' ) ) {
+    function get_queried_object_id() { return (int) ( $GLOBALS['jzsa_test_queried_object_id'] ?? 0 ); }
+}
+if ( ! function_exists( 'do_action' ) ) {
+    function do_action( $hook, ...$args ) { $GLOBALS['jzsa_test_actions'][] = array( $hook, $args ); }
 }
 if ( ! function_exists( 'jzsa_clear_album_data' ) ) {
     function jzsa_clear_album_data() {

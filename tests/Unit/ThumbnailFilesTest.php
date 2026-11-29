@@ -22,6 +22,8 @@ class ThumbnailFilesTest extends TestCase {
         $GLOBALS['jzsa_test_upload_dir']      = $this->uploads;
         $GLOBALS['jzsa_test_options']         = array();
         $GLOBALS['jzsa_test_scheduled']       = array();
+        $GLOBALS['jzsa_test_actions']         = array();
+        unset( $GLOBALS['jzsa_test_queried_object_id'] );
     }
 
     protected function tearDown(): void {
@@ -135,5 +137,35 @@ class ThumbnailFilesTest extends TestCase {
 
         $this->assertStringNotContainsString( 'rel="preload"', ( new JZSA_Renderer() )->render( array( 'mode' => 'gallery', 'order' => 'shuffle', 'photos' => $stored ) ) );
         $this->assertStringNotContainsString( 'rel="preload"', ( new JZSA_Renderer() )->render( array( 'mode' => 'gallery', 'photos' => $remote ) ) );
+    }
+
+    public function test_pages_showing_an_album_are_remembered_once(): void {
+        $GLOBALS['jzsa_test_queried_object_id'] = 42;
+        JZSA_Thumbnail_Files::album_shown( self::ALBUM, false );
+        JZSA_Thumbnail_Files::album_shown( self::ALBUM, false );
+        $GLOBALS['jzsa_test_queried_object_id'] = 7;
+        JZSA_Thumbnail_Files::album_shown( self::ALBUM, false );
+
+        $this->assertSame( array( md5( self::ALBUM ) => array( 42, 7 ) ), $GLOBALS['jzsa_test_options'][ JZSA_Thumbnail_Files::PAGES_OPTION ] );
+    }
+
+    public function test_purge_clears_only_the_pages_of_the_changed_albums(): void {
+        $GLOBALS['jzsa_test_options'][ JZSA_Thumbnail_Files::PAGES_OPTION ] = array(
+            md5( 'a' ) => array( 1, 2 ),
+            md5( 'b' ) => array( 2, 3 ),
+        );
+
+        $this->assertSame( array( 1, 2 ), JZSA_Thumbnail_Files::purge_pages( array( md5( 'a' ) ) ) );
+        $hooks = array_column( $GLOBALS['jzsa_test_actions'], 0 );
+        $this->assertContains( 'litespeed_purge_post', $hooks );
+        $this->assertContains( 'wpfc_clear_post_cache_by_id', $hooks );
+        $this->assertSame( array( 'jzsa_thumbnail_files_changed', array( array( 1, 2 ) ) ), end( $GLOBALS['jzsa_test_actions'] ) );
+
+        $this->assertSame( array( 1, 2, 3 ), JZSA_Thumbnail_Files::purge_pages() );
+    }
+
+    public function test_nothing_to_purge_fires_nothing(): void {
+        $this->assertSame( array(), JZSA_Thumbnail_Files::purge_pages() );
+        $this->assertSame( array(), $GLOBALS['jzsa_test_actions'] );
     }
 }

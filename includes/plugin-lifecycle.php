@@ -35,6 +35,7 @@ function jzsa_maybe_run_version_migration() {
 	if ( $is_upgrade ) {
 		update_option( JZSA_VIEWER_MIGRATION_NOTICE_OPTION, '1', false );
 	}
+	jzsa_maybe_flag_cache_moved_notice( $stored_version, false );
 
 	if ( '' === $stored_version ) {
 		add_option( JZSA_VERSION_OPTION, JZSA_VERSION, '', false );
@@ -44,6 +45,20 @@ function jzsa_maybe_run_version_migration() {
 	update_option( JZSA_VERSION_OPTION, JZSA_VERSION, false );
 }
 add_action( 'plugins_loaded', 'jzsa_maybe_run_version_migration' );
+
+/**
+ * Remember that the Guide should point to the Plugin Cache section, which
+ * moved from the Guide to Settings in 3.0.23. Only sites upgraded from an
+ * older version see that pointer; new installs never do.
+ *
+ * @param string $stored_version   Previously stored plugin version.
+ * @param bool   $fresh_activation Whether this runs from the activation hook.
+ */
+function jzsa_maybe_flag_cache_moved_notice( $stored_version, $fresh_activation ) {
+	if ( JZSA_Shortcode_Tools::is_legacy_upgrade( $stored_version, JZSA_CACHE_MOVED_CUTOFF_VERSION, $fresh_activation ) ) {
+		update_option( JZSA_CACHE_MOVED_NOTICE_OPTION, '1', false );
+	}
+}
 
 /**
  * Initialize activation state without overwriting an existing viewer choice.
@@ -64,6 +79,7 @@ function jzsa_activate() {
 	if ( $is_upgrade ) {
 		update_option( JZSA_VIEWER_MIGRATION_NOTICE_OPTION, '1', false );
 	}
+	jzsa_maybe_flag_cache_moved_notice( $stored_version, true );
 	update_option( JZSA_VERSION_OPTION, JZSA_VERSION, false );
 
 	if ( class_exists( 'JZSA_Community' ) ) {
