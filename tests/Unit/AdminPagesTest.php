@@ -363,11 +363,17 @@ class AdminPagesTest extends TestCase {
 		$output = ob_get_clean();
 
 		$this->assertStringNotContainsString( 'Settings are intentionally limited', $output );
-		// The Access section comes first.
-		$this->assertLessThan(
-			strpos( $output, 'Albums Used by the Samples on the Guide Page' ),
-			strpos( $output, 'Who Can Open the Shared Albums Pages in the Admin' )
+		// Most used first: Plugin Cache, Default Viewer, Primary Source, Access.
+		$order = array_map(
+			static function ( $id ) use ( $output ) {
+				return strpos( $output, $id );
+			},
+			array( 'id="jzsa-plugin-cache"', 'Recommended: Set the Viewer Explicitly', 'Albums Used by the Samples on the Guide Page', 'Who Can Open the Shared Albums Pages in the Admin' )
 		);
+		$this->assertNotContains( false, $order );
+		$sorted = $order;
+		sort( $sorted );
+		$this->assertSame( $sorted, $order );
 		$this->assertStringContainsString( 'Recommended: Set the Viewer Explicitly', $output );
 		$this->assertStringContainsString( 'If all your shortcodes set it, you can safely ignore the setting above.', $output );
 		$this->assertStringContainsString( 'The setting above is only a fallback for shortcodes that omit the <code>viewer</code> parameter.', $output );

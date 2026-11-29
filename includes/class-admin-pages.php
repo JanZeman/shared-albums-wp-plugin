@@ -831,10 +831,11 @@ class JZSA_Admin_Pages {
 	 */
 	public function render_settings_page() {
 		$this->render_page_shell_start();
-		$this->render_admin_access_setting_section();
-		$this->render_primary_source_setting_section();
-		$this->render_default_viewer_setting_section();
+		// Most used first: the cache is the section admins come back to.
 		$this->render_cache_section();
+		$this->render_default_viewer_setting_section();
+		$this->render_primary_source_setting_section();
+		$this->render_admin_access_setting_section();
 		$this->render_page_shell_end();
 	}
 
