@@ -105,6 +105,36 @@ class JZSA_Admin_Pages {
 	);
 
 	/**
+	 * Guard the jzsa_admin_capability filter against locking everyone out.
+	 *
+	 * A filtered capability that no role has and the current user does not
+	 * have either (for example a new custom capability that was never granted)
+	 * would hide the plugin admin pages from everybody, Administrators too.
+	 * In that case Administrators (manage_options) keep access.
+	 *
+	 * @param mixed  $filtered   Capability returned by the filter.
+	 * @param string $default    Capability from the Access setting.
+	 * @param array  $roles      Role data as in wp_roles()->roles.
+	 * @param bool   $user_has   Whether the current user has $filtered.
+	 * @return string
+	 */
+	public static function resolve_admin_capability( $filtered, $default, $roles, $user_has ) {
+		if ( ! is_string( $filtered ) || '' === $filtered ) {
+			return $default;
+		}
+		if ( $filtered === $default || $user_has ) {
+			return $filtered;
+		}
+		foreach ( (array) $roles as $role ) {
+			if ( ! empty( $role['capabilities'][ $filtered ] ) ) {
+				return $filtered;
+			}
+		}
+
+		return 'manage_options';
+	}
+
+	/**
 	 * Sample albums for a source: the admin's own links where set, defaults otherwise.
 	 *
 	 * @param string $source "google" or "icloud".

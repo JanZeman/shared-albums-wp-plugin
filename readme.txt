@@ -143,6 +143,7 @@ Contact: support@janzeman.com
 * New optional setting (Settings, Plugin Cache, off by default): store the thumbnails of iCloud albums on your site, so galleries show them right away.
 * Plugin Cache: album lists and photo details are now cleared together as Album data, and the section shows how much space the cache takes.
 * Fixed: on iPhone, fullscreen from the lightbox kept the lightbox photo size on sites where another plugin loads an older Swiper. Thanks to [@peterpolow](https://profiles.wordpress.org/peterpolow/).
+* Fixed: a jzsa_admin_capability filter with a capability no role has no longer locks Administrators out of the plugin pages.
 
 = 3.0.20 =
 * Security: stricter URL check for photo metadata requests.

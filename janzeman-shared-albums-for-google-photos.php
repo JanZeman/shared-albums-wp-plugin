@@ -67,14 +67,25 @@ define( 'JZSA_CACHE_MOVED_CUTOFF_VERSION', '3.0.23' );
  * Defaulting to edit_pages allows Administrators and Editors on standard
  * WordPress installs, while keeping Authors, Contributors, and Subscribers out.
  * The Access setting can limit it to manage_options (Administrators only).
- * The jzsa_admin_capability filter wins over both.
+ * The jzsa_admin_capability filter wins over both, unless it returns a
+ * capability nobody has: then Administrators keep access (manage_options).
  *
  * @return string
  */
 function jzsa_get_admin_capability() {
 	$capability = 'administrators' === get_option( JZSA_ADMIN_ACCESS_OPTION, 'editors' ) ? 'manage_options' : 'edit_pages';
 
-	return apply_filters( 'jzsa_admin_capability', $capability );
+	$filtered = apply_filters( 'jzsa_admin_capability', $capability );
+	if ( $filtered === $capability ) {
+		return $capability;
+	}
+
+	return JZSA_Admin_Pages::resolve_admin_capability(
+		$filtered,
+		$capability,
+		function_exists( 'wp_roles' ) ? wp_roles()->roles : array(),
+		is_string( $filtered ) && '' !== $filtered && current_user_can( $filtered )
+	);
 }
 
 /**
