@@ -2710,8 +2710,11 @@ class JZSA_Shared_Albums {
 
 		$stored = $this->build_media_map( $result['data']['photos'] );
 		if ( $this->drop_album_cache_if_changed( $album_url, array_keys( $stored['urls'] ) ) && JZSA_Thumbnail_Files::is_enabled() ) {
-			// Photos were removed or added: bring the stored thumbnails in line too.
+			// Photos were removed or added: bring the stored thumbnails in line too,
+			// and clear the cached pages now, so a page cache does not keep showing
+			// the old album (a new photo alone stores nothing until the page is shown).
 			JZSA_Thumbnail_Files::schedule( $album_url );
+			JZSA_Thumbnail_Files::purge_pages( array( JZSA_Thumbnail_Files::album_key( $album_url ) ) );
 		}
 		$this->store_media_map( $map_key, $stored );
 

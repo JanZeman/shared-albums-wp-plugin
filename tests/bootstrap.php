@@ -479,6 +479,36 @@ if ( ! function_exists( 'wp_upload_dir' ) ) {
         return array( 'basedir' => $dir, 'baseurl' => 'https://site.example/wp-content/uploads', 'error' => false );
     }
 }
+if ( ! defined( 'FS_CHMOD_FILE' ) ) {
+    define( 'FS_CHMOD_FILE', 0644 );
+}
+if ( ! function_exists( 'get_filesystem_method' ) ) {
+    function get_filesystem_method() { return 'direct'; }
+}
+if ( ! class_exists( 'JZSA_Test_Filesystem' ) ) {
+    // Minimal WP_Filesystem_Direct stand-in: real files in the temp upload dir.
+    class JZSA_Test_Filesystem {
+        public $method = 'direct';
+        public function put_contents( $file, $contents, $mode = false ) {
+            return false !== file_put_contents( $file, $contents );
+        }
+        public function rmdir( $dir ) {
+            return is_dir( $dir ) && rmdir( $dir );
+        }
+    }
+}
+if ( ! function_exists( 'WP_Filesystem' ) ) {
+    function WP_Filesystem() {
+        $GLOBALS['wp_filesystem'] = new JZSA_Test_Filesystem();
+        return true;
+    }
+}
+if ( ! function_exists( 'wp_mkdir_p' ) ) {
+    function wp_mkdir_p( $dir ) { return is_dir( $dir ) || mkdir( $dir, 0777, true ); }
+}
+if ( ! function_exists( 'wp_delete_file' ) ) {
+    function wp_delete_file( $file ) { if ( is_file( $file ) ) { unlink( $file ); } }
+}
 if ( ! function_exists( 'size_format' ) ) {
     function size_format( $bytes, $decimals = 0 ) {
         if ( $bytes >= 1048576 ) { return number_format( $bytes / 1048576, $decimals ) . ' MB'; }
