@@ -10,7 +10,7 @@
  * right away. Larger sizes (high-density screens, the viewer) still come from
  * Apple, as before.
  *
- * Off by default. Files are downloaded in the background (WP-Cron) after an
+ * On by default (a site owner can turn it off). Files are downloaded in the background (WP-Cron) after an
  * album is shown, only from Apple's media hosts, and only up to the size limit;
  * when the limit is reached, the albums shown longest ago make room first.
  *
@@ -53,12 +53,12 @@ class JZSA_Thumbnail_Files {
 	const USED_WRITE_INTERVAL = 3600;
 
 	/**
-	 * Whether the site owner turned the option on.
+	 * Whether the option is on. On unless the site owner turned it off.
 	 *
 	 * @return bool
 	 */
 	public static function is_enabled() {
-		return '1' === (string) get_option( self::ENABLED_OPTION, '0' );
+		return '1' === (string) get_option( self::ENABLED_OPTION, '1' );
 	}
 
 	/**

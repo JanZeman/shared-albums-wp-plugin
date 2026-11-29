@@ -187,13 +187,14 @@ class ICloudProviderTest extends TestCase {
 		$GLOBALS['jzsa_test_upload_dir'] = $uploads;
 		$GLOBALS['jzsa_test_scheduled']  = array();
 
-		// Off (default): tiles keep their iCloud URL and nothing is scheduled.
+		// Turned off: tiles keep their iCloud URL and nothing is scheduled.
+		$GLOBALS['jzsa_test_options'][ \JZSA_Thumbnail_Files::ENABLED_OPTION ] = '0';
 		$photos = $method->invoke( $orchestrator, $items, 1920, 1080, 800, 600 );
 		$this->assertSame( $this->mediaUrl( 'GUID-IMAGE-1', '342' ), $photos[0]['tile'] );
 		$this->assertSame( array(), $GLOBALS['jzsa_test_scheduled'] );
 
-		// On, file not stored yet: still iCloud, and a background run is asked for.
-		$GLOBALS['jzsa_test_options'][ \JZSA_Thumbnail_Files::ENABLED_OPTION ] = '1';
+		// On (default), file not stored yet: still iCloud, and a background run is asked for.
+		unset( $GLOBALS['jzsa_test_options'][ \JZSA_Thumbnail_Files::ENABLED_OPTION ] );
 		$photos = $method->invoke( $orchestrator, $items, 1920, 1080, 800, 600 );
 		$this->assertSame( $this->mediaUrl( 'GUID-IMAGE-1', '342' ), $photos[0]['tile'] );
 		$this->assertCount( 1, $GLOBALS['jzsa_test_scheduled'] );

@@ -310,7 +310,7 @@ class JZSA_Admin_Pages {
 						<strong><?php esc_html_e( 'If cleared:', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php esc_html_e( 'Albums are loaded again from Google Photos or iCloud on their next view, with any added or removed photos. Photo details are loaded again as photos are viewed.', 'janzeman-shared-albums-for-google-photos' ); ?>
 					</p>
 					<p>
-						<strong><?php esc_html_e( 'Thumbnail files (disk, iCloud only)', 'janzeman-shared-albums-for-google-photos' ); ?></strong> - <?php esc_html_e( 'Copies of the small thumbnails of iCloud photos, stored in wp-content/uploads when the Thumbnail files setting is on. Off by default.', 'janzeman-shared-albums-for-google-photos' ); ?><br>
+						<strong><?php esc_html_e( 'Thumbnail files (disk, iCloud only)', 'janzeman-shared-albums-for-google-photos' ); ?></strong> - <?php esc_html_e( 'Copies of the small thumbnails of iCloud photos, stored in wp-content/uploads when the Thumbnail files setting is on. On by default.', 'janzeman-shared-albums-for-google-photos' ); ?><br>
 						<strong><?php esc_html_e( 'If cleared:', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php esc_html_e( 'Galleries load their thumbnails from iCloud again until the files are stored anew in the background.', 'janzeman-shared-albums-for-google-photos' ); ?>
 					</p>
 					<p><?php esc_html_e( 'This is the plugin\'s own cache. Caching plugins (such as WP Rocket or WP Super Cache) and the browser cache are separate; clear those through their own settings when needed.', 'janzeman-shared-albums-for-google-photos' ); ?></p>

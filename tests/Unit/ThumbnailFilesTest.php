@@ -50,7 +50,9 @@ class ThumbnailFilesTest extends TestCase {
         file_put_contents( $dir . '/' . $id . '.jpg', "\xFF\xD8\xFFdata" );
     }
 
-    public function test_off_by_default(): void {
+    public function test_on_by_default_until_turned_off(): void {
+        $this->assertTrue( JZSA_Thumbnail_Files::is_enabled() );
+        $GLOBALS['jzsa_test_options'][ JZSA_Thumbnail_Files::ENABLED_OPTION ] = '0';
         $this->assertFalse( JZSA_Thumbnail_Files::is_enabled() );
         $GLOBALS['jzsa_test_options'][ JZSA_Thumbnail_Files::ENABLED_OPTION ] = '1';
         $this->assertTrue( JZSA_Thumbnail_Files::is_enabled() );

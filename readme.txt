@@ -140,7 +140,7 @@ Contact: support@janzeman.com
 
 = 3.0.24 =
 * Faster first load of iCloud galleries on slower hosting when the album was not viewed for a while. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
-* New optional setting (Settings, Plugin Cache, off by default): store the thumbnails of iCloud albums on your site, so galleries show them right away.
+* New setting (Settings, Plugin Cache), ON by default: thumbnails of iCloud albums are stored on your site (wp-content/uploads, limit 500 MB), so galleries show them right away. After storing them, the plugin clears the page cache of pages showing the album. Sites with only Google albums are not affected.
 * Plugin Cache moved from the Guide to Settings, where it comes first. Album lists and photo details are now cleared together as Album data, and the section shows how much space the cache takes.
 * Fixed: on iPhone, fullscreen from the lightbox kept the lightbox photo size on sites where another plugin loads an older Swiper. Thanks to [@peterpolow](https://profiles.wordpress.org/peterpolow/).
 * Fixed: a jzsa_admin_capability filter with a capability no role has no longer locks Administrators out of the plugin pages.
@@ -397,7 +397,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.0.24 =
-Faster first load of iCloud galleries on slower hosting, and optional thumbnail files for iCloud albums.
+Faster iCloud galleries. Thumbnails of iCloud albums are now stored on your site by default; you can turn this off in Settings, Plugin Cache.
 
 = 3.0.20 =
 Security fix. Update recommended.
