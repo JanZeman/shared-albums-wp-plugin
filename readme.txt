@@ -139,6 +139,7 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.0.26 =
+* Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
 * Fixed: keyboard Tab in the lightbox skipped the hidden buttons and left the lightbox when the mouse was not over the photo.
 
 = 3.0.25 =
@@ -403,7 +404,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.0.26 =
-Keyboard fix for the lightbox.
+iCloud galleries now follow the order of the iCloud album (most recently added first), plus a keyboard fix for the lightbox.
 
 = 3.0.25 =
 Fixes a missing photo date in some Google albums with videos.

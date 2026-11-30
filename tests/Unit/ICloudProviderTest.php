@@ -529,6 +529,38 @@ class ICloudProviderTest extends TestCase {
 		$this->assertSame( array( 3024, 4032 ), array( $photos[0]['width'], $photos[0]['height'] ) );
 	}
 
+	public function test_album_is_in_icloud_order_most_recently_added_first(): void {
+		$master  = array(
+			'resJPEGThumbRes'      => array( 'value' => array( 'downloadURL' => 'https://cvws.icloud-content.com/B/thumb/${f}' ) ),
+			'resJPEGThumbFileType' => array( 'value' => 'public.jpeg' ),
+			'resJPEGThumbWidth'    => array( 'value' => 300 ),
+			'resJPEGThumbHeight'   => array( 'value' => 200 ),
+		);
+		$asset   = function ( string $name, int $taken, ?int $added ): array {
+			$fields = array(
+				'masterRef' => array( 'value' => array( 'recordName' => 'M' ) ),
+				'assetDate' => array( 'value' => $taken ),
+			);
+			if ( null !== $added ) {
+				$fields['addedDate'] = array( 'value' => $added );
+			}
+			return array( 'recordName' => $name, 'recordType' => 'CPLAsset', 'fields' => $fields );
+		};
+		// The query lists assets newest taken first; iCloud shows them by the date added.
+		$records = array(
+			array( 'recordName' => 'M', 'recordType' => 'CPLMaster', 'fields' => $master ),
+			$asset( 'TAKEN-LAST', 3000, 100 ),
+			$asset( 'NO-ADDED-DATE', 2500, null ),
+			$asset( 'TAKEN-SECOND', 2000, 300 ),
+			$asset( 'TAKEN-FIRST', 1000, 200 ),
+		);
+
+		$photos = $this->provider->build_cloudkit_items( $records );
+
+		$this->assertSame( array( 'TAKEN-SECOND', 'TAKEN-FIRST', 'TAKEN-LAST', 'NO-ADDED-DATE' ), array_column( $photos, 'id' ) );
+		$this->assertSame( array( 2000, 1000, 3000, 2500 ), array_column( $photos, 'timestamp' ) );
+	}
+
 	public function test_a_photo_edited_in_photos_uses_its_rendered_edit(): void {
 		$records = array(
 			array(

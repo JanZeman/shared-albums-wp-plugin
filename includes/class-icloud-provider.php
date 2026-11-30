@@ -544,6 +544,7 @@ class JZSA_ICloud_Provider {
 		}
 
 		$items = array();
+		$added = array();
 		foreach ( $records as $record ) {
 			if ( ! isset( $record['recordType'] ) || 'CPLAsset' !== $record['recordType'] ) {
 				continue;
@@ -689,10 +690,37 @@ class JZSA_ICloud_Provider {
 			}
 			$item = array_merge( $item, $this->exif_fields( $master ) );
 
+			$added[] = isset( $fields['addedDate']['value'] ) ? (int) $fields['addedDate']['value'] : 0;
 			$items[] = $item;
 		}
 
-		return $items;
+		return $this->in_icloud_order( $items, $added );
+	}
+
+	/**
+	 * Put items in the order iCloud shows a shared album: most recently added first.
+	 *
+	 * The query lists assets by the date they were taken, but iCloud (web and
+	 * devices) shows a shared album by the date each item was added to it.
+	 * Items without that date keep their place after the dated ones.
+	 *
+	 * @param array $items Media items.
+	 * @param array $added Date added (ms) of each item, 0 when unknown.
+	 * @return array Items in album order.
+	 */
+	private function in_icloud_order( $items, $added ) {
+		$positions = array_keys( $items );
+		usort(
+			$positions,
+			static function ( $a, $b ) use ( $added ) {
+				return ( $added[ $b ] <=> $added[ $a ] ) ?: ( $a <=> $b );
+			}
+		);
+		$ordered = array();
+		foreach ( $positions as $position ) {
+			$ordered[] = $items[ $position ];
+		}
+		return $ordered;
 	}
 
 	/**

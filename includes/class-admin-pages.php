@@ -942,7 +942,7 @@ class JZSA_Admin_Pages {
 					__( 'Original file names', 'janzeman-shared-albums-for-google-photos' ) => __( 'Yes.', 'janzeman-shared-albums-for-google-photos' ),
 					__( 'Downloads', 'janzeman-shared-albums-for-google-photos' )         => __( 'Yes, with the original file name.', 'janzeman-shared-albums-for-google-photos' ),
 					__( 'Album size', 'janzeman-shared-albums-for-google-photos' )        => __( 'iCloud holds up to 5,000 photos and videos per shared album; the plugin shows up to 1,000, and larger albums get a link to the whole album.', 'janzeman-shared-albums-for-google-photos' ),
-					__( 'Order', 'janzeman-shared-albums-for-google-photos' )             => __( 'Newest photo first, by the date it was taken. This cannot be changed in the shared album, so use order="oldest" in the shortcode for the opposite order.', 'janzeman-shared-albums-for-google-photos' ),
+					__( 'Order', 'janzeman-shared-albums-for-google-photos' )             => __( 'The album\'s own order, as iCloud shows it: the most recently added photo first. This cannot be changed in the shared album; use order="newest" or order="oldest" in the shortcode to sort by the date taken.', 'janzeman-shared-albums-for-google-photos' ),
 				),
 				'notes'    => array(
 					array(
