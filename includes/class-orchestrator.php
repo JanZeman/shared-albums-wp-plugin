@@ -3397,7 +3397,7 @@ class JZSA_Shared_Albums {
 			return $this->renderer->render_error(
 				__( 'Invalid Album URL', 'janzeman-shared-albums-for-google-photos' ),
 				__( 'The URL provided is not a valid Google Photos or iCloud shared album link.', 'janzeman-shared-albums-for-google-photos' ),
-				__( 'Please use a full share link, for example https://photos.google.com/share/... or https://www.icloud.com/sharedalbum/... ', 'janzeman-shared-albums-for-google-photos' ) .
+				__( 'Please use a full share link, for example https://photos.google.com/share/... or https://photos.icloud.com/shared/album/... ', 'janzeman-shared-albums-for-google-photos' ) .
 					' <a href="https://support.google.com/photos/answer/6131416" target="_blank" rel="noopener">' .
 					esc_html__( 'How to share a Google Photos album', 'janzeman-shared-albums-for-google-photos' ) . '</a>'
 			);

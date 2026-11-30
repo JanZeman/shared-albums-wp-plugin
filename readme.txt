@@ -475,11 +475,13 @@ Everyone else who helped shape a feature is thanked in the Changelog, next to th
 
 This plugin does not collect or store any user data for its core gallery functionality.
 
-= Use of external Google services =
+= Use of external services =
 
-* The plugin fetches public Google Photos album pages from `https://photos.google.com` and image files from `*.googleusercontent.com` in order to render the galleries.
+* Google Photos: the plugin fetches public album pages from `https://photos.google.com`, and visitors' browsers load the images and videos from `*.googleusercontent.com`.
+* Apple iCloud: the plugin fetches public album data from `icloud.com`, and visitors' browsers load the images and videos from `*.icloud-content.com`.
 * Only publicly shared album links are supported; the plugin has no access to private albums or any content that is not already available via a public share link.
-* The plugin does not collect, store, or transmit user credentials or personal data. It only caches album HTML and image URLs in WordPress transients for performance, and this cache is stored locally in your WordPress database.
+* The plugin does not collect, store, or transmit user credentials or personal data. It caches album data and image URLs in WordPress transients in your WordPress database.
+* For iCloud albums, the small thumbnails shown in galleries are also stored as image files in `wp-content/uploads/jzsa-thumbnails` (on by default, Settings > Plugin Cache). They are deleted when a photo leaves the album, when the cache is cleared, when the setting is turned off, or when the plugin is deactivated.
 
 = Community Directory (optional, opt-in) =
 

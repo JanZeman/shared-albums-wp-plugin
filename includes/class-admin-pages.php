@@ -365,7 +365,7 @@ class JZSA_Admin_Pages {
 					/* translators: %s: name of a caching plugin, such as WP Rocket */
 					echo esc_html( sprintf( __( '%s is active: the plugin clears its cached copy of the pages showing an album whenever that album\'s thumbnails are stored or deleted, so visitors get the new thumbnails right away.', 'janzeman-shared-albums-for-google-photos' ), $page_cache ) );
 				} else {
-					esc_html_e( 'If your site uses a page cache, clear it once after turning this on and visiting your albums, so cached pages use the stored thumbnails. WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache and SiteGround Speed Optimizer are cleared automatically.', 'janzeman-shared-albums-for-google-photos' );
+					esc_html_e( 'If your site uses a page cache, clear it once after turning this on (or after updating the plugin) and visiting your albums, so cached pages use the stored thumbnails. WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache and SiteGround Speed Optimizer are cleared automatically.', 'janzeman-shared-albums-for-google-photos' );
 				}
 				?>
 			</p>
