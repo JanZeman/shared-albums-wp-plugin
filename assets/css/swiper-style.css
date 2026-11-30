@@ -2767,7 +2767,11 @@ html.jzsa-lightbox-open body {
     .jzsa-album.swiper.jzsa-pseudo-fullscreen:focus-within .swiper-button-prev,
     .jzsa-album.swiper.jzsa-pseudo-fullscreen:focus-within .swiper-button-next,
     .jzsa-album.swiper.jzsa-pseudo-fullscreen:focus-within .swiper-button-fullscreen,
-    .jzsa-album.swiper.jzsa-pseudo-fullscreen:focus-within .swiper-button-play-pause {
+    .jzsa-album.swiper.jzsa-pseudo-fullscreen:focus-within .swiper-button-play-pause,
+    .jzsa-album.swiper.jzsa-lightbox-keyboard .swiper-button-prev,
+    .jzsa-album.swiper.jzsa-lightbox-keyboard .swiper-button-next,
+    .jzsa-album.swiper.jzsa-lightbox-keyboard .swiper-button-fullscreen,
+    .jzsa-album.swiper.jzsa-lightbox-keyboard .swiper-button-play-pause {
         opacity: var(--jzsa-controls-visible-opacity);
         visibility: visible;
         pointer-events: auto;
@@ -2806,7 +2810,9 @@ html.jzsa-lightbox-open body {
     .jzsa-album.swiper.jzsa-pseudo-fullscreen:hover > .swiper-button-external-link,
     .jzsa-album.swiper.jzsa-pseudo-fullscreen:hover > .swiper-button-download,
     .jzsa-album.swiper.jzsa-pseudo-fullscreen:focus-within > .swiper-button-external-link,
-    .jzsa-album.swiper.jzsa-pseudo-fullscreen:focus-within > .swiper-button-download {
+    .jzsa-album.swiper.jzsa-pseudo-fullscreen:focus-within > .swiper-button-download,
+    .jzsa-album.swiper.jzsa-lightbox-keyboard > .swiper-button-external-link,
+    .jzsa-album.swiper.jzsa-lightbox-keyboard > .swiper-button-download {
         opacity: var(--jzsa-controls-visible-opacity) !important;
         visibility: visible !important;
         pointer-events: auto !important;
@@ -2821,7 +2827,8 @@ html.jzsa-lightbox-open body {
     }
 
     .jzsa-album.swiper.jzsa-lightbox-active:hover > .jzsa-lightbox-close,
-    .jzsa-album.swiper.jzsa-lightbox-active:focus-within > .jzsa-lightbox-close {
+    .jzsa-album.swiper.jzsa-lightbox-active:focus-within > .jzsa-lightbox-close,
+    .jzsa-album.swiper.jzsa-lightbox-active.jzsa-lightbox-keyboard > .jzsa-lightbox-close {
         opacity: var(--jzsa-controls-visible-opacity);
         visibility: visible;
         pointer-events: auto;

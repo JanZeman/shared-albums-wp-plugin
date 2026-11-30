@@ -4,7 +4,7 @@ Tags: google-photos, icloud, gallery, album, embed
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 3.0.25
+Stable tag: 3.0.26
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -137,6 +137,9 @@ Optional. Used only when a WordPress administrator opens the Community page or c
 Contact: support@janzeman.com
 
 == Changelog ==
+
+= 3.0.26 =
+* Fixed: keyboard Tab in the lightbox skipped the hidden buttons and left the lightbox when the mouse was not over the photo.
 
 = 3.0.25 =
 * Fixed: in Google albums, a short video without a file size took the date of the next photo, and that photo lost its date and was sorted last. Thanks to [@rickfitz](https://github.com/rickfitz).
@@ -398,6 +401,9 @@ Contact: support@janzeman.com
 * Responsive design with touch gestures
 
 == Upgrade Notice ==
+
+= 3.0.26 =
+Keyboard fix for the lightbox.
 
 = 3.0.25 =
 Fixes a missing photo date in some Google albums with videos.

@@ -1245,13 +1245,27 @@
                 return;
             }
             if (e.key === 'Tab') {
+                // Lightbox controls stay hidden until the album is hovered or holds focus,
+                // and hidden buttons cannot take focus. Without this, Tab with the mouse
+                // outside the album skipped every button and left the lightbox.
+                if (!$el.hasClass('jzsa-lightbox-keyboard')) {
+                    $el.addClass('jzsa-lightbox-keyboard');
+                    // eslint-disable-next-line no-unused-expressions
+                    backdrop.offsetWidth;
+                }
                 var focusable = Array.prototype.slice.call(
                     backdrop.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
-                ).filter(function(el) { return el.offsetParent !== null; });
+                ).filter(function(el) {
+                    return el.offsetParent !== null && window.getComputedStyle(el).visibility !== 'hidden';
+                });
                 if (focusable.length < 2) { e.preventDefault(); return; }
                 var first = focusable[0];
                 var last = focusable[focusable.length - 1];
-                if (e.shiftKey) {
+                if (focusable.indexOf(document.activeElement) === -1) {
+                    // Focus is on the backdrop itself: step into the controls, never out of the lightbox.
+                    e.preventDefault();
+                    (e.shiftKey ? last : first).focus();
+                } else if (e.shiftKey) {
                     if (document.activeElement === first) { e.preventDefault(); last.focus(); }
                 } else {
                     if (document.activeElement === last) { e.preventDefault(); first.focus(); }
@@ -1292,7 +1306,7 @@
             exitPseudoFullscreen(element);
         }
 
-        $el.removeClass('jzsa-lightbox-active jzsa-is-fullscreen');
+        $el.removeClass('jzsa-lightbox-active jzsa-is-fullscreen jzsa-lightbox-keyboard');
         if (backdrop) {
             $(backdrop).removeClass('jzsa-lightbox-visible').off('click.jzsaLightbox');
         }

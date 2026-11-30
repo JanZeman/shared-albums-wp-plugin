@@ -32,6 +32,18 @@ async function waitForSliderAlbum(page: Page, index: number): Promise<Locator> {
 
 const backdrop = (page: Page) => page.locator('.jzsa-lightbox-backdrop');
 
+// Open the first slider in the lightbox, then move the mouse off the album. The lightbox
+// controls only show on hover or focus, so this is the case where keyboard focus can break.
+// Leaving the mouse over the album made these tests depend on when the browser updates :hover.
+async function openSliderLightboxWithMouseAway(page: Page): Promise<Locator> {
+    const album = await waitForSliderAlbum(page, 0);
+    await album.locator(ACTIVE_SLIDER_SLIDE).click();
+    const overlay = backdrop(page);
+    await expect(overlay).toBeVisible();
+    await page.mouse.move(1, 1);
+    return overlay;
+}
+
 test.describe('Lightbox - slider / click trigger', () => {
     test.beforeEach(async ({ page }) => {
         await gotoFixture(page, FIXTURE_URL);
@@ -234,36 +246,26 @@ test.describe('Lightbox - Accessibility Depth', () => {
     });
 
     test('focus is trapped inside the lightbox when tabbed', async ({ page }) => {
-        const album = await waitForSliderAlbum(page, 0);
-        await album.locator(ACTIVE_SLIDER_SLIDE).click();
-        const overlay = backdrop(page);
-        await expect(overlay).toBeVisible();
+        const overlay = await openSliderLightboxWithMouseAway(page);
 
-        const closeBtn = page.locator('.jzsa-lightbox-close');
-        await expect(closeBtn).toBeAttached();
-
-        const focusableElements = await overlay.evaluate((el) => {
-            const els = Array.from(el.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')) as HTMLElement[];
-            return els.map(e => ({
-                tagName: e.tagName.toLowerCase(),
-                className: e.className
-            }));
-        });
-
-        if (focusableElements.length > 0) {
-            await overlay.focus();
+        await overlay.focus();
+        const visited = new Set<string>();
+        for (let i = 0; i < 15; i++) {
             await page.keyboard.press('Tab');
-            
-            for (let i = 0; i < 15; i++) {
-                await page.keyboard.press('Tab');
-                const isInsideBackdrop = await page.evaluate(() => {
-                    const active = document.activeElement;
-                    if (!active) return false;
-                    return active.closest('.jzsa-lightbox-backdrop') !== null;
-                });
-                expect(isInsideBackdrop).toBe(true);
-            }
+            const active = await page.evaluate(() => {
+                const el = document.activeElement as HTMLElement | null;
+                return {
+                    inside: !!el && el.closest('.jzsa-lightbox-backdrop') !== null,
+                    isControl: !!el && (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button'),
+                    className: el ? String(el.className) : '',
+                };
+            });
+            expect(active.inside, `Tab ${i + 1} moved focus out of the lightbox`).toBe(true);
+            expect(active.isControl, `Tab ${i + 1} did not land on a lightbox control`).toBe(true);
+            visited.add(active.className);
         }
+        // 15 presses go around the controls more than once.
+        expect(visited.size).toBeGreaterThan(1);
     });
 
     test('focus is restored back to the originating trigger button when closed', async ({ page }) => {
@@ -283,13 +285,17 @@ test.describe('Lightbox - Accessibility Depth', () => {
     });
 
     test('pressing Escape closes the lightbox even when active inside other focusable elements', async ({ page }) => {
-        const album = await waitForSliderAlbum(page, 0);
-        await album.locator(ACTIVE_SLIDER_SLIDE).click();
-        const overlay = backdrop(page);
-        await expect(overlay).toBeVisible();
+        const overlay = await openSliderLightboxWithMouseAway(page);
 
+        // Reach the close button the way a keyboard user does.
         const closeBtn = page.locator('.jzsa-lightbox-close');
-        await closeBtn.focus();
+        await overlay.focus();
+        for (let i = 0; i < 10; i++) {
+            await page.keyboard.press('Tab');
+            if (await closeBtn.evaluate((el) => el === document.activeElement)) {
+                break;
+            }
+        }
         await expect(closeBtn).toBeFocused();
 
         await page.keyboard.press('Escape');
