@@ -34,6 +34,14 @@ class RendererSliderTest extends TestCase {
         $this->assertStringContainsString( 'data-viewer-video-autoplay="true"', $this->render( [ 'viewer-video-autoplay' => true ] ) );
     }
 
+    public function test_viewer_photo_link_attribute_resolves_source_only_when_set(): void {
+        $this->assertStringNotContainsString( 'data-viewer-photo-link', $this->render( [] ) );
+        $icloud = $this->render( [ 'viewer-photo-link' => 'Comment in {source}', 'album-url' => 'https://photos.icloud.com/shared/album/044qE5qWPgfYvJqcJscgikmnw' ] );
+        $this->assertStringContainsString( 'data-viewer-photo-link="Comment in iCloud Photos"', $icloud );
+        $google = $this->render( [ 'viewer-photo-link' => 'Open in {source}', 'album-url' => 'https://photos.google.com/share/AF1QipX?key=k' ] );
+        $this->assertStringContainsString( 'data-viewer-photo-link="Open in Google Photos"', $google );
+    }
+
     public function test_slider_has_jzsa_album_swiper_classes(): void {
         $html = $this->render( [] );
         $this->assertStringContainsString( 'class="jzsa-album swiper jzsa-loader-pending"', $html );

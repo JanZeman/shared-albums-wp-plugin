@@ -651,6 +651,18 @@ class JZSA_Renderer {
 	}
 
 	/**
+	 * Data attribute for viewer-photo-link: its text with {source}, {album-title}
+	 * and {items} resolved. Only when set, so existing albums keep their markup.
+	 *
+	 * @param array $config Configuration.
+	 * @return array
+	 */
+	private function build_viewer_photo_link_attribute( $config ) {
+		$text = $this->resolve_album_text( $config, 'viewer-photo-link' );
+		return '' === $text ? array() : array( sprintf( 'data-viewer-photo-link="%s"', esc_attr( $text ) ) );
+	}
+
+	/**
 	 * Render the notice that gallery-video-inline="false" was ignored (admins only).
 	 *
 	 * @return string HTML
@@ -1324,6 +1336,7 @@ class JZSA_Renderer {
 		// Lightbox (alternative to native fullscreen).
 		$attrs = array_merge( $attrs, $this->build_lightbox_data_attributes( $config ) );
 		$attrs = array_merge( $attrs, $this->build_viewer_video_autoplay_attribute( $config ) );
+		$attrs = array_merge( $attrs, $this->build_viewer_photo_link_attribute( $config ) );
 
 		return implode( ' ', $attrs );
 	}
@@ -1380,6 +1393,7 @@ class JZSA_Renderer {
 			$attrs[] = 'data-gallery-video-inline="false"';
 		}
 		$attrs = array_merge( $attrs, $this->build_viewer_video_autoplay_attribute( $config ) );
+		$attrs = array_merge( $attrs, $this->build_viewer_photo_link_attribute( $config ) );
 		$attrs[] = sprintf( 'data-gallery-columns="%d"', $gallery_columns );
 		$attrs[] = sprintf( 'data-gallery-columns-tablet="%d"', $gallery_columns_t );
 		$attrs[] = sprintf( 'data-gallery-columns-mobile="%d"', $gallery_columns_m );

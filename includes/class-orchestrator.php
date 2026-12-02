@@ -1117,6 +1117,7 @@ class JZSA_Shared_Albums {
 			'gallery-sizing'         => $this->parse_gallery_sizing( $atts ),
 			'gallery-video-inline'   => $this->parse_bool( $atts, 'gallery-video-inline', true ),
 			'viewer-video-autoplay'  => $this->parse_bool( $atts, 'viewer-video-autoplay', false ),
+			'viewer-photo-link'      => $this->parse_viewer_photo_link( $atts ),
 			'gallery-columns'        => $this->parse_gallery_int( $atts, 'gallery-columns', 3 ),
 			'gallery-columns-tablet' => $this->parse_gallery_int( $atts, 'gallery-columns-tablet', 2 ),
 			'gallery-columns-mobile' => $this->parse_gallery_int( $atts, 'gallery-columns-mobile', 1 ),
@@ -1417,6 +1418,26 @@ class JZSA_Shared_Albums {
 
 		$value = intval( $atts[ $key ] );
 		return $value > 0 ? $value : $default;
+	}
+
+	/**
+	 * Parse viewer-photo-link: link text with placeholders, "true" for the
+	 * default text, empty or "false" for off.
+	 *
+	 * @param array $atts Attributes.
+	 * @return string
+	 */
+	private function parse_viewer_photo_link( $atts ) {
+		$value = $this->parse_info_box( $atts, 'viewer-photo-link', '' );
+		$flag  = strtolower( trim( $value ) );
+		if ( in_array( $flag, array( 'true', 'yes', 'on', '1' ), true ) ) {
+			/* translators: {source} is a placeholder, keep it as it is. */
+			return __( 'Open photo in {source}', 'janzeman-shared-albums-for-google-photos' );
+		}
+		if ( in_array( $flag, array( 'false', 'no', 'off', '0' ), true ) ) {
+			return '';
+		}
+		return $value;
 	}
 
 	/**

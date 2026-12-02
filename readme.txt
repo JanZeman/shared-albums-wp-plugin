@@ -138,6 +138,9 @@ Contact: support@janzeman.com
 
 == Changelog ==
 
+= 3.0.27 =
+* Added: viewer-photo-link adds a link in the lightbox and fullscreen that opens the current photo in Google Photos or iCloud, where visitors can see comments and likes. Off by default. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
+
 = 3.0.26 =
 * Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
 * Fixed: keyboard Tab in the lightbox skipped the hidden buttons and left the lightbox when the mouse was not over the photo.
@@ -402,6 +405,9 @@ Contact: support@janzeman.com
 * Responsive design with touch gestures
 
 == Upgrade Notice ==
+
+= 3.0.27 =
+New viewer-photo-link: open the current photo in Google Photos or iCloud from the lightbox.
 
 = 3.0.26 =
 iCloud galleries now follow the order of the iCloud album (most recently added first), plus a keyboard fix for the lightbox.

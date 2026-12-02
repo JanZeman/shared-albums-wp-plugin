@@ -1101,6 +1101,7 @@ class JZSA_Shortcode_Tools {
 			'viewer-video-controls-color',
 			'viewer-video-controls-autohide',
 			'viewer-video-autoplay',
+			'viewer-photo-link',
 			'viewer-show-navigation',
 			'viewer-show-link-button',
 			'viewer-show-download-button',

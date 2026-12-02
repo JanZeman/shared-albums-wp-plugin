@@ -1726,7 +1726,7 @@
 
     // Helper: Check if click should be ignored (clicked on UI element)
     function shouldIgnoreClick(target) {
-        return $(target).closest('.swiper-button-next, .swiper-button-prev, .swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link, .swiper-button-download, .swiper-button-play-pause, .swiper-pagination, .plyr__controls, .plyr__control').length > 0;
+        return $(target).closest('.swiper-button-next, .swiper-button-prev, .swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link, .jzsa-photo-link, .swiper-button-download, .swiper-button-play-pause, .swiper-pagination, .plyr__controls, .plyr__control').length > 0;
     }
 
     // Helper: Read gallery mode data attributes.
@@ -3738,6 +3738,28 @@
             return '';
         }
         return 'https://photos.google.com/share/' + match[1] + '/photo/' + mediaId + '?key=' + match[2];
+    }
+
+    /**
+     * URL that opens one photo in its source service, for viewer-photo-link.
+     * iCloud (photos.icloud.com/shared/album/<id> links): the photo in iCloud Photos,
+     * where signed-in visitors see its comments and likes. Old iCloud links and
+     * anything else unknown fall back to the album itself.
+     */
+    function buildPhotoSourceUrl(albumUrl, mediaId) {
+        if (!albumUrl) {
+            return '';
+        }
+        var icloud = albumUrl.match(/^https?:\/\/(?:www\.|photos\.)?icloud\.com\/shared\/album\/([A-Za-z0-9_-]+)/i);
+        if (icloud) {
+            return mediaId
+                ? 'https://www.icloud.com/photos/#/sc,' + icloud[1] + '/i,' + encodeURIComponent(mediaId) + '/'
+                : albumUrl;
+        }
+        if (/^https?:\/\/(?:www\.|photos\.)?icloud\.com\//i.test(albumUrl)) {
+            return albumUrl;
+        }
+        return buildPhotoPageUrl(albumUrl, mediaId) || albumUrl;
     }
 
     /**
@@ -7685,6 +7707,17 @@
                 registerContainerBox(SAFE_INFO_BOTTOM_ORDER[bj]);
             }
 
+            // viewer-photo-link: a text link under the top info boxes, only in the
+            // viewer, that opens the current photo in Google Photos or iCloud.
+            var photoLinkText = $container.attr('data-viewer-photo-link') || '';
+            var $photoLink = null;
+            if (photoLinkText) {
+                $photoLink = $('<a class="jzsa-info-box jzsa-photo-link" target="_blank" rel="noopener noreferrer"></a>');
+                $photoLink.text(photoLinkText).hide();
+                $topInfoStack.append($photoLink);
+                hasTopStackBoxes = true;
+            }
+
             if (hasTopStackBoxes) {
                 $container.append($topInfoStack);
             }
@@ -7708,9 +7741,13 @@
                     );
                     cb.$el.text(text).toggle(text !== '');
                 }
+                if ($photoLink) {
+                    var photoHref = (isLb || isFs) && photo ? buildPhotoSourceUrl($container.attr('data-album-url') || '', photo.id || '') : '';
+                    $photoLink.attr('href', photoHref || null).toggle(photoHref !== '');
+                }
             }
 
-            if (containerBoxes.length) {
+            if (containerBoxes.length || $photoLink) {
                 updateAllInfoBoxes();
                 swiper.on('slideChange', updateAllInfoBoxes);
                 swiper.on('slideChangeTransitionEnd', updateAllInfoBoxes);
@@ -8362,7 +8399,8 @@
             'data-lightbox-mosaic-background',
             'data-lightbox-mosaic-corner-radius',
             'data-lightbox-source-width',
-            'data-lightbox-source-height'
+            'data-lightbox-source-height',
+            'data-viewer-photo-link'
         ];
         for (var i = 0; i < forwardAttrs.length; i++) {
             var val = $galleryContainer.attr(forwardAttrs[i]);

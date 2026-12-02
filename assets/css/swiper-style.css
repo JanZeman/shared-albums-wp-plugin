@@ -1808,6 +1808,29 @@ html.jzsa-lightbox-open body {
     max-width: calc(100% - 2 * var(--jzsa-controls-circle-size));
 }
 
+/* viewer-photo-link: a clickable pill under the top info boxes, shown only in the viewer.
+   It may sit at the very top, so it keeps clear of the corner buttons like info-top. */
+.jzsa-album .jzsa-info-stack-top .jzsa-photo-link {
+    pointer-events: auto;
+    cursor: pointer;
+    text-decoration: none;
+}
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top .jzsa-photo-link {
+    max-width: var(--jzsa-info-top-max-width);
+}
+.jzsa-album .jzsa-info-stack-top .jzsa-photo-link:hover,
+.jzsa-album .jzsa-info-stack-top .jzsa-photo-link:focus-visible {
+    color: var(--jzsa-info-font-color, var(--jzsa-controls-color, #fff));
+    text-decoration: underline;
+    opacity: 1;
+}
+.jzsa-album:fullscreen .jzsa-info-stack-top .jzsa-photo-link,
+.jzsa-album:-webkit-full-screen .jzsa-info-stack-top .jzsa-photo-link,
+.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top .jzsa-photo-link,
+.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top .jzsa-photo-link {
+    max-width: var(--jzsa-info-top-max-width-fs);
+}
+
 /* Bottom stack is always a vertical column -  is centred, stacked above the pill.
    Positioning adjusts based on whether the pill (info-bottom) is active. */
 .jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-bottom {

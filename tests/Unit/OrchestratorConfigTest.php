@@ -356,6 +356,11 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertFalse( $config['viewer-video-autoplay'] );
         $this->assertTrue( $this->config( array( 'viewer-video-autoplay' => 'true' ) )['viewer-video-autoplay'] );
         $this->assertSame( array(), $this->config( array( 'viewer-video-autoplay' => 'true', 'gallery-video-inline' => 'false' ) )['unknown-attributes'] );
+        $this->assertSame( '', $config['viewer-photo-link'] );
+        $this->assertSame( 'Open photo in {source}', $this->config( array( 'viewer-photo-link' => 'true' ) )['viewer-photo-link'] );
+        $this->assertSame( '', $this->config( array( 'viewer-photo-link' => 'false' ) )['viewer-photo-link'] );
+        $this->assertSame( 'Comment in {source}', $this->config( array( 'viewer-photo-link' => 'Comment in {source}' ) )['viewer-photo-link'] );
+        $this->assertSame( array(), $this->config( array( 'viewer-photo-link' => 'true' ) )['unknown-attributes'] );
 
         $this->assertSame( 'grid', $config['gallery-layout'] );
         $this->assertSame( 'ratio', $config['gallery-sizing'] );

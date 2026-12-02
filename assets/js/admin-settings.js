@@ -537,6 +537,7 @@ var JZSA_KNOWN_PARAMS = [
 	'viewer-slideshow-autoresume', 'viewer-slideshow-delay',
 	'viewer', 'viewer-source-height', 'viewer-source-width', 'viewer-toggle',
 	'viewer-video-autoplay', 'viewer-video-controls-autohide', 'viewer-video-controls-color',
+	'viewer-photo-link',
 	'fullscreen-background-color', 'fullscreen-controls-color',
 	'fullscreen-corner-radius',
 	'fullscreen-display-max-height', 'fullscreen-display-max-width',

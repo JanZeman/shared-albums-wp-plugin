@@ -88,6 +88,12 @@ class RendererGalleryTest extends TestCase {
         $this->assertSame( 1, substr_count( $html, 'data-viewer-video-autoplay="true"' ) );
     }
 
+    public function test_viewer_photo_link_attribute_only_when_set(): void {
+        $this->assertStringNotContainsString( 'data-viewer-photo-link', $this->render() );
+        $html = $this->render( [ 'viewer-photo-link' => 'See comments' ] );
+        $this->assertSame( 1, substr_count( $html, 'data-viewer-photo-link="See comments"' ) );
+    }
+
     public function test_gallery_video_inline_false_needs_a_viewer(): void {
         $with_lightbox = $this->render( [ 'gallery-video-inline' => false, 'lightbox-toggle' => 'click', 'fullscreen-toggle' => 'disabled' ] );
         $this->assertStringContainsString( 'data-gallery-video-inline="false"', $with_lightbox );
