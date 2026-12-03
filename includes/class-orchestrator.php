@@ -720,6 +720,9 @@ class JZSA_Shared_Albums {
 			'viewer-show-navigation'      => array( 'fullscreen-show-navigation', 'lightbox-show-navigation' ),
 			'viewer-show-link-button'     => array( 'fullscreen-show-link-button', 'lightbox-show-link-button' ),
 			'viewer-show-download-button' => array( 'fullscreen-show-download-button', 'lightbox-show-download-button' ),
+			'viewer-open-target'          => array( 'fullscreen-open-target', 'lightbox-open-target' ),
+			'viewer-open-tooltip'         => array( 'fullscreen-open-tooltip', 'lightbox-open-tooltip' ),
+			'viewer-download-tooltip'     => array( 'fullscreen-download-tooltip', 'lightbox-download-tooltip' ),
 			'viewer-slideshow'            => array( 'fullscreen-slideshow', 'lightbox-slideshow' ),
 			'viewer-slideshow-delay'      => array( 'fullscreen-slideshow-delay', 'lightbox-slideshow-delay' ),
 			'viewer-slideshow-autoresume' => array( 'fullscreen-slideshow-autoresume', 'lightbox-slideshow-autoresume' ),
@@ -834,6 +837,9 @@ class JZSA_Shared_Albums {
 			array( 'fullscreen-show-navigation', 'lightbox-show-navigation' ),
 			array( 'fullscreen-show-link-button', 'lightbox-show-link-button' ),
 			array( 'fullscreen-show-download-button', 'lightbox-show-download-button' ),
+			array( 'fullscreen-open-target', 'lightbox-open-target' ),
+			array( 'fullscreen-open-tooltip', 'lightbox-open-tooltip' ),
+			array( 'fullscreen-download-tooltip', 'lightbox-download-tooltip' ),
 			array( 'fullscreen-slideshow', 'lightbox-slideshow' ),
 			array( 'fullscreen-slideshow-delay', 'lightbox-slideshow-delay' ),
 			array( 'fullscreen-slideshow-autoresume', 'lightbox-slideshow-autoresume' ),
@@ -929,6 +935,7 @@ class JZSA_Shared_Albums {
 		$unknown_attributes = $this->collect_unknown_attributes( $atts );
 
 		$viewer_model = $this->classify_viewer_attributes( $atts );
+		$atts = $this->map_open_download_attributes( $atts );
 		$atts = $this->normalize_legacy_viewer_attributes( $atts );
 		if ( 'implicit' === $viewer_model ) {
 			$atts = $this->apply_implicit_viewer_defaults( $atts );
@@ -988,6 +995,18 @@ class JZSA_Shared_Albums {
 
 		$fullscreen_show_download_button = $this->has_non_empty_attribute( $atts, 'fullscreen-show-download-button' ) ? $this->parse_bool( $atts, 'fullscreen-show-download-button', false ) : $show_download_button;
 		$lightbox_show_download_button   = $this->has_non_empty_attribute( $atts, 'lightbox-show-download-button' )   ? $this->parse_bool( $atts, 'lightbox-show-download-button', false )   : $show_download_button;
+
+		// open="album|item" decides where the open button leads; the tooltips are
+		// the optional text after the colon. Viewer modes fall back to the inline value.
+		$open_target            = $this->parse_open_target( $atts, 'open-target', 'album' );
+		$fullscreen_open_target = $this->parse_open_target( $atts, 'fullscreen-open-target', $open_target );
+		$lightbox_open_target   = $this->parse_open_target( $atts, 'lightbox-open-target', $open_target );
+		$open_tooltip            = isset( $atts['open-tooltip'] ) ? (string) $atts['open-tooltip'] : '';
+		$fullscreen_open_tooltip = isset( $atts['fullscreen-open-tooltip'] ) ? (string) $atts['fullscreen-open-tooltip'] : $open_tooltip;
+		$lightbox_open_tooltip   = isset( $atts['lightbox-open-tooltip'] ) ? (string) $atts['lightbox-open-tooltip'] : $open_tooltip;
+		$download_tooltip            = isset( $atts['download-tooltip'] ) ? (string) $atts['download-tooltip'] : '';
+		$fullscreen_download_tooltip = isset( $atts['fullscreen-download-tooltip'] ) ? (string) $atts['fullscreen-download-tooltip'] : $download_tooltip;
+		$lightbox_download_tooltip   = isset( $atts['lightbox-download-tooltip'] ) ? (string) $atts['lightbox-download-tooltip'] : $download_tooltip;
 
 		$fullscreen_controls_color = $this->has_non_empty_attribute( $atts, 'fullscreen-controls-color' ) ? $this->parse_color( $atts, 'fullscreen-controls-color', '' ) : $controls_color;
 		$lightbox_controls_color   = $this->has_non_empty_attribute( $atts, 'lightbox-controls-color' )   ? $this->parse_color( $atts, 'lightbox-controls-color', '' )   : $controls_color;
@@ -1075,6 +1094,15 @@ class JZSA_Shared_Albums {
 				'show-download-button' => $show_download_button,
 				'fullscreen-show-link-button'     => $fullscreen_show_link_button,
 				'fullscreen-show-download-button' => $fullscreen_show_download_button,
+				'open-target'                     => $open_target,
+				'fullscreen-open-target'          => $fullscreen_open_target,
+				'lightbox-open-target'            => $lightbox_open_target,
+				'open-tooltip'                    => $open_tooltip,
+				'fullscreen-open-tooltip'         => $fullscreen_open_tooltip,
+				'lightbox-open-tooltip'           => $lightbox_open_tooltip,
+				'download-tooltip'                => $download_tooltip,
+				'fullscreen-download-tooltip'     => $fullscreen_download_tooltip,
+				'lightbox-download-tooltip'       => $lightbox_download_tooltip,
 				'download-size-warning' => $this->parse_download_warning_size_mb( $atts ),
 
 				// Lightbox: an alternative to native fullscreen. Instead of the browser
@@ -1117,7 +1145,6 @@ class JZSA_Shared_Albums {
 			'gallery-sizing'         => $this->parse_gallery_sizing( $atts ),
 			'gallery-video-inline'   => $this->parse_bool( $atts, 'gallery-video-inline', true ),
 			'viewer-video-autoplay'  => $this->parse_bool( $atts, 'viewer-video-autoplay', false ),
-			'viewer-photo-link'      => $this->parse_viewer_photo_link( $atts ),
 			'gallery-columns'        => $this->parse_gallery_int( $atts, 'gallery-columns', 3 ),
 			'gallery-columns-tablet' => $this->parse_gallery_int( $atts, 'gallery-columns-tablet', 2 ),
 			'gallery-columns-mobile' => $this->parse_gallery_int( $atts, 'gallery-columns-mobile', 1 ),
@@ -1421,23 +1448,88 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
-	 * Parse viewer-photo-link: link text with placeholders, "true" for the
-	 * default text, empty or "false" for off.
+	 * Map open / download (and their viewer-, lightbox-, fullscreen- variants)
+	 * onto the older show-link-button / show-download-button switches, plus the
+	 * open target and the optional tooltips.
 	 *
-	 * @param array $atts Attributes.
+	 * Values: "none", "album" or "item" for open; "none" or "item" for download.
+	 * "photo" means "item", "true" means the default target and "false" means
+	 * "none". Text after the first colon is the tooltip: open="item: Comments".
+	 * A new name wins over its older show-* counterpart when both are set.
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return array
+	 */
+	private function map_open_download_attributes( $atts ) {
+		foreach ( array( '', 'viewer-', 'lightbox-', 'fullscreen-' ) as $prefix ) {
+			foreach ( array( 'open', 'download' ) as $name ) {
+				$key = $prefix . $name;
+				if ( ! isset( $atts[ $key ] ) || ! is_scalar( $atts[ $key ] ) ) {
+					continue;
+				}
+				$parsed = self::parse_open_download_value( $name, (string) $atts[ $key ] );
+				if ( null === $parsed ) {
+					continue;
+				}
+				$atts[ $prefix . ( 'open' === $name ? 'show-link-button' : 'show-download-button' ) ] = 'none' === $parsed['target'] ? 'false' : 'true';
+				if ( 'open' === $name && 'none' !== $parsed['target'] ) {
+					$atts[ $prefix . 'open-target' ] = $parsed['target'];
+				}
+				if ( '' !== $parsed['tooltip'] ) {
+					$atts[ $prefix . $name . '-tooltip' ] = $parsed['tooltip'];
+				}
+			}
+		}
+
+		return $atts;
+	}
+
+	/**
+	 * Parse one open / download value into its target and tooltip.
+	 *
+	 * @param string $name  'open' or 'download'.
+	 * @param string $value Raw attribute value, e.g. "item: View comments".
+	 * @return array|null array( 'target' => 'none'|'album'|'item', 'tooltip' => string ), or null when invalid.
+	 */
+	public static function parse_open_download_value( $name, $value ) {
+		$tooltip = '';
+		$colon   = strpos( $value, ':' );
+		if ( false !== $colon ) {
+			$tooltip = trim( sanitize_text_field( substr( $value, $colon + 1 ) ) );
+			$value   = substr( $value, 0, $colon );
+		}
+		$value = strtolower( trim( $value ) );
+
+		$aliases = array(
+			'photo' => 'item',
+			'false' => 'none',
+			'true'  => 'open' === $name ? 'album' : 'item',
+		);
+		if ( isset( $aliases[ $value ] ) ) {
+			$value = $aliases[ $value ];
+		}
+
+		$allowed = 'open' === $name ? array( 'none', 'album', 'item' ) : array( 'none', 'item' );
+		if ( ! in_array( $value, $allowed, true ) ) {
+			return null;
+		}
+
+		return array(
+			'target'  => $value,
+			'tooltip' => $tooltip,
+		);
+	}
+
+	/**
+	 * Read a resolved open target ("album" or "item").
+	 *
+	 * @param array  $atts    Attributes.
+	 * @param string $key     Attribute key.
+	 * @param string $default Fallback.
 	 * @return string
 	 */
-	private function parse_viewer_photo_link( $atts ) {
-		$value = $this->parse_info_box( $atts, 'viewer-photo-link', '' );
-		$flag  = strtolower( trim( $value ) );
-		if ( in_array( $flag, array( 'true', 'yes', 'on', '1' ), true ) ) {
-			/* translators: {source} is a placeholder, keep it as it is. */
-			return __( 'Open photo in {source}', 'janzeman-shared-albums-for-google-photos' );
-		}
-		if ( in_array( $flag, array( 'false', 'no', 'off', '0' ), true ) ) {
-			return '';
-		}
-		return $value;
+	private function parse_open_target( $atts, $key, $default ) {
+		return ( isset( $atts[ $key ] ) && in_array( $atts[ $key ], array( 'album', 'item' ), true ) ) ? $atts[ $key ] : $default;
 	}
 
 	/**

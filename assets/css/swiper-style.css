@@ -1808,28 +1808,6 @@ html.jzsa-lightbox-open body {
     max-width: calc(100% - 2 * var(--jzsa-controls-circle-size));
 }
 
-/* viewer-photo-link: a clickable pill under the top info boxes, shown only in the viewer.
-   It may sit at the very top, so it keeps clear of the corner buttons like info-top. */
-.jzsa-album .jzsa-info-stack-top .jzsa-photo-link {
-    pointer-events: auto;
-    cursor: pointer;
-    text-decoration: none;
-}
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top .jzsa-photo-link {
-    max-width: var(--jzsa-info-top-max-width);
-}
-.jzsa-album .jzsa-info-stack-top .jzsa-photo-link:hover,
-.jzsa-album .jzsa-info-stack-top .jzsa-photo-link:focus-visible {
-    color: var(--jzsa-info-font-color, var(--jzsa-controls-color, #fff));
-    text-decoration: underline;
-    opacity: 1;
-}
-.jzsa-album:fullscreen .jzsa-info-stack-top .jzsa-photo-link,
-.jzsa-album:-webkit-full-screen .jzsa-info-stack-top .jzsa-photo-link,
-.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top .jzsa-photo-link,
-.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top .jzsa-photo-link {
-    max-width: var(--jzsa-info-top-max-width-fs);
-}
 
 /* Bottom stack is always a vertical column -  is centred, stacked above the pill.
    Positioning adjusts based on whether the pill (info-bottom) is active. */
@@ -3926,4 +3904,58 @@ html.jzsa-lightbox-open body {
         height: 64px;
     }
 
+}
+
+/* Links in info boxes and captions ({open-item}, {open-album}, {download-item}).
+   The whole box content is the link; it keeps the box's own color and font. */
+.jzsa-album .jzsa-info-link,
+.jzsa-gallery-album .jzsa-info-link {
+    color: inherit !important;
+    text-decoration: none !important;
+    pointer-events: auto;
+    cursor: pointer;
+    box-shadow: none !important;
+}
+.jzsa-album .jzsa-info-link:hover,
+.jzsa-album .jzsa-info-link:focus-visible,
+.jzsa-gallery-album .jzsa-info-link:hover,
+.jzsa-gallery-album .jzsa-info-link:focus-visible {
+    text-decoration: underline !important;
+}
+
+/* {open-icon} and {download-icon}: the button icons, in the text color. */
+.jzsa-info-icon {
+    display: inline-block;
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -0.2em;
+    background-color: currentColor;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-position: center;
+    mask-position: center;
+}
+.jzsa-info-icon-open {
+    -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z'/></svg>");
+    mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z'/></svg>");
+}
+.jzsa-info-icon-download {
+    -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z'/></svg>");
+    mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z'/></svg>");
+}
+
+/* Download control kept only for {download-item} while the download button is off. */
+.jzsa-album .jzsa-download-proxy,
+.jzsa-gallery-album .jzsa-download-proxy {
+    display: none !important;
+}
+.jzsa-album-heading .jzsa-info-link {
+    color: inherit !important;
+    text-decoration: none !important;
+}
+.jzsa-album-heading .jzsa-info-link:hover,
+.jzsa-album-heading .jzsa-info-link:focus-visible {
+    text-decoration: underline !important;
 }

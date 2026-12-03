@@ -2102,7 +2102,7 @@
 			extras += ' mosaic="true"';
 		}
 		if ( Math.random() > 0.6 ) {
-			extras += ' show-download-button="true"';
+			extras += ' download="item"';
 		}
 		return '[jzsa-album link="' + link + '" mode="' + mode + '" limit="' + limit + '" corner-radius="' + radius + '"' + extras + ']';
 	}

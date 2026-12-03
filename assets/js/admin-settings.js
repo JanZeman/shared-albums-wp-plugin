@@ -537,7 +537,8 @@ var JZSA_KNOWN_PARAMS = [
 	'viewer-slideshow-autoresume', 'viewer-slideshow-delay',
 	'viewer', 'viewer-source-height', 'viewer-source-width', 'viewer-toggle',
 	'viewer-video-autoplay', 'viewer-video-controls-autohide', 'viewer-video-controls-color',
-	'viewer-photo-link',
+	'open', 'download', 'viewer-open', 'viewer-download',
+	'lightbox-open', 'lightbox-download', 'fullscreen-open', 'fullscreen-download',
 	'fullscreen-background-color', 'fullscreen-controls-color',
 	'fullscreen-corner-radius',
 	'fullscreen-display-max-height', 'fullscreen-display-max-width',
@@ -617,7 +618,15 @@ var JZSA_OBSOLETE_PARAM_REPLACEMENTS = ( function () {
 		'fullscreen-display-max-width': 'fullscreen-max-width',
 		'fullscreen-display-max-height': 'fullscreen-max-height',
 		'viewer-display-max-width': 'viewer-max-width',
-		'viewer-display-max-height': 'viewer-max-height'
+		'viewer-display-max-height': 'viewer-max-height',
+		'show-link-button': 'open',
+		'show-download-button': 'download',
+		'viewer-show-link-button': 'viewer-open',
+		'viewer-show-download-button': 'viewer-download',
+		'lightbox-show-link-button': 'lightbox-open',
+		'lightbox-show-download-button': 'lightbox-download',
+		'fullscreen-show-link-button': 'fullscreen-open',
+		'fullscreen-show-download-button': 'fullscreen-download'
 	};
 	var suffixes = [
 		'toggle', 'max-width', 'max-height', 'source-width', 'source-height',
@@ -681,6 +690,10 @@ var JZSA_VALUE_RULES = ( function () {
 		'show-counter', 'show-title', 'fullscreen-show-counter', 'fullscreen-show-title'
 	], { type: 'bool' } );
 
+	add( [ 'open', 'viewer-open', 'lightbox-open', 'fullscreen-open' ],
+		{ type: 'button-target', values: [ 'none', 'album', 'item' ], accept: [ 'photo', 'true', 'false' ] } );
+	add( [ 'download', 'viewer-download', 'lightbox-download', 'fullscreen-download' ],
+		{ type: 'button-target', values: [ 'none', 'item' ], accept: [ 'photo', 'true', 'false' ] } );
 	add( [ 'mode' ], { type: 'enum', values: [ 'gallery', 'slider', 'carousel' ] } );
 	add( [ 'order' ], { type: 'enum', values: [ 'album', 'shuffle', 'oldest', 'newest' ], accept: [ 'shuffled' ] } );
 	add( [ 'image-fit', 'fullscreen-image-fit', 'lightbox-image-fit', 'viewer-image-fit' ],
@@ -842,6 +855,16 @@ function jzsaValidateValue( name, rawValue ) {
 			return 'Parameter "' + name + '" expects true or false, but got "' + value + '".';
 		}
 		return null;
+	}
+
+	if ( 'button-target' === rule.type ) {
+		// open / download: a target, optionally followed by ": tooltip".
+		var target = lower.split( ':' )[ 0 ].trim();
+		if ( rule.values.indexOf( target ) !== -1 || rule.accept.indexOf( target ) !== -1 ) {
+			return null;
+		}
+		return 'Parameter "' + name + '" expects one of: ' + rule.values.join( ', ' ) +
+			', optionally followed by ": tooltip text" - but got "' + value + '".';
 	}
 
 	if ( 'enum' === rule.type ) {

@@ -24,6 +24,7 @@ class JZSA_Renderer {
 	 * @return string HTML output
 	 */
 	public function render( $config ) {
+		$config     = $this->resolve_source_in_info_formats( $config );
 		$gallery_id = $this->generate_gallery_id();
 
 		$html = '';
@@ -310,7 +311,13 @@ class JZSA_Renderer {
 			return '';
 		}
 
-		return sprintf( '<h3 class="%s"%s>%s</h3>', $this->album_text_class( $config, 'album-heading', $in_bar ), $this->style_attribute( $this->album_text_styles( $config, 'album-heading', $in_bar ) ), esc_html( $text ) );
+		$html = $this->album_text_html( $text );
+		$url  = isset( $config['album-url'] ) ? esc_url( $config['album-url'] ) : '';
+		if ( '' !== $url && false !== strpos( (string) $config['album-heading'], '{open-album}' ) ) {
+			$html = sprintf( '<a class="jzsa-info-link" href="%s" target="_blank" rel="noopener noreferrer">%s</a>', $url, $html );
+		}
+
+		return sprintf( '<h3 class="%s"%s>%s</h3>', $this->album_text_class( $config, 'album-heading', $in_bar ), $this->style_attribute( $this->album_text_styles( $config, 'album-heading', $in_bar ) ), $html );
 	}
 
 	/**
@@ -335,7 +342,7 @@ class JZSA_Renderer {
 			$this->album_text_class( $config, 'album-link', $in_bar ),
 			$this->style_attribute( $this->album_text_styles( $config, 'album-link', $in_bar ) ),
 			$url,
-			esc_html( $text )
+			$this->album_text_html( $text )
 		);
 	}
 
@@ -371,7 +378,7 @@ class JZSA_Renderer {
 			esc_attr( $position ),
 			$this->style_attribute( $styles ),
 			$url,
-			esc_html( $text )
+			$this->album_text_html( $text )
 		);
 	}
 
@@ -408,6 +415,10 @@ class JZSA_Renderer {
 			$items = isset( $config['photos'] ) && is_array( $config['photos'] ) ? count( $config['photos'] ) : 0;
 		}
 
+		// Link placeholders belong to the photos: here only the icons stay (as tokens
+		// that album_text_html turns into icons); {open-album} is handled by the caller.
+		$format = preg_replace( '/\{(open-item|open-photo|open-album|download-item|download-photo)\}/', '', $format );
+
 		return trim(
 			strtr(
 				$format,
@@ -419,6 +430,38 @@ class JZSA_Renderer {
 				)
 			)
 		);
+	}
+
+	/**
+	 * Escape resolved album text and turn {open-icon} / {download-icon} into icons.
+	 *
+	 * @param string $text Resolved text.
+	 * @return string HTML.
+	 */
+	private function album_text_html( $text ) {
+		return strtr(
+			esc_html( $text ),
+			array(
+				'{open-icon}'     => '<span class="jzsa-info-icon jzsa-info-icon-open" aria-hidden="true"></span>',
+				'{download-icon}' => '<span class="jzsa-info-icon jzsa-info-icon-download" aria-hidden="true"></span>',
+			)
+		);
+	}
+
+	/**
+	 * Resolve {source} in info box and caption formats, the same way as in
+	 * the album-level texts, so a link such as "View in {source}" names the service.
+	 *
+	 * @param array $config Gallery configuration.
+	 * @return array
+	 */
+	private function resolve_source_in_info_formats( $config ) {
+		foreach ( $config as $key => $value ) {
+			if ( is_string( $value ) && false !== strpos( $value, '{source}' ) && preg_match( '/(^|-)info-(top|top-secondary|bottom)$|(^|-)caption$/', (string) $key ) ) {
+				$config[ $key ] = str_replace( '{source}', $this->album_source_name( $config ), $value );
+			}
+		}
+		return $config;
 	}
 
 	/**
@@ -651,15 +694,46 @@ class JZSA_Renderer {
 	}
 
 	/**
-	 * Data attribute for viewer-photo-link: its text with {source}, {album-title}
-	 * and {items} resolved. Only when set, so existing albums keep their markup.
+	 * Whether an info box or caption format uses {download-item}, which needs the
+	 * album's download control even when the download button itself is off.
+	 *
+	 * @param array $config Configuration.
+	 * @return bool
+	 */
+	private function info_formats_use_download( $config ) {
+		foreach ( $config as $key => $value ) {
+			if ( is_string( $value ) && preg_match( '/(info|caption)/', (string) $key ) && preg_match( '/\{download-(item|photo)\}/', $value ) ) {
+				return true;
+			}
+			if ( is_array( $value ) && $this->info_formats_use_download( $value ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Data attributes for open="item" and the custom open / download tooltips,
+	 * only when set, so existing albums keep their exact markup. Tooltips get
+	 * {source}, {album-title} and {items} resolved here.
 	 *
 	 * @param array $config Configuration.
 	 * @return array
 	 */
-	private function build_viewer_photo_link_attribute( $config ) {
-		$text = $this->resolve_album_text( $config, 'viewer-photo-link' );
-		return '' === $text ? array() : array( sprintf( 'data-viewer-photo-link="%s"', esc_attr( $text ) ) );
+	private function build_open_download_attributes( $config ) {
+		$attrs = array();
+		foreach ( array( '', 'lightbox-', 'fullscreen-' ) as $prefix ) {
+			if ( isset( $config[ $prefix . 'open-target' ] ) && 'item' === $config[ $prefix . 'open-target' ] ) {
+				$attrs[] = sprintf( 'data-%sopen-target="item"', $prefix );
+			}
+			foreach ( array( 'open', 'download' ) as $name ) {
+				$text = trim( str_replace( array( '{open-icon}', '{download-icon}' ), '', $this->resolve_album_text( $config, $prefix . $name . '-tooltip' ) ) );
+				if ( '' !== $text ) {
+					$attrs[] = sprintf( 'data-%s%s-tooltip="%s"', $prefix, $name, esc_attr( $text ) );
+				}
+			}
+		}
+		return $attrs;
 	}
 
 	/**
@@ -857,8 +931,8 @@ class JZSA_Renderer {
 			);
 		}
 
-		// Download button (if enabled in any mode)
-		if ( $show_inline_download_button || $show_fullscreen_download_button || $show_lightbox_download_button ) {
+		// Download button (if enabled in any mode, or hidden behind {download-item} in an info box)
+		if ( $show_inline_download_button || $show_fullscreen_download_button || $show_lightbox_download_button || $this->info_formats_use_download( $config ) ) {
 			$html .= sprintf(
 				'<button class="swiper-button-download" title="%s"></button>',
 				esc_attr( $i18n['downloadCurrentMedia'] )
@@ -1336,7 +1410,7 @@ class JZSA_Renderer {
 		// Lightbox (alternative to native fullscreen).
 		$attrs = array_merge( $attrs, $this->build_lightbox_data_attributes( $config ) );
 		$attrs = array_merge( $attrs, $this->build_viewer_video_autoplay_attribute( $config ) );
-		$attrs = array_merge( $attrs, $this->build_viewer_photo_link_attribute( $config ) );
+		$attrs = array_merge( $attrs, $this->build_open_download_attributes( $config ) );
 
 		return implode( ' ', $attrs );
 	}
@@ -1393,7 +1467,7 @@ class JZSA_Renderer {
 			$attrs[] = 'data-gallery-video-inline="false"';
 		}
 		$attrs = array_merge( $attrs, $this->build_viewer_video_autoplay_attribute( $config ) );
-		$attrs = array_merge( $attrs, $this->build_viewer_photo_link_attribute( $config ) );
+		$attrs = array_merge( $attrs, $this->build_open_download_attributes( $config ) );
 		$attrs[] = sprintf( 'data-gallery-columns="%d"', $gallery_columns );
 		$attrs[] = sprintf( 'data-gallery-columns-tablet="%d"', $gallery_columns_t );
 		$attrs[] = sprintf( 'data-gallery-columns-mobile="%d"', $gallery_columns_m );

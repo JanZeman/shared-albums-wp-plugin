@@ -28,6 +28,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<td>✅ <?php esc_html_e( 'Available', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 							</tr>
 							<tr>
+								<td><code>{source}</code></td>
+								<td><?php esc_html_e( 'Name of the service the album comes from', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td>iCloud Photos</td>
+								<td>✅ <?php esc_html_e( 'Available', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+							</tr>
+							<tr>
 								<td><code>{page}</code></td>
 								<td><?php esc_html_e( 'Current gallery page number when paginated gallery rows are enabled', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 								<td>2</td>
@@ -136,6 +142,45 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<td><?php esc_html_e( 'ISO sensitivity', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 								<td>ISO400</td>
 								<td>⏳ <?php esc_html_e( 'May appear with delay', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+							</tr>
+						</tbody>
+					</table>
+
+					<h3 style="margin-top: 24px;"><?php esc_html_e( 'Link Placeholders', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+					<p><?php esc_html_e( 'These turn a box into a link. Only one link per box: when a box has several link tags, the first one wins. A link tag itself shows nothing, so add some text or an icon tag. With interaction-lock="true" the box shows plain text. album-link ignores all link tags because it is a link already.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<table class="jzsa-settings-table">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'Placeholder', 'janzeman-shared-albums-for-google-photos' ); ?></th>
+								<th><?php esc_html_e( 'What it does', 'janzeman-shared-albums-for-google-photos' ); ?></th>
+								<th><?php esc_html_e( 'Where it works', 'janzeman-shared-albums-for-google-photos' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td><code>{open-item}</code></td>
+								<td><?php esc_html_e( 'Makes the whole box a link that opens the shown item in Google Photos or iCloud Photos in a new tab. The tag itself shows nothing. {open-photo} works too.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td><?php esc_html_e( 'Info boxes, gallery-caption', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+							</tr>
+							<tr>
+								<td><code>{open-album}</code></td>
+								<td><?php esc_html_e( 'Makes the whole box a link that opens the album in a new tab.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td><?php esc_html_e( 'Info boxes, gallery-caption, album-heading', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+							</tr>
+							<tr>
+								<td><code>{download-item}</code></td>
+								<td><?php esc_html_e( 'Makes the whole box a link that downloads the shown item. {download-photo} works too.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td><?php esc_html_e( 'Info boxes, gallery-caption', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+							</tr>
+							<tr>
+								<td><code>{open-icon}</code></td>
+								<td><?php esc_html_e( 'Shows the open icon at this place in the text.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td><?php esc_html_e( 'Info boxes, gallery-caption, album-heading', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+							</tr>
+							<tr>
+								<td><code>{download-icon}</code></td>
+								<td><?php esc_html_e( 'Shows the download icon at this place in the text.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td><?php esc_html_e( 'Info boxes, gallery-caption', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 							</tr>
 						</tbody>
 					</table>

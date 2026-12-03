@@ -139,7 +139,9 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.0.27 =
-* Added: viewer-photo-link adds a link in the lightbox and fullscreen that opens the current photo in Google Photos or iCloud, where visitors can see comments and likes. Off by default. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
+* Added: open="album" or open="item" and download="item" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip after a colon). "item" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
+* Added: {open-item}, {open-album} and {download-item} turn an info box, gallery caption or album heading into a link; {open-icon} and {download-icon} add icons.
+* Changed: show-link-button and show-download-button are obsolete but keep working.
 
 = 3.0.26 =
 * Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
@@ -407,7 +409,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.0.27 =
-New viewer-photo-link: open the current photo in Google Photos or iCloud from the lightbox.
+New open and download buttons can link to the shown photo, and info boxes can become links. Old shortcodes keep working.
 
 = 3.0.26 =
 iCloud galleries now follow the order of the iCloud album (most recently added first), plus a keyboard fix for the lightbox.

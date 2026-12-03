@@ -510,6 +510,19 @@
 	}
 
 	/**
+	 * Label for an open button that leads to one item: "Open photo in iCloud Photos".
+	 *
+	 * @param {string} albumUrl Album URL.
+	 * @param {boolean} isVideo Whether the item is a video.
+	 * @return {string}
+	 */
+	function itemLinkLabel(albumUrl, isVideo) {
+		var isICloud = /^https?:\/\/(?:www\.|photos\.)?icloud\.com\//i.test(albumUrl || '');
+		var key = (isVideo ? 'openVideo' : 'openPhoto') + (isICloud ? 'ICloudPhotos' : 'GooglePhotos');
+		return jzsaI18n(key);
+	}
+
+	/**
 	 * Label for the "open album" link button, naming the album's source.
 	 *
 	 * @param {string} albumUrl Album URL.
@@ -1726,7 +1739,7 @@
 
     // Helper: Check if click should be ignored (clicked on UI element)
     function shouldIgnoreClick(target) {
-        return $(target).closest('.swiper-button-next, .swiper-button-prev, .swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link, .jzsa-photo-link, .swiper-button-download, .swiper-button-play-pause, .swiper-pagination, .plyr__controls, .plyr__control').length > 0;
+        return $(target).closest('.swiper-button-next, .swiper-button-prev, .swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link, .jzsa-info-link, .swiper-button-download, .swiper-button-play-pause, .swiper-pagination, .plyr__controls, .plyr__control').length > 0;
     }
 
     // Helper: Read gallery mode data attributes.
@@ -3334,6 +3347,221 @@
      * @param {Object} context Optional extra placeholder context.
      * @return {string} Resolved string, or empty if all placeholders resolved to nothing.
      */
+    // Link placeholders in info boxes ({open-item}, {open-album}, {download-item} and the
+    // icons {open-icon}, {download-icon}). resolveInfoPlaceholders turns them into
+    // private-use markers, so the text flows unchanged through every place that shows
+    // info boxes (often via .text() or escaped HTML). linkifyInfoBoxes then turns the
+    // markers into a link around the whole box and icon spans. "photo" is accepted
+    // for "item".
+    var INFO_LINK_START = '\uE000';
+    var INFO_LINK_END = '\uE001';
+    var INFO_LINK_MARKER_RE = /\uE000([a-z]{2})([^\uE000\uE001]*)\uE001/g;
+
+    /**
+     * Replace link placeholders with markers. Only the first link placeholder of a
+     * box counts; item links need an item id and are dropped without one.
+     *
+     * @param {string} format Info box format.
+     * @param {Object} photo  Item data.
+     * @return {{text: string, hasIcon: boolean, link: string}}
+     */
+    function resolveInfoLinkTags(format, photo) {
+        var link = '';
+        var hasIcon = false;
+        var id = photo && photo.id ? String(photo.id) : '';
+        var text = String(format || '').replace(/\{(open-item|open-photo|open-album|download-item|download-photo|open-icon|download-icon)\}/g, function(match, tag) {
+            if (tag === 'open-icon' || tag === 'download-icon') {
+                hasIcon = true;
+                return INFO_LINK_START + (tag === 'open-icon' ? 'io' : 'id') + INFO_LINK_END;
+            }
+            if (link) {
+                return '';
+            }
+            var kind = tag === 'open-album' ? 'oa' : (tag.indexOf('open-') === 0 ? 'oi' : 'di');
+            if (kind !== 'oa' && !id) {
+                return '';
+            }
+            link = kind;
+            return INFO_LINK_START + kind + (kind === 'oa' ? '' : encodeURIComponent(id)) + INFO_LINK_END;
+        });
+        return { text: text, hasIcon: hasIcon, link: link };
+    }
+
+    /**
+     * Strip link markers from text, for places that cannot hold links (attributes).
+     */
+    function stripInfoLinkMarkers(text) {
+        return String(text || '').replace(INFO_LINK_MARKER_RE, '');
+    }
+
+    /**
+     * Turn link markers inside one element's text into a link around the whole
+     * content and icon spans. Under interaction-lock the link is left out.
+     *
+     * @param {Element} el Element whose text holds markers (an info box or caption).
+     */
+    function linkifyInfoElement(el) {
+        if (!el || el.nodeType !== 1 || (el.textContent || '').indexOf(INFO_LINK_START) === -1) {
+            return;
+        }
+        var $container = $(el).closest('[data-album-url]');
+        var albumUrl = $container.attr('data-album-url') || '';
+        var locked = $container.attr('data-interaction-lock') === 'true';
+        var text = el.textContent;
+        var frag = document.createDocumentFragment();
+        var kind = '';
+        var id = '';
+        var last = 0;
+        var match;
+        INFO_LINK_MARKER_RE.lastIndex = 0;
+        while ((match = INFO_LINK_MARKER_RE.exec(text)) !== null) {
+            if (match.index > last) {
+                frag.appendChild(document.createTextNode(text.slice(last, match.index)));
+            }
+            last = match.index + match[0].length;
+            if (match[1] === 'io' || match[1] === 'id') {
+                var icon = document.createElement('span');
+                icon.className = 'jzsa-info-icon jzsa-info-icon-' + (match[1] === 'io' ? 'open' : 'download');
+                icon.setAttribute('aria-hidden', 'true');
+                frag.appendChild(icon);
+            } else if (!kind) {
+                kind = match[1];
+                try {
+                    id = decodeURIComponent(match[2] || '');
+                } catch (e) {
+                    id = '';
+                }
+            }
+        }
+        if (last < text.length) {
+            frag.appendChild(document.createTextNode(text.slice(last)));
+        }
+
+        var href = '';
+        if (kind === 'oa') {
+            href = albumUrl;
+        } else if (kind === 'oi') {
+            href = buildItemSourceUrl(albumUrl, id);
+        }
+
+        el.textContent = '';
+        if (locked || !kind || (kind !== 'di' && !href)) {
+            el.appendChild(frag);
+            return;
+        }
+
+        var a = document.createElement('a');
+        a.className = 'jzsa-info-link';
+        a.appendChild(frag);
+        if (kind === 'di') {
+            a.className += ' jzsa-info-download';
+            a.setAttribute('href', '#');
+            a.setAttribute('role', 'button');
+        } else {
+            a.setAttribute('href', href);
+            a.setAttribute('target', '_blank');
+            a.setAttribute('rel', 'noopener noreferrer');
+        }
+        el.appendChild(a);
+    }
+
+    /**
+     * {download-item}: use the download control of the same item, a gallery tile's
+     * button or the album's own download button (it downloads the current item).
+     */
+    function triggerInfoDownload(link) {
+        var $link = $(link);
+        var $tileButton = $link.closest('.jzsa-gallery-item').find('.jzsa-gallery-thumb-download-btn').first();
+        if ($tileButton.length) {
+            $tileButton.trigger('click');
+            return;
+        }
+        var $slideButton = $link.closest('.swiper-slide').find('.jzsa-carousel-slide-download-btn').first();
+        if ($slideButton.length) {
+            $slideButton.trigger('click');
+            return;
+        }
+        $link.closest('.jzsa-album').children('.swiper-button-download').first().trigger('click');
+    }
+
+    /**
+     * Whether any info box or caption format of an album uses {download-item}, so the
+     * album needs a download control behind it even when the download button is off.
+     */
+    function infoFormatsUseDownload(element) {
+        var attrs = element && element.attributes ? element.attributes : [];
+        for (var i = 0; i < attrs.length; i++) {
+            if (/^data-.*(info|caption)/.test(attrs[i].name) && /\{download-(item|photo)\}/.test(attrs[i].value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function linkifyInfoNode(node) {
+        if (!node) {
+            return;
+        }
+        if (node.nodeType === 3) {
+            if ((node.nodeValue || '').indexOf(INFO_LINK_START) !== -1) {
+                linkifyInfoElement(node.parentNode);
+            }
+            return;
+        }
+        if (node.nodeType !== 1 || (node.textContent || '').indexOf(INFO_LINK_START) === -1) {
+            return;
+        }
+        var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
+        var parents = [];
+        var textNode;
+        while ((textNode = walker.nextNode())) {
+            if (textNode.nodeValue.indexOf(INFO_LINK_START) !== -1 && parents.indexOf(textNode.parentNode) === -1) {
+                parents.push(textNode.parentNode);
+            }
+        }
+        parents.forEach(linkifyInfoElement);
+    }
+
+    // Info links must not also open the viewer, change the slide or close the lightbox.
+    // Caught at the document in the capture phase, before any album handler, and so
+    // also for links inside slides that Swiper cloned (clones carry no listeners).
+    document.addEventListener('click', function(e) {
+        var link = e.target && e.target.closest ? e.target.closest('a.jzsa-info-link') : null;
+        if (!link) {
+            return;
+        }
+        e.stopPropagation();
+        if (link.classList.contains('jzsa-info-download')) {
+            e.preventDefault();
+            triggerInfoDownload(link);
+        }
+    }, true);
+
+    function startInfoLinkObserver() {
+        if (typeof MutationObserver === 'undefined' || !document.body) {
+            return;
+        }
+        linkifyInfoNode(document.body);
+        new MutationObserver(function(mutations) {
+            for (var i = 0; i < mutations.length; i++) {
+                var m = mutations[i];
+                if (m.type === 'characterData') {
+                    linkifyInfoNode(m.target);
+                    continue;
+                }
+                for (var j = 0; j < m.addedNodes.length; j++) {
+                    linkifyInfoNode(m.addedNodes[j]);
+                }
+            }
+        }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startInfoLinkObserver);
+    } else {
+        startInfoLinkObserver();
+    }
+
     function resolveInfoPlaceholders(format, photo, context) {
         if (!format || !photo) {
             return '';
@@ -3395,8 +3623,9 @@
             '{filesize}': fs
         };
 
-        var result = format;
-        var resolvedAnyValue = false;
+        var linkTags = resolveInfoLinkTags(format, photo);
+        var result = linkTags.text;
+        var resolvedAnyValue = linkTags.hasIcon;
         for (var placeholder in placeholders) {
             if (placeholders.hasOwnProperty(placeholder)) {
                 if (placeholders[placeholder] !== '' && result.indexOf(placeholder) !== -1) {
@@ -3419,7 +3648,9 @@
         // resolved to a value, and only separators/punctuation are left behind.
         // This avoids orphaned separators (e.g. "· · ·") when, say, EXIF data
         // is absent for every placeholder in the format string.
-        if (!resolvedAnyValue && !/[\p{L}\p{N}]/u.test(result)) {
+        // A link tag alone shows nothing, but an icon tag counts as content.
+        var visibleRest = result.replace(/\uE000(?:oi|oa|di)[^\uE001]*\uE001/g, '');
+        if (!resolvedAnyValue && !/[\p{L}\p{N}]|\uE000(?:io|id)/u.test(visibleRest)) {
             return '';
         }
 
@@ -3741,25 +3972,117 @@
     }
 
     /**
-     * URL that opens one photo in its source service, for viewer-photo-link.
-     * iCloud (photos.icloud.com/shared/album/<id> links): the photo in iCloud Photos,
-     * where signed-in visitors see its comments and likes. Old iCloud links and
-     * anything else unknown fall back to the album itself.
+     * URL that opens one item (photo or video) in its source service, for open="item"
+     * and {open-item}. Google: the item's page in the shared album. iCloud
+     * (photos.icloud.com/shared/album/<id> links): the item in Apple's public album
+     * viewer, which works without signing in. Old iCloud links and anything else
+     * unknown fall back to the album itself.
      */
-    function buildPhotoSourceUrl(albumUrl, mediaId) {
+    function buildItemSourceUrl(albumUrl, mediaId) {
         if (!albumUrl) {
             return '';
         }
         var icloud = albumUrl.match(/^https?:\/\/(?:www\.|photos\.)?icloud\.com\/shared\/album\/([A-Za-z0-9_-]+)/i);
         if (icloud) {
             return mediaId
-                ? 'https://www.icloud.com/photos/#/sc,' + icloud[1] + '/i,' + encodeURIComponent(mediaId) + '/'
+                ? 'https://photos.icloud.com/shared/album/' + icloud[1] + '/#/i,' + encodeURIComponent(mediaId) + '/'
                 : albumUrl;
         }
         if (/^https?:\/\/(?:www\.|photos\.)?icloud\.com\//i.test(albumUrl)) {
             return albumUrl;
         }
         return buildPhotoPageUrl(albumUrl, mediaId) || albumUrl;
+    }
+
+    /**
+     * Where an open button or {open-item} / {open-album} leads, and its default label.
+     *
+     * @param {string} albumUrl Album URL.
+     * @param {string} target   'album' or 'item'.
+     * @param {Object} photo    Current item (may be null for 'album').
+     * @return {{href: string, label: string}}
+     */
+    function resolveOpenLink(albumUrl, target, photo) {
+        if (!albumUrl) {
+            return { href: '', label: '' };
+        }
+        if (target === 'item' && photo) {
+            var href = buildItemSourceUrl(albumUrl, photo.id || '');
+            if (href && href !== albumUrl) {
+                return { href: href, label: itemLinkLabel(albumUrl, photo.type === 'video') };
+            }
+        }
+        return { href: albumUrl, label: albumLinkLabel(albumUrl, true) };
+    }
+
+    /**
+     * Open target of a context: '' (inline), 'lightbox-' or 'fullscreen-'.
+     */
+    function openTargetFor($container, prefix) {
+        return $container.attr('data-' + prefix + 'open-target') === 'item' ? 'item' : 'album';
+    }
+
+    /**
+     * Custom tooltip of an open or download button in a context, or ''.
+     */
+    function buttonTooltipFor($container, prefix, name) {
+        return $container.attr('data-' + prefix + name + '-tooltip') || '';
+    }
+
+    /**
+     * Context prefix of a container right now: 'lightbox-', 'fullscreen-' or ''.
+     */
+    function currentButtonContext($container) {
+        if (isLightboxPresentationActive($container[0])) {
+            return 'lightbox-';
+        }
+        if ($container.hasClass('jzsa-is-fullscreen') || $container.hasClass('jzsa-pseudo-fullscreen')) {
+            return 'fullscreen-';
+        }
+        return '';
+    }
+
+    /**
+     * Markup of an inline open button on a gallery thumbnail or carousel slide.
+     *
+     * @param {jQuery} $container Album container.
+     * @param {Object} photo      The item of that thumbnail or slide.
+     * @param {string} classes    CSS classes.
+     * @param {boolean} withTitle Whether the default label also goes into title.
+     * @return {string}
+     */
+    function inlineOpenButtonHtml($container, photo, classes, withTitle) {
+        var albumUrl = $container.attr('data-album-url') || '';
+        var link = resolveOpenLink(albumUrl, openTargetFor($container, ''), photo);
+        if (!link.href) {
+            return '';
+        }
+        var tooltip = buttonTooltipFor($container, '', 'open');
+        var title = tooltip || (withTitle ? (link.href === albumUrl ? albumLinkLabel(albumUrl, false) : link.label) : '');
+        return '<a href="' + jzsaEscapeAttr(link.href) + '" target="_blank" rel="noopener noreferrer" class="' + classes + '"' +
+            (title ? ' title="' + jzsaEscapeAttr(title) + '"' : '') +
+            ' tabindex="0" aria-label="' + jzsaEscapeAttr(tooltip || link.label) + '"></a>';
+    }
+
+    /**
+     * Point the container-level open button at the current item (or the album) and
+     * apply the tooltips of the current context. Called on slide and viewer changes.
+     */
+    function refreshOpenDownloadButtons($container, photo) {
+        var prefix = currentButtonContext($container);
+        var $open = $container.children('.swiper-button-external-link');
+        if ($open.length) {
+            var link = resolveOpenLink($container.attr('data-album-url') || '', openTargetFor($container, prefix), photo);
+            var openTip = buttonTooltipFor($container, prefix, 'open');
+            $open.attr('href', link.href)
+                .attr('title', openTip || (link.href === ($container.attr('data-album-url') || '') ? albumLinkLabel(link.href, false) : link.label))
+                .attr('aria-label', openTip || link.label);
+        }
+        var $download = $container.children('.swiper-button-download');
+        if ($download.length) {
+            var downloadTip = buttonTooltipFor($container, prefix, 'download') || jzsaI18n('downloadCurrentMedia');
+            $download.attr('title', downloadTip);
+        }
     }
 
     /**
@@ -4156,6 +4479,7 @@
         var carouselFsEnabled = !!config.carouselFsEnabled;
         var carouselDualExpand = carouselLightboxEnabled && carouselFsEnabled;
         var carouselAlbumUrl = config.carouselAlbumUrl || '';
+        var $carouselContainer = config.carouselContainer || $();
         var carouselZoneFormats = config.carouselZoneFormats || null;
         var carouselTotalCount = parseInt(config.carouselTotalCount, 10) || photos.length || 0;
         var carouselAlbumTitle = config.carouselAlbumTitle || '';
@@ -4169,6 +4493,7 @@
             if (mode === 'carousel') {
                 var showTileLink = showCarouselTileLinkButtons && !!carouselAlbumUrl;
                 var showTileDownload = showCarouselTileDownloadButtons;
+                var hiddenTileDownload = !showTileDownload && infoFormatsUseDownload($carouselContainer[0]);
                 if (showCarouselTileFullscreenButtons) {
                     if (carouselDualExpand) {
                         tileOverlayButtons +=
@@ -4186,16 +4511,16 @@
                     }
                 }
                 if (showTileLink) {
-                    tileOverlayButtons +=
-                        '<a href="' + carouselAlbumUrl + '" target="_blank" rel="noopener noreferrer" class="swiper-button-external-link jzsa-carousel-slide-overlay-btn jzsa-carousel-slide-link-btn jzsa-carousel-slide-left-primary" title="' + jzsaEscapeAttr(albumLinkLabel(carouselAlbumUrl, false)) + '" aria-label="' + jzsaEscapeAttr(albumLinkLabel(carouselAlbumUrl, true)) + '"></a>';
+                    tileOverlayButtons += inlineOpenButtonHtml($carouselContainer, photo,
+                        'swiper-button-external-link jzsa-carousel-slide-overlay-btn jzsa-carousel-slide-link-btn jzsa-carousel-slide-left-primary', true);
                 }
-                if (showTileDownload) {
+                if (showTileDownload || hiddenTileDownload) {
                     var downloadUrl = isVideo
                         ? (photo.video || photo.full || photo.preview || '')
                         : (photo.full || photo.preview || '');
                     var downloadPosClass = showTileLink ? 'jzsa-carousel-slide-left-secondary' : 'jzsa-carousel-slide-left-primary';
                     tileOverlayButtons +=
-                        '<button class="swiper-button-download jzsa-carousel-slide-overlay-btn jzsa-carousel-slide-download-btn ' + downloadPosClass + '" type="button" data-download-url="' + downloadUrl + '" data-download-type="' + (isVideo ? 'video' : 'photo') + '" data-download-index="' + (globalIndex + 1) + '" title="' + jzsaEscapeAttr(jzsaI18n('downloadCurrentMedia')) + '" aria-label="' + jzsaEscapeAttr(jzsaFormatI18n('downloadMedia', globalIndex + 1)) + '"></button>';
+                        '<button class="swiper-button-download jzsa-carousel-slide-overlay-btn jzsa-carousel-slide-download-btn ' + downloadPosClass + (showTileDownload ? '' : ' jzsa-download-proxy') + '" type="button"' + (showTileDownload ? '' : ' tabindex="-1"') + ' data-download-url="' + downloadUrl + '" data-download-type="' + (isVideo ? 'video' : 'photo') + '" data-download-index="' + (globalIndex + 1) + '" title="' + jzsaEscapeAttr(buttonTooltipFor($carouselContainer, '', 'download') || jzsaI18n('downloadCurrentMedia')) + '" aria-label="' + jzsaEscapeAttr(buttonTooltipFor($carouselContainer, '', 'download') || jzsaFormatI18n('downloadMedia', globalIndex + 1)) + '"></button>';
                 }
 
                 tileInfoHtml = buildCarouselTileInfoHtml(photo, carouselZoneFormats, $.extend(
@@ -6974,6 +7299,7 @@
             showCarouselTileLinkButtons: showCarouselTileLinkButtons,
             showCarouselTileDownloadButtons: showCarouselTileDownloadButtons,
             carouselAlbumUrl: albumUrl,
+            carouselContainer: $container,
             carouselZoneFormats: zoneFormats,
             carouselTotalCount: totalCount,
             carouselAlbumTitle: albumTitle,
@@ -7707,17 +8033,6 @@
                 registerContainerBox(SAFE_INFO_BOTTOM_ORDER[bj]);
             }
 
-            // viewer-photo-link: a text link under the top info boxes, only in the
-            // viewer, that opens the current photo in Google Photos or iCloud.
-            var photoLinkText = $container.attr('data-viewer-photo-link') || '';
-            var $photoLink = null;
-            if (photoLinkText) {
-                $photoLink = $('<a class="jzsa-info-box jzsa-photo-link" target="_blank" rel="noopener noreferrer"></a>');
-                $photoLink.text(photoLinkText).hide();
-                $topInfoStack.append($photoLink);
-                hasTopStackBoxes = true;
-            }
-
             if (hasTopStackBoxes) {
                 $container.append($topInfoStack);
             }
@@ -7741,13 +8056,10 @@
                     );
                     cb.$el.text(text).toggle(text !== '');
                 }
-                if ($photoLink) {
-                    var photoHref = (isLb || isFs) && photo ? buildPhotoSourceUrl($container.attr('data-album-url') || '', photo.id || '') : '';
-                    $photoLink.attr('href', photoHref || null).toggle(photoHref !== '');
-                }
+                refreshOpenDownloadButtons($container, photo);
             }
 
-            if (containerBoxes.length || $photoLink) {
+            if (containerBoxes.length || $container.children('.swiper-button-external-link, .swiper-button-download').length) {
                 updateAllInfoBoxes();
                 swiper.on('slideChange', updateAllInfoBoxes);
                 swiper.on('slideChangeTransitionEnd', updateAllInfoBoxes);
@@ -8265,7 +8577,7 @@
             showDownload
         );
         var showLightboxDownload = $galleryContainer.attr('data-lightbox-show-download-button') === 'true';
-        if (showDownload || showFullscreenDownload || showLightboxDownload) {
+        if (showDownload || showFullscreenDownload || showLightboxDownload || infoFormatsUseDownload($galleryContainer[0])) {
             html += '<button class="swiper-button-download" title="' + jzsaEscapeAttr(jzsaI18n('downloadCurrentMedia')) + '"></button>';
         }
 
@@ -8400,7 +8712,15 @@
             'data-lightbox-mosaic-corner-radius',
             'data-lightbox-source-width',
             'data-lightbox-source-height',
-            'data-viewer-photo-link'
+            'data-open-target',
+            'data-lightbox-open-target',
+            'data-fullscreen-open-target',
+            'data-open-tooltip',
+            'data-lightbox-open-tooltip',
+            'data-fullscreen-open-tooltip',
+            'data-download-tooltip',
+            'data-lightbox-download-tooltip',
+            'data-fullscreen-download-tooltip'
         ];
         for (var i = 0; i < forwardAttrs.length; i++) {
             var val = $galleryContainer.attr(forwardAttrs[i]);
@@ -8591,6 +8911,8 @@
         $container.toggleClass('jzsa-has-dual-expand', thumbDualExpand);
         var showThumbLink = $container.attr('data-show-link-button') === 'true' && notLocked;
         var showThumbDownload = $container.attr('data-show-download-button') === 'true' && notLocked;
+        // {download-item} in a tile caption uses the tile's download control, hidden when the button is off.
+        var hiddenThumbDownload = !showThumbDownload && notLocked && infoFormatsUseDownload($container[0]);
         var thumbAlbumUrl = $container.attr('data-album-url') || '';
         var videoTilesAreThumbnails = $container.attr('data-gallery-video-inline') === 'false';
 
@@ -8627,10 +8949,10 @@
 
             var thumbOverlayBtns = '';
             if (showThumbLink && thumbAlbumUrl) {
-                thumbOverlayBtns += '<a href="' + thumbAlbumUrl + '" target="_blank" rel="noopener noreferrer" class="jzsa-gallery-thumb-link-btn swiper-button-external-link" tabindex="0" aria-label="' + jzsaEscapeAttr(albumLinkLabel(thumbAlbumUrl, true)) + '"></a>';
+                thumbOverlayBtns += inlineOpenButtonHtml($container, photo, 'jzsa-gallery-thumb-link-btn swiper-button-external-link', false);
             }
-            if (showThumbDownload) {
-                thumbOverlayBtns += '<div class="jzsa-gallery-thumb-download-btn swiper-button-download" role="button" tabindex="0" data-index="' + globalIndex + '" data-media-type="' + mediaLabel + '" aria-label="' + jzsaEscapeAttr(jzsaFormatI18n('downloadMedia', globalIndex + 1)) + '"></div>';
+            if (showThumbDownload || hiddenThumbDownload) {
+                thumbOverlayBtns += '<div class="jzsa-gallery-thumb-download-btn swiper-button-download' + (showThumbDownload ? '' : ' jzsa-download-proxy') + '" role="button" tabindex="' + (showThumbDownload ? '0' : '-1') + '" data-index="' + globalIndex + '" data-media-type="' + mediaLabel + '" aria-label="' + jzsaEscapeAttr(jzsaFormatI18n('downloadMedia', globalIndex + 1)) + '"' + (buttonTooltipFor($container, '', 'download') ? ' title="' + jzsaEscapeAttr(buttonTooltipFor($container, '', 'download')) + '"' : '') + '></div>';
             }
             if (allowThumbFullscreen) {
                 if (thumbDualExpand) {
@@ -8757,6 +9079,8 @@
         $container.toggleClass('jzsa-has-dual-expand', thumbDualExpand);
         var showThumbLink = $container.attr('data-show-link-button') === 'true' && notLocked;
         var showThumbDownload = $container.attr('data-show-download-button') === 'true' && notLocked;
+        // {download-item} in a tile caption uses the tile's download control, hidden when the button is off.
+        var hiddenThumbDownload = !showThumbDownload && notLocked && infoFormatsUseDownload($container[0]);
         var thumbAlbumUrl = $container.attr('data-album-url') || '';
         var videoTilesAreThumbnails = $container.attr('data-gallery-video-inline') === 'false';
         var html = '';
@@ -8798,10 +9122,10 @@
 
                 var thumbOverlayBtns = '';
                 if (showThumbLink && thumbAlbumUrl) {
-                    thumbOverlayBtns += '<a href="' + thumbAlbumUrl + '" target="_blank" rel="noopener noreferrer" class="jzsa-gallery-thumb-link-btn swiper-button-external-link" tabindex="0" aria-label="' + jzsaEscapeAttr(albumLinkLabel(thumbAlbumUrl, true)) + '"></a>';
+                    thumbOverlayBtns += inlineOpenButtonHtml($container, item.photo, 'jzsa-gallery-thumb-link-btn swiper-button-external-link', false);
                 }
-                if (showThumbDownload) {
-                    thumbOverlayBtns += '<div class="jzsa-gallery-thumb-download-btn swiper-button-download" role="button" tabindex="0" data-index="' + item.index + '" data-media-type="' + mediaLabel + '" aria-label="' + jzsaEscapeAttr(jzsaFormatI18n('downloadMedia', item.index + 1)) + '"></div>';
+                if (showThumbDownload || hiddenThumbDownload) {
+                    thumbOverlayBtns += '<div class="jzsa-gallery-thumb-download-btn swiper-button-download' + (showThumbDownload ? '' : ' jzsa-download-proxy') + '" role="button" tabindex="' + (showThumbDownload ? '0' : '-1') + '" data-index="' + item.index + '" data-media-type="' + mediaLabel + '" aria-label="' + jzsaEscapeAttr(jzsaFormatI18n('downloadMedia', item.index + 1)) + '"' + (buttonTooltipFor($container, '', 'download') ? ' title="' + jzsaEscapeAttr(buttonTooltipFor($container, '', 'download')) + '"' : '') + '></div>';
                 }
                 if (allowThumbFullscreen) {
                     if (thumbDualExpand) {

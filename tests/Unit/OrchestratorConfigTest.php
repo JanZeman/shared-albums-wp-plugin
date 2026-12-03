@@ -356,11 +356,32 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertFalse( $config['viewer-video-autoplay'] );
         $this->assertTrue( $this->config( array( 'viewer-video-autoplay' => 'true' ) )['viewer-video-autoplay'] );
         $this->assertSame( array(), $this->config( array( 'viewer-video-autoplay' => 'true', 'gallery-video-inline' => 'false' ) )['unknown-attributes'] );
-        $this->assertSame( '', $config['viewer-photo-link'] );
-        $this->assertSame( 'Open photo in {source}', $this->config( array( 'viewer-photo-link' => 'true' ) )['viewer-photo-link'] );
-        $this->assertSame( '', $this->config( array( 'viewer-photo-link' => 'false' ) )['viewer-photo-link'] );
-        $this->assertSame( 'Comment in {source}', $this->config( array( 'viewer-photo-link' => 'Comment in {source}' ) )['viewer-photo-link'] );
-        $this->assertSame( array(), $this->config( array( 'viewer-photo-link' => 'true' ) )['unknown-attributes'] );
+        $this->assertSame( 'album', $config['open-target'] );
+        $this->assertFalse( $config['show-link-button'] );
+
+        $item = $this->config( array( 'open' => 'item: View comments in {source}' ) );
+        $this->assertTrue( $item['show-link-button'] );
+        $this->assertSame( 'item', $item['open-target'] );
+        $this->assertSame( 'View comments in {source}', $item['open-tooltip'] );
+        $this->assertSame( 'item', $item['lightbox-open-target'] );
+        $this->assertTrue( $item['lightbox-show-link-button'] );
+
+        $this->assertSame( 'item', $this->config( array( 'open' => 'photo' ) )['open-target'] );
+        $this->assertSame( 'album', $this->config( array( 'open' => 'true' ) )['open-target'] );
+        $this->assertFalse( $this->config( array( 'open' => 'none', 'show-link-button' => 'true' ) )['show-link-button'] );
+
+        $viewer = $this->config( array( 'viewer-open' => 'item', 'open' => 'album' ) );
+        $this->assertSame( 'album', $viewer['open-target'] );
+        $this->assertSame( 'item', $viewer['lightbox-open-target'] );
+        $this->assertSame( 'item', $viewer['fullscreen-open-target'] );
+
+        $download = $this->config( array( 'download' => 'item: Save', 'lightbox-download' => 'none' ) );
+        $this->assertTrue( $download['show-download-button'] );
+        $this->assertSame( 'Save', $download['download-tooltip'] );
+        $this->assertFalse( $download['lightbox-show-download-button'] );
+        $this->assertTrue( $this->config( array( 'download' => 'photo' ) )['show-download-button'] );
+        $this->assertFalse( $this->config( array( 'download' => 'album' ) )['show-download-button'] );
+        $this->assertSame( array(), $this->config( array( 'open' => 'item', 'viewer-download' => 'item' ) )['unknown-attributes'] );
 
         $this->assertSame( 'grid', $config['gallery-layout'] );
         $this->assertSame( 'ratio', $config['gallery-sizing'] );

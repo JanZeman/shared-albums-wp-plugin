@@ -34,12 +34,44 @@ class RendererSliderTest extends TestCase {
         $this->assertStringContainsString( 'data-viewer-video-autoplay="true"', $this->render( [ 'viewer-video-autoplay' => true ] ) );
     }
 
-    public function test_viewer_photo_link_attribute_resolves_source_only_when_set(): void {
-        $this->assertStringNotContainsString( 'data-viewer-photo-link', $this->render( [] ) );
-        $icloud = $this->render( [ 'viewer-photo-link' => 'Comment in {source}', 'album-url' => 'https://photos.icloud.com/shared/album/044qE5qWPgfYvJqcJscgikmnw' ] );
-        $this->assertStringContainsString( 'data-viewer-photo-link="Comment in iCloud Photos"', $icloud );
-        $google = $this->render( [ 'viewer-photo-link' => 'Open in {source}', 'album-url' => 'https://photos.google.com/share/AF1QipX?key=k' ] );
-        $this->assertStringContainsString( 'data-viewer-photo-link="Open in Google Photos"', $google );
+    public function test_open_and_download_attributes_only_when_set(): void {
+        $this->assertStringNotContainsString( 'open-target', $this->render( [] ) );
+        $this->assertStringNotContainsString( '-tooltip', $this->render( [] ) );
+        $html = $this->render( [
+            'album-url'              => 'https://photos.icloud.com/shared/album/044qE5qWPgfYvJqcJscgikmnw',
+            'show-link-button'       => true,
+            'lightbox-open-target'   => 'item',
+            'lightbox-open-tooltip'  => 'Comment in {source} {open-icon}',
+            'download-tooltip'       => 'Save',
+        ] );
+        $this->assertStringContainsString( 'data-lightbox-open-target="item"', $html );
+        $this->assertStringContainsString( 'data-lightbox-open-tooltip="Comment in iCloud Photos"', $html );
+        $this->assertStringContainsString( 'data-download-tooltip="Save"', $html );
+        $this->assertStringNotContainsString( 'data-open-target', $html );
+    }
+
+    public function test_download_control_is_kept_for_download_placeholder(): void {
+        $this->assertStringNotContainsString( 'swiper-button-download', $this->render( [] ) );
+        $html = $this->render( [ 'lightbox-info-top' => '{download-item}Download' ] );
+        $this->assertStringContainsString( 'swiper-button-download', $html );
+    }
+
+    public function test_album_heading_can_link_to_the_album_with_an_icon(): void {
+        $html = $this->render( [
+            'album-url'     => 'https://photos.google.com/share/AF1QipX?key=k',
+            'album-heading' => '{open-album}{open-icon} {source} {open-item}',
+        ] );
+        $this->assertStringContainsString( '<a class="jzsa-info-link" href="https://photos.google.com/share/AF1QipX?key=k" target="_blank" rel="noopener noreferrer"><span class="jzsa-info-icon jzsa-info-icon-open" aria-hidden="true"></span> Google Photos</a>', $html );
+    }
+
+    public function test_info_box_formats_resolve_source(): void {
+        $html = $this->render( [
+            'album-url'           => 'https://photos.icloud.com/shared/album/0abc',
+            'info-bottom'         => '{open-item} View in {source}',
+            'fullscreen-info-top' => 'Fullscreen {source}',
+        ] );
+        $this->assertStringContainsString( 'data-info-bottom="{open-item} View in iCloud Photos"', $html );
+        $this->assertStringContainsString( 'data-fullscreen-info-top="Fullscreen iCloud Photos"', $html );
     }
 
     public function test_slider_has_jzsa_album_swiper_classes(): void {
