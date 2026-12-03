@@ -2184,7 +2184,7 @@ class JZSA_Admin_Pages {
 						</details>
 
 						<details class="jzsa-sample-group jzsa-collapsible-section" open>
-							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Buttons, colors, and carousel (Samples 42-50)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
+							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Buttons, colors, and carousel (Samples 42-54)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
 							<p class="jzsa-sample-group__description"><?php esc_html_e( 'Buttons are small icons in the corners of a photo. open takes none, album or item, and download takes none or item. Both have viewer-, lightbox- and fullscreen- variants and an optional tooltip after a colon. For a clickable text, use a link tag in an info box instead (see Info Box Links below).', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 
 					<div class="jzsa-sample-card">
@@ -2331,8 +2331,80 @@ class JZSA_Admin_Pages {
 					</div>
 					</div>
 
+					<div class="jzsa-sample-card">
+						<h3 data-jzsa-anchor="info-background-darker"><?php echo 'Sample 50: ' . esc_html__( 'Info Background - Darker', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<p><?php esc_html_e( 'info-background-color sets the background of the info boxes, the counter and the album title. The default is 50% black; rgba(0, 0, 0, 0.8) makes it darker for very light photos.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<?php
+						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" start-at="5" corner-radius="16" info-top="{album-title}" info-top-secondary="Text on a light sky" info-background-color="rgba(0, 0, 0, 0.8)"]';
+					?>
+					<div class="jzsa-code-block">
+						<code><?php echo esc_html( $sample_shortcode ); ?></code>
+						<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
+					</div>
+					<div class="jzsa-preview-container">
+						<?php
+							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+							echo do_shortcode( $sample_shortcode );
+						?>
+					</div>
+					</div>
+
+					<div class="jzsa-sample-card">
+						<h3 data-jzsa-anchor="info-background-light-with-dark-text"><?php echo 'Sample 51: ' . esc_html__( 'Info Background - Light with Dark Text', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<p><?php esc_html_e( 'A light, see-through background with dark text, set together with info-font-color. The halo effect is switched off because it is meant for light text.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<?php
+						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" start-at="5" corner-radius="16" info-top="{album-title}" info-top-secondary="Text on a light sky" info-font-color="#222222" info-background-color="rgba(255, 255, 255, 0.8)" info-halo-effect="false"]';
+					?>
+					<div class="jzsa-code-block">
+						<code><?php echo esc_html( $sample_shortcode ); ?></code>
+						<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
+					</div>
+					<div class="jzsa-preview-container">
+						<?php
+							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+							echo do_shortcode( $sample_shortcode );
+						?>
+					</div>
+					</div>
+
+					<div class="jzsa-sample-card">
+						<h3 data-jzsa-anchor="info-background-none"><?php echo 'Sample 52: ' . esc_html__( 'Info Background - None', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<p><?php esc_html_e( 'info-background-color="transparent" removes the background. Only the text remains, kept readable by the dark halo around the letters.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<?php
+						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" start-at="5" corner-radius="16" info-top="{album-title}" info-top-secondary="Text on a light sky" info-background-color="transparent"]';
+					?>
+					<div class="jzsa-code-block">
+						<code><?php echo esc_html( $sample_shortcode ); ?></code>
+						<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
+					</div>
+					<div class="jzsa-preview-container">
+						<?php
+							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+							echo do_shortcode( $sample_shortcode );
+						?>
+					</div>
+					</div>
+
+					<div class="jzsa-sample-card">
+						<h3 data-jzsa-anchor="info-background-different-in-the-viewer"><?php echo 'Sample 53: ' . esc_html__( 'Info Background - Different in the Viewer', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<p><?php esc_html_e( 'No background on the page, and a dark one in the lightbox and fullscreen viewer, set with viewer-info-background-color. Open the lightbox to compare.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<?php
+						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" start-at="5" corner-radius="16" info-top="{album-title}" info-top-secondary="Text on a light sky" info-background-color="transparent" viewer-info-background-color="rgba(0, 0, 0, 0.8)"]';
+					?>
+					<div class="jzsa-code-block">
+						<code><?php echo esc_html( $sample_shortcode ); ?></code>
+						<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
+					</div>
+					<div class="jzsa-preview-container">
+						<?php
+							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+							echo do_shortcode( $sample_shortcode );
+						?>
+					</div>
+					</div>
+
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="carousel-mode"><?php echo 'Sample 50: ' . esc_html__( 'Carousel Mode', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="carousel-mode"><?php echo 'Sample 54: ' . esc_html__( 'Carousel Mode', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Uses mode="carousel" to show multiple photos side by side. On mobile and tablets it shows 2 photos at a time, and on desktop it shows 3 photos. Use the viewer button on a photo to open it in Lightbox.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="https://photos.google.com/share/AF1QipOg3EA51ATc_YWHyfcffDCzNZFsVTU_uBqSEKFix7LY80DIgH3lMkLwt4QDTHd8EQ?key=RGwySFNhbmhqMFBDbnZNUUtwY0stNy1XV1JRbE9R" mode="carousel" viewer="lightbox" corner-radius="16"]';
@@ -2352,11 +2424,11 @@ class JZSA_Admin_Pages {
 						</details>
 
 						<details class="jzsa-sample-group jzsa-collapsible-section" open>
-							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Video albums (Samples 51-59)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
+							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Video albums (Samples 55-63)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
 							<p class="jzsa-sample-group__description"><?php esc_html_e( 'These samples cover video playback, video controls, and the gallery behavior around mixed media.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="video-blue-accent"><?php echo 'Sample 51: ' . esc_html__( 'Video (Blue Accent)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="video-blue-accent"><?php echo 'Sample 55: ' . esc_html__( 'Video (Blue Accent)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Baseline video sample in slider mode with videos enabled and blue accent color.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" limit="8" corner-radius="16" video-controls-color="#00B2FF"]';
@@ -2374,7 +2446,7 @@ class JZSA_Admin_Pages {
 						</div>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="video-in-carousel-auto-hide-controls"><?php echo 'Sample 52: ' . esc_html__( 'Video in Carousel (Auto-Hide Controls)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="video-in-carousel-auto-hide-controls"><?php echo 'Sample 56: ' . esc_html__( 'Video in Carousel (Auto-Hide Controls)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Demonstrates carousel mode with video controls auto-hiding after inactivity.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="carousel" viewer="lightbox" limit="8" corner-radius="16" video-controls-color="#FF6B35" video-controls-autohide="true"]';
@@ -2392,7 +2464,7 @@ class JZSA_Admin_Pages {
 						</div>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="video-in-gallery-button-only-to-fullscreen"><?php echo 'Sample 53: ' . esc_html__( 'Video in Gallery (Button-only to Fullscreen)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="video-in-gallery-button-only-to-fullscreen"><?php echo 'Sample 57: ' . esc_html__( 'Video in Gallery (Button-only to Fullscreen)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Gallery mode with videos included. Fullscreen opens via the fullscreen button only. Once in fullscreen, click left or right to navigate between items.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="gallery" viewer="fullscreen" limit="6" width="800" gallery-layout="grid" gallery-gap="8" corner-radius="16" video-controls-color="#00A878"]';
@@ -2410,7 +2482,7 @@ class JZSA_Admin_Pages {
 						</div>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="video-in-gallery-single-click-to-fullscreen"><?php echo 'Sample 54: ' . esc_html__( 'Video in Gallery (Single-click to Fullscreen)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="video-in-gallery-single-click-to-fullscreen"><?php echo 'Sample 58: ' . esc_html__( 'Video in Gallery (Single-click to Fullscreen)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php echo wp_kses( __( 'Single-click on any thumbnail opens fullscreen. Trade-off: click can no longer navigate between items in fullscreen - use the arrow buttons instead. <strong>Consider double-click instead</strong> to keep click navigation available.', 'janzeman-shared-albums-for-google-photos' ), array( 'strong' => array() ) ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="gallery" viewer="fullscreen" viewer-trigger="click" limit="6" width="800" gallery-layout="grid" gallery-gap="8" corner-radius="16" video-controls-color="#E0527E"]';
@@ -2428,7 +2500,7 @@ class JZSA_Admin_Pages {
 						</div>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="video-in-gallery-double-click-to-fullscreen"><?php echo 'Sample 55: ' . esc_html__( 'Video in Gallery (Double-click to Fullscreen)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="video-in-gallery-double-click-to-fullscreen"><?php echo 'Sample 59: ' . esc_html__( 'Video in Gallery (Double-click to Fullscreen)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php echo wp_kses( __( 'Double-click (or double-tap) on any thumbnail opens fullscreen; double-click again to exit. <strong>Recommended over single-click</strong>: click still navigates between items in fullscreen, and the gesture is less likely to be triggered accidentally.', 'janzeman-shared-albums-for-google-photos' ), array( 'strong' => array() ) ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="gallery" viewer="fullscreen" viewer-trigger="double-click" limit="6" width="800" gallery-layout="grid" gallery-gap="8" video-controls-color="#7A5CFF"]';
@@ -2446,7 +2518,7 @@ class JZSA_Admin_Pages {
 						</div>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="photos-only-sample-videos-disabled"><?php echo 'Sample 56: ' . esc_html__( 'Photos-Only Sample (Videos Disabled)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="photos-only-sample-videos-disabled"><?php echo 'Sample 60: ' . esc_html__( 'Photos-Only Sample (Videos Disabled)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Uses show-videos="false" to filter out videos from the same mixed album.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" viewer="lightbox" limit="6" show-videos="false" width="800" gallery-gap="8" corner-radius="16"]';
@@ -2464,7 +2536,7 @@ class JZSA_Admin_Pages {
 						</div>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="video-thumbnails-in-gallery"><?php echo 'Sample 57: ' . esc_html__( 'Video Thumbnails in Gallery', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="video-thumbnails-in-gallery"><?php echo 'Sample 61: ' . esc_html__( 'Video Thumbnails in Gallery', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Uses gallery-video-inline="false": videos do not play right in the gallery. Each video shows as a plain thumbnail with its length in the bottom-right corner and opens in the viewer like a photo. Press play there to start it.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="gallery" viewer="lightbox" viewer-trigger="click" limit="6" width="800" gallery-layout="grid" gallery-gap="8" gallery-video-inline="false" corner-radius="16"]';
@@ -2482,7 +2554,7 @@ class JZSA_Admin_Pages {
 						</div>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="video-thumbnails-with-autoplay-in-gallery"><?php echo 'Sample 58: ' . esc_html__( 'Video Thumbnails with Autoplay in Gallery', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="video-thumbnails-with-autoplay-in-gallery"><?php echo 'Sample 62: ' . esc_html__( 'Video Thumbnails with Autoplay in Gallery', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Adds viewer-video-autoplay="true" to the previous sample: a click on a video thumbnail opens the viewer and the video starts playing right away, like in iCloud Photos.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="gallery" viewer="lightbox" viewer-trigger="click" limit="6" width="800" gallery-layout="grid" gallery-gap="8" gallery-video-inline="false" corner-radius="16" viewer-video-autoplay="true"]';
@@ -2500,7 +2572,7 @@ class JZSA_Admin_Pages {
 						</div>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="video-autoplay-in-slider-viewer"><?php echo 'Sample 59: ' . esc_html__( 'Video Autoplay in Slider Viewer', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="video-autoplay-in-slider-viewer"><?php echo 'Sample 63: ' . esc_html__( 'Video Autoplay in Slider Viewer', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'With viewer-video-autoplay="true", videos start playing by themselves in the viewer: the one it opens on, and each one you browse to. It works the same in slider, carousel and gallery albums. A video already playing on the page always carries on in the viewer from the same moment, and back after closing.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" limit="8" corner-radius="16" viewer-video-autoplay="true"]';
@@ -2520,11 +2592,11 @@ class JZSA_Admin_Pages {
 						</details>
 
 						<details class="jzsa-sample-group jzsa-collapsible-section" open>
-							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Mosaic layouts (Samples 60-66)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
+							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Mosaic layouts (Samples 64-70)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
 							<p class="jzsa-sample-group__description"><?php esc_html_e( 'This block focuses on the mosaic strip in slider, carousel, and fullscreen modes.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="slider-mosaic-strip-at-the-bottom"><?php echo 'Sample 60: ' . esc_html__( 'Slider - Mosaic Strip at the Bottom', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="slider-mosaic-strip-at-the-bottom"><?php echo 'Sample 64: ' . esc_html__( 'Slider - Mosaic Strip at the Bottom', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Slider with a horizontal thumbnail strip below the main photo. Click any thumbnail to jump to that photo. By default, the thumbnails apply the same corner radius as the main photo.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" width="800" height="600" mosaic="true" mosaic-position="bottom" mosaic-count="12" corner-radius="16"]';
@@ -2542,7 +2614,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="slider-mosaic-strip-with-explicit-rounded-corners"><?php echo 'Sample 61: ' . esc_html__( 'Slider - Mosaic Strip With Explicit Rounded Corners', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="slider-mosaic-strip-with-explicit-rounded-corners"><?php echo 'Sample 65: ' . esc_html__( 'Slider - Mosaic Strip With Explicit Rounded Corners', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Same as above, but with square slider corners via corner-radius="0" and rounded corners only on the thumbnail strip via mosaic-corner-radius="16".', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" width="800" height="600" mosaic="true" mosaic-position="bottom" mosaic-count="12" mosaic-corner-radius="16" corner-radius="0"]';
@@ -2560,7 +2632,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="slider-mosaic-strip-on-the-right"><?php echo 'Sample 62: ' . esc_html__( 'Slider - Mosaic Strip on the Right', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="slider-mosaic-strip-on-the-right"><?php echo 'Sample 66: ' . esc_html__( 'Slider - Mosaic Strip on the Right', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Slider with a vertical thumbnail strip on the right side. Great for landscape photos where the strip can use the full height.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" width="800" height="600" mosaic="true" mosaic-position="right" corner-radius="16"]';
@@ -2578,7 +2650,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="mosaic-strip-with-carousel"><?php echo 'Sample 63: ' . esc_html__( 'Mosaic Strip with Carousel', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="mosaic-strip-with-carousel"><?php echo 'Sample 67: ' . esc_html__( 'Mosaic Strip with Carousel', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Carousel mode with a thumbnail strip at the bottom. The carousel shows multiple photos at once; the mosaic strip provides an overview of the full album.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="carousel" viewer="lightbox" width="800" height="600" mosaic="true" mosaic-position="bottom" mosaic-count="18" corner-radius="24"]';
@@ -2596,7 +2668,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="slider-mosaic-strip-with-custom-gap-and-opacity"><?php echo 'Sample 64: ' . esc_html__( 'Slider - Mosaic Strip with Custom Gap and Opacity', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="slider-mosaic-strip-with-custom-gap-and-opacity"><?php echo 'Sample 68: ' . esc_html__( 'Slider - Mosaic Strip with Custom Gap and Opacity', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Demonstrates mosaic-gap and mosaic-opacity together. A tighter gap between thumbnails and a lower inactive opacity create a stronger visual contrast between the active and inactive thumbnails.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" width="800" height="600" mosaic="true" mosaic-position="bottom" mosaic-count="12" mosaic-gap="16" mosaic-opacity="0.7" corner-radius="16"]';
@@ -2615,7 +2687,7 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<div class="jzsa-sample-card-header">
-							<h3 data-jzsa-anchor="fullscreen-mosaic-mode"><?php echo 'Sample 65: ' . esc_html__( 'Fullscreen Mosaic Mode', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="fullscreen-mosaic-mode"><?php echo 'Sample 69: ' . esc_html__( 'Fullscreen Mosaic Mode', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<span class="jzsa-sample-card-hint"><?php echo esc_html( $s_fullscreen_hint ); ?></span>
 						</div>
 						<p><?php esc_html_e( 'Combines the inline mosaic strip with fullscreen-mosaic="true". In fullscreen, the default layout now reserves a dedicated rail for the thumbnail strip so it no longer sits on top of the photo.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
@@ -2636,7 +2708,7 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<div class="jzsa-sample-card-header">
-							<h3 data-jzsa-anchor="fullscreen-mosaic-overlay-layout"><?php echo 'Sample 66: ' . esc_html__( 'Fullscreen Mosaic - Overlay Layout', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="fullscreen-mosaic-overlay-layout"><?php echo 'Sample 70: ' . esc_html__( 'Fullscreen Mosaic - Overlay Layout', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<span class="jzsa-sample-card-hint"><?php echo esc_html( $s_fullscreen_hint ); ?></span>
 						</div>
 						<p><?php esc_html_e( 'Adds fullscreen-mosaic-layout="overlay" and fullscreen-image-fit="cover". The thumbnail strip floats on top of the photo in fullscreen instead of occupying a separate rail, and the photo fills the full screen behind it for a cinema-style experience.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
@@ -2740,11 +2812,11 @@ class JZSA_Admin_Pages {
 					<h3 style="margin-top: 28px;"><?php esc_html_e( 'Example Shortcodes', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 
 						<details class="jzsa-sample-group jzsa-collapsible-section" open>
-							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Photo info and text formatting (Samples 67-77)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
+							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Photo info and text formatting (Samples 71-81)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
 							<p class="jzsa-sample-group__description"><?php esc_html_e( 'Use these samples to compare info overlays, EXIF values, wrapping, and per-box alignment.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="slider-with-photo-info"><?php echo 'Sample 67: ' . esc_html__( 'Slider with Photo Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="slider-with-photo-info"><?php echo 'Sample 71: ' . esc_html__( 'Slider with Photo Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Shows per-photo info overlays in slider mode.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="https://photos.google.com/share/AF1QipOg3EA51ATc_YWHyfcffDCzNZFsVTU_uBqSEKFix7LY80DIgH3lMkLwt4QDTHd8EQ?key=RGwySFNhbmhqMFBDbnZNUUtwY0stNy1XV1JRbE9R" mode="slider" viewer="lightbox" corner-radius="16" info-top="{album-title}" info-top-secondary="{filename} ({dimensions})" info-bottom="{item} / {items}"]';
@@ -2762,7 +2834,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="carousel-with-photo-info"><?php echo 'Sample 68: ' . esc_html__( 'Carousel with Photo Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="carousel-with-photo-info"><?php echo 'Sample 72: ' . esc_html__( 'Carousel with Photo Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Shows per-photo info overlays in carousel mode.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="https://photos.google.com/share/AF1QipOg3EA51ATc_YWHyfcffDCzNZFsVTU_uBqSEKFix7LY80DIgH3lMkLwt4QDTHd8EQ?key=RGwySFNhbmhqMFBDbnZNUUtwY0stNy1XV1JRbE9R" mode="carousel" viewer="lightbox" corner-radius="16" info-top="{filename}" info-top-secondary="{dimensions}" info-bottom="{item} / {items}"]';
@@ -2780,7 +2852,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="gallery-with-photo-info"><?php echo 'Sample 69: ' . esc_html__( 'Gallery with Photo Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="gallery-with-photo-info"><?php echo 'Sample 73: ' . esc_html__( 'Gallery with Photo Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Shows per-photo info overlays on gallery thumbnails.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="https://photos.google.com/share/AF1QipOg3EA51ATc_YWHyfcffDCzNZFsVTU_uBqSEKFix7LY80DIgH3lMkLwt4QDTHd8EQ?key=RGwySFNhbmhqMFBDbnZNUUtwY0stNy1XV1JRbE9R" mode="gallery" viewer="lightbox" limit="6" width="800" corner-radius="16" info-top="{filename}" info-top-secondary="{dimensions}" info-font-size="10"]';
@@ -2798,7 +2870,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="description-exif-info"><?php echo 'Sample 70: ' . esc_html__( 'Description & EXIF Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="description-exif-info"><?php echo 'Sample 74: ' . esc_html__( 'Description & EXIF Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Demonstrates a Google Photos description together with EXIF-derived photo information in slider mode with a larger custom monospace font. These values may appear with a brief delay the first time and then load immediately from cache.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<p style="margin: 8px 0 0 0; display: flex; align-items: flex-start; gap: 8px;">
 							<span class="dashicons dashicons-warning" style="font-size: 20px; width: 20px; height: 20px; line-height: 20px; color: #dba617; flex-shrink: 0;"></span>
@@ -2820,7 +2892,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="exif-camera-info"><?php echo 'Sample 71: ' . esc_html__( 'EXIF Camera Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="exif-camera-info"><?php echo 'Sample 75: ' . esc_html__( 'EXIF Camera Info', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Shows the raw EXIF camera make and model separately, with {camera} underneath as the plugin\'s best-guess combined display value. Use the raw placeholders when you need exact source values and {camera} only when the combined output looks right for your album.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="slider" viewer="lightbox" start-at="2" width="512" open="album" download="item" corner-radius="16" info-top="{camera-make}" info-top-secondary="{camera-model}" info-bottom="{camera}" info-font-size="18" info-font-family="ui-monospace, SFMono-Regular, Consolas, monospace"]';
@@ -2838,7 +2910,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="long-text-truncated-default"><?php echo 'Sample 72: ' . esc_html__( 'Long Text: Truncated (Default)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="long-text-truncated-default"><?php echo 'Sample 76: ' . esc_html__( 'Long Text: Truncated (Default)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'When text is too long it is cut off with "..." by default. Notice that info-top is intentionally narrower than info-top-secondary: it shares the top corners with action buttons (such as the viewer button), so space is reserved on both sides to avoid overlap. info-top-secondary and info-bottom have no such constraint and can use the full width.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="slider" viewer="lightbox" start-at="3" width="384" corner-radius="16" info-top="This is a sample of a very long text placed at the top of the photo" info-top-secondary="This is the secondary top text which is also very long and gets cut off with dots" info-bottom="And this is a sample of a very long text placed at the bottom" info-font-size="14"]';
@@ -2856,7 +2928,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="long-text-wrapped-info-wrap-true"><?php echo 'Sample 73: ' . esc_html__( 'Long Text: Wrapped (info-wrap="true")', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="long-text-wrapped-info-wrap-true"><?php echo 'Sample 77: ' . esc_html__( 'Long Text: Wrapped (info-wrap="true")', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'The same shortcode with info-wrap="true" added. Long text breaks to a new line instead of being cut off; the pill expands vertically to fit all content. Consider reducing info-font-size slightly if the result feels too large. Note that {description} is capped at 100 characters by Google - see the placeholder reference.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="slider" viewer="lightbox" start-at="3" width="384" corner-radius="16" info-top="This is a sample of a very long text placed at the top of the photo" info-top-secondary="This is the secondary top text which is also very long and gets cut off with dots" info-bottom="And this is a sample of a very long text placed at the bottom" info-font-size="14" info-wrap="true"]';
@@ -2874,7 +2946,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="long-text-wrapped-with-open-and-download-buttons"><?php echo 'Sample 74: ' . esc_html__( 'Long Text: Wrapped with Open and Download Buttons', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="long-text-wrapped-with-open-and-download-buttons"><?php echo 'Sample 78: ' . esc_html__( 'Long Text: Wrapped with Open and Download Buttons', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'The same wrapped shortcode, but with open="item" and download="item" added. Both buttons appear in the top-left corner, so the plugin now reserves two slots on each side, making info-top noticeably shorter than in the previous example. This is intentional: without the extra reservation, info-top would overlap the buttons. Note that {description} is capped at 100 characters by Google - see the placeholder reference.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="slider" viewer="lightbox" start-at="3" width="384" open="item" download="item" corner-radius="16" info-top="This is a sample of a very long text placed at the top of the photo" info-top-secondary="This is the secondary top text which is also very long and gets cut off with dots" info-bottom="And this is a sample of a very long text placed at the bottom" info-font-size="14" info-wrap="true"]';
@@ -2892,7 +2964,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="text-halo-effect-per-box-override"><?php echo 'Sample 75: ' . esc_html__( 'Text Halo Effect Per-Box Override', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="text-halo-effect-per-box-override"><?php echo 'Sample 79: ' . esc_html__( 'Text Halo Effect Per-Box Override', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'This sample keeps the global halo enabled, then disables it only for info-top-secondary with info-top-secondary-halo-effect="false". That lets you compare both treatments on the same photo while the bottom counter stays at its normal halo-enabled default.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="slider" viewer="lightbox" start-at="4" width="384" corner-radius="16" info-top="This is a text with the halo effect. It usually delivers better readability." info-top-secondary="And this is the text without that effect. Compare the differences." info-font-size="14" info-wrap="true" info-top-secondary-halo-effect="false"]';
@@ -2910,7 +2982,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 				  <div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="per-box-text-alignment"><?php echo 'Sample 76: ' . esc_html__( 'Per-Box Text Alignment', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="per-box-text-alignment"><?php echo 'Sample 80: ' . esc_html__( 'Per-Box Text Alignment', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Each info box can have its own alignment using info-top-text-align, info-top-secondary-text-align, and info-bottom-text-align. These override the global info-text-align for that box only. Here info-top is left-aligned, info-top-secondary is centered, and info-bottom is right-aligned.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="slider" viewer="lightbox" start-at="5" width="384" corner-radius="16" info-top="This text is left-aligned. This text is left-aligned." info-top-secondary="This text is centered. This text is centered." info-bottom="This text is right-aligned. This text is right-aligned." info-font-size="14" info-wrap="true" info-top-text-align="left" info-top-secondary-text-align="center" info-bottom-text-align="right"]';
@@ -2928,7 +3000,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="gallery-with-album-heading-and-captions-below-photos"><?php echo 'Sample 77: ' . esc_html__( 'Gallery with Album Heading and Captions Below Photos', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="gallery-with-album-heading-and-captions-below-photos"><?php echo 'Sample 81: ' . esc_html__( 'Gallery with Album Heading and Captions Below Photos', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'Uses gallery-caption to show each photo\'s description under the tile instead of on top of the image, and gallery-caption-gap to set the space between them. album-heading adds the album title above the gallery, and album-link adds a link to the album. With album-link-position="top" and album-link-text-align="right" the link shares the row with the heading, on the right. The caption uses your theme\'s font and color and wraps to as many lines as needed. Photos without a description show no caption.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="gallery" viewer="lightbox" limit="6" width="800" gallery-gap="16" gallery-caption="{description}" gallery-caption-gap="8" corner-radius="16" album-heading="{album-title}" album-link="Open album in {source}" album-link-text-align="right" album-link-position="top"]';
@@ -2950,11 +3022,11 @@ class JZSA_Admin_Pages {
 				</details>
 
 						<details class="jzsa-sample-group jzsa-collapsible-section" open>
-							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Info box links (Samples 78-83)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
+							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Info box links (Samples 82-87)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
 							<p class="jzsa-sample-group__description"><?php esc_html_e( 'An info box becomes a link when its text contains {open-item}, {open-album} or {download-item}. The whole box is clickable, and the first link tag wins. Clicking it never moves the slide or closes the viewer. With interaction-lock="true" the box shows plain text.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="info-box-links-to-the-item"><?php echo 'Sample 78: ' . esc_html__( 'Info Box Links to the Item', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="info-box-links-to-the-item"><?php echo 'Sample 82: ' . esc_html__( 'Info Box Links to the Item', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'With {open-item} anywhere in its text, the whole box opens the shown item in Google Photos or iCloud. The tag itself shows nothing; {open-icon} adds the open icon.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
 						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" corner-radius="16" info-bottom="{open-item}{open-icon} View in {source}"]';
@@ -2972,7 +3044,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="viewer-link-to-comments-and-likes"><?php echo 'Sample 79: ' . esc_html__( 'Viewer Link to Comments and Likes', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="viewer-link-to-comments-and-likes"><?php echo 'Sample 83: ' . esc_html__( 'Viewer Link to Comments and Likes', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'The gallery stays clean, and the lightbox shows a link to the shown item, where visitors can read comments and add their own or like the photo in Google Photos or iCloud.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
 						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="gallery" viewer="lightbox" limit="6" width="800" corner-radius="16" viewer-info-bottom="{open-item}{open-icon} View comments and likes in {source}"]';
@@ -2990,7 +3062,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="info-box-links-to-the-album"><?php echo 'Sample 80: ' . esc_html__( 'Info Box Links to the Album', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="info-box-links-to-the-album"><?php echo 'Sample 84: ' . esc_html__( 'Info Box Links to the Album', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( '{open-album} makes the box open the whole album instead.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
 						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" corner-radius="16" info-top="{open-album}{album-title} {open-icon}"]';
@@ -3008,7 +3080,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="info-box-downloads-the-item"><?php echo 'Sample 81: ' . esc_html__( 'Info Box Downloads the Item', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="info-box-downloads-the-item"><?php echo 'Sample 85: ' . esc_html__( 'Info Box Downloads the Item', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( '{download-item} makes the box download the shown item, and {download-icon} adds the download icon.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
 						$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="slider" viewer="lightbox" width="512" corner-radius="16" info-bottom="{download-item}{download-icon} Download {filename}"]';
@@ -3026,7 +3098,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="gallery-captions-link-to-their-items"><?php echo 'Sample 82: ' . esc_html__( 'Gallery Captions Link to Their Items', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="gallery-captions-link-to-their-items"><?php echo 'Sample 86: ' . esc_html__( 'Gallery Captions Link to Their Items', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'In a gallery, each caption links to the item of its own tile.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
 						$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="gallery" viewer="lightbox" limit="6" width="800" gallery-caption="{open-item}{description} {open-icon}" corner-radius="16"]';
@@ -3044,7 +3116,7 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="album-heading-links-to-the-album"><?php echo 'Sample 83: ' . esc_html__( 'Album Heading Links to the Album', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<h3 data-jzsa-anchor="album-heading-links-to-the-album"><?php echo 'Sample 87: ' . esc_html__( 'Album Heading Links to the Album', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 						<p><?php esc_html_e( 'In album-heading only {open-album} works, because the heading belongs to no single item. Item tags are ignored there, and album-link ignores all link tags because it is a link already.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
 						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="gallery" viewer="lightbox" limit="6" width="800" corner-radius="16" album-heading="{open-album}{album-title} {open-icon}"]';
@@ -3080,11 +3152,11 @@ class JZSA_Admin_Pages {
 						</ul>
 
 						<details class="jzsa-sample-group jzsa-collapsible-section" open>
-							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Troubleshooting examples (Samples 84-85)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
+							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Troubleshooting examples (Samples 88-89)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
 							<p class="jzsa-sample-group__description"><?php esc_html_e( 'These examples show the two warning states mentioned above. Open them only when you want to see the exact admin-facing messages.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="sample-unable-to-load-album-error"><?php echo 'Sample 84: ' . esc_html__( 'Sample "Unable to Load Album" Error', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="sample-unable-to-load-album-error"><?php echo 'Sample 88: ' . esc_html__( 'Sample "Unable to Load Album" Error', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'This example intentionally uses an invalid link to demonstrate the red error message visitors will see when the album cannot be loaded.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 							<?php
 								$sample_shortcode = '[jzsa-album link="https://photos.google.com/share/INVALID-EXAMPLE-LINK" viewer="lightbox"]';
@@ -3111,7 +3183,7 @@ class JZSA_Admin_Pages {
 						</ul>
 
 						<div class="jzsa-sample-card">
-							<h3 data-jzsa-anchor="basic-album-with-short-link-format-admin-only-warning"><?php echo 'Sample 85: ' . esc_html__( 'Basic Album with Short Link Format (Admin-Only Warning)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<h3 data-jzsa-anchor="basic-album-with-short-link-format-admin-only-warning"><?php echo 'Sample 89: ' . esc_html__( 'Basic Album with Short Link Format (Admin-Only Warning)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Same as above, but using a short link. Visitors will NOT see this warning; as an administrator, consider replacing the link with the full one.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 							<?php
 								// phpcs:ignore PluginCheck.CodeAnalysis.ShortURL.Found -- Intentional short-link example used by the Guide.
