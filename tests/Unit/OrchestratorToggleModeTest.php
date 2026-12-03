@@ -264,6 +264,7 @@ class OrchestratorToggleModeTest extends TestCase {
             'viewer-info-font-size'         => [ 'fullscreen-info-font-size', 'lightbox-info-font-size' ],
             'viewer-info-font-family'       => [ 'fullscreen-info-font-family', 'lightbox-info-font-family' ],
             'viewer-info-font-color'        => [ 'fullscreen-info-font-color', 'lightbox-info-font-color' ],
+            'viewer-info-background-color'  => [ 'fullscreen-info-background-color', 'lightbox-info-background-color' ],
             'viewer-mosaic'                 => [ 'fullscreen-mosaic', 'lightbox-mosaic' ],
             'viewer-mosaic-position'        => [ 'fullscreen-mosaic-position', 'lightbox-mosaic-position' ],
             'viewer-mosaic-layout'          => [ 'fullscreen-mosaic-layout', 'lightbox-mosaic-layout' ],

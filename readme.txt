@@ -142,6 +142,8 @@ Contact: support@janzeman.com
 * Added: open="album" or open="item" and download="item" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip after a colon). "item" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
 * Added: {open-item}, {open-album} and {download-item} turn an info box, gallery caption or album heading into a link; {open-icon} and {download-icon} add icons.
 * Changed: show-link-button and show-download-button are obsolete but keep working.
+* Added: info-background-color (with viewer-, lightbox- and fullscreen- variants) sets the background of info boxes, the counter and the album title.
+* Changed: info boxes, the counter and the album title now have a darker background (50% black) and fully opaque text, so they stay readable on light photos. For a lighter background, set for example info-background-color="rgba(0, 0, 0, 0.35)".
 
 = 3.0.26 =
 * Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
@@ -409,7 +411,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.0.27 =
-New open and download buttons can link to the shown photo, and info boxes can become links. Old shortcodes keep working.
+New open and download buttons can link to the shown photo, and info boxes can become links. Info boxes now have a darker background for readability.
 
 = 3.0.26 =
 iCloud galleries now follow the order of the iCloud album (most recently added first), plus a keyboard fix for the lightbox.

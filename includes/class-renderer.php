@@ -1022,6 +1022,9 @@ class JZSA_Renderer {
 		if ( ! empty( $config['info-font-color'] ) ) {
 			$styles[] = '--jzsa-info-font-color: ' . esc_attr( $config['info-font-color'] );
 		}
+		if ( ! empty( $config['info-background-color'] ) ) {
+			$styles[] = '--jzsa-info-background-color: ' . esc_attr( $config['info-background-color'] );
+		}
 
 		return implode( '; ', $styles );
 	}
@@ -1088,6 +1091,9 @@ class JZSA_Renderer {
 		}
 		if ( ! empty( $config['lightbox-info-font-color'] ) ) {
 			$attrs[] = sprintf( 'data-lightbox-info-font-color="%s"', esc_attr( $config['lightbox-info-font-color'] ) );
+		}
+		if ( ! empty( $config['lightbox-info-background-color'] ) ) {
+			$attrs[] = sprintf( 'data-lightbox-info-background-color="%s"', esc_attr( $config['lightbox-info-background-color'] ) );
 		}
 
 		// Display settings that JS applies when the lightbox opens.
@@ -1401,6 +1407,12 @@ class JZSA_Renderer {
 		if ( ! empty( $config['fullscreen-info-font-color'] ) ) {
 			$attrs[] = sprintf( 'data-fullscreen-info-font-color="%s"', esc_attr( $config['fullscreen-info-font-color'] ) );
 		}
+		if ( ! empty( $config['info-background-color'] ) ) {
+			$attrs[] = sprintf( 'data-info-background-color="%s"', esc_attr( $config['info-background-color'] ) );
+		}
+		if ( ! empty( $config['fullscreen-info-background-color'] ) ) {
+			$attrs[] = sprintf( 'data-fullscreen-info-background-color="%s"', esc_attr( $config['fullscreen-info-background-color'] ) );
+		}
 
 		// Flag for CSS @supports aspect-ratio rule: both dimensions were explicitly set in the shortcode.
 		if ( $this->has_explicit_responsive_aspect_ratio( $config ) ) {
@@ -1676,6 +1688,12 @@ class JZSA_Renderer {
 			if ( ! empty( $config['fullscreen-info-font-color'] ) ) {
 				$attrs[] = sprintf( 'data-fullscreen-info-font-color="%s"', esc_attr( $config['fullscreen-info-font-color'] ) );
 			}
+			if ( ! empty( $config['info-background-color'] ) ) {
+				$attrs[] = sprintf( 'data-info-background-color="%s"', esc_attr( $config['info-background-color'] ) );
+			}
+			if ( ! empty( $config['fullscreen-info-background-color'] ) ) {
+				$attrs[] = sprintf( 'data-fullscreen-info-background-color="%s"', esc_attr( $config['fullscreen-info-background-color'] ) );
+			}
 
 			// Lightbox (alternative to native fullscreen).
 			$attrs = array_merge( $attrs, $this->build_lightbox_data_attributes( $config ) );
@@ -1709,6 +1727,9 @@ class JZSA_Renderer {
 		}
 		if ( ! empty( $config['info-font-color'] ) ) {
 			$styles[] = '--jzsa-info-font-color: ' . esc_attr( $config['info-font-color'] );
+		}
+		if ( ! empty( $config['info-background-color'] ) ) {
+			$styles[] = '--jzsa-info-background-color: ' . esc_attr( $config['info-background-color'] );
 		}
 		if ( ! empty( $config['width-explicit'] ) && isset( $config['width'] ) && $config['width'] !== 'auto' ) {
 			$styles[] = 'width: ' . intval( $config['width'] ) . 'px';

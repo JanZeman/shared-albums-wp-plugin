@@ -524,7 +524,7 @@ var JZSA_KNOWN_PARAMS = [
 	'controls-color', 'corner-radius', 'download-size-warning',
 	'viewer-background-color', 'viewer-controls-color',
 	'viewer-corner-radius', 'viewer-image-fit', 'viewer-info-bottom',
-	'viewer-info-font-color', 'viewer-info-font-family',
+	'viewer-info-font-color', 'viewer-info-background-color', 'viewer-info-font-family',
 	'viewer-info-font-size', 'viewer-info-top',
 	'viewer-info-top-secondary', 'viewer-max-height', 'viewer-max-width',
 	'viewer-trigger', 'lightbox-trigger', 'fullscreen-trigger',
@@ -542,7 +542,7 @@ var JZSA_KNOWN_PARAMS = [
 	'fullscreen-background-color', 'fullscreen-controls-color',
 	'fullscreen-corner-radius',
 	'fullscreen-display-max-height', 'fullscreen-display-max-width',
-	'fullscreen-image-fit', 'fullscreen-info-bottom', 'fullscreen-info-font-color',
+	'fullscreen-image-fit', 'fullscreen-info-bottom', 'fullscreen-info-font-color', 'fullscreen-info-background-color',
 	'fullscreen-info-font-family', 'fullscreen-info-font-size',
 	'fullscreen-max-height', 'fullscreen-max-width',
 	'fullscreen-info-top', 'fullscreen-info-top-secondary', 'fullscreen-mosaic',
@@ -559,13 +559,13 @@ var JZSA_KNOWN_PARAMS = [
 	'gallery-info-bottom-halo-effect', 'gallery-layout', 'gallery-row-height',
 	'gallery-rows', 'gallery-scrollable', 'gallery-sizing', 'gallery-video-inline', 'height', 'image-fit',
 	'info-bottom', 'info-bottom-halo-effect', 'info-bottom-text-align',
-	'info-font-color', 'info-font-family', 'info-font-size', 'info-halo-effect',
+	'info-font-color', 'info-background-color', 'info-font-family', 'info-font-size', 'info-halo-effect',
 	'info-text-align', 'info-top', 'info-top-halo-effect', 'info-top-secondary',
 	'info-top-secondary-halo-effect', 'info-top-secondary-text-align',
 	'info-top-text-align', 'info-wrap', 'interaction-lock',
 	'lightbox-backdrop-color', 'lightbox-background-color', 'lightbox-controls-color',
 	'lightbox-corner-radius', 'lightbox-fullscreen', 'lightbox-image-fit', 'lightbox-max-height',
-	'lightbox-info-bottom', 'lightbox-info-font-color',
+	'lightbox-info-bottom', 'lightbox-info-font-color', 'lightbox-info-background-color',
 	'lightbox-info-font-family', 'lightbox-info-font-size',
 	'lightbox-info-top', 'lightbox-info-top-secondary',
 	'lightbox-max-width', 'lightbox-mosaic', 'lightbox-mosaic-background',
@@ -731,14 +731,14 @@ var JZSA_VALUE_RULES = ( function () {
 		{ type: 'enum', values: [ 'top', 'bottom', 'both' ] } );
 
 	add( [
-		'background-color', 'controls-color', 'video-controls-color', 'info-font-color',
+		'background-color', 'controls-color', 'video-controls-color', 'info-font-color', 'info-background-color',
 		'fullscreen-background-color', 'fullscreen-controls-color',
-		'fullscreen-video-controls-color', 'fullscreen-info-font-color',
+		'fullscreen-video-controls-color', 'fullscreen-info-font-color', 'fullscreen-info-background-color',
 		'lightbox-backdrop-color', 'lightbox-background-color', 'lightbox-controls-color',
-		'lightbox-video-controls-color', 'lightbox-info-font-color',
+		'lightbox-video-controls-color', 'lightbox-info-font-color', 'lightbox-info-background-color',
 		'lightbox-mosaic-background', 'mosaic-background', 'fullscreen-mosaic-background',
 		'viewer-background-color', 'viewer-controls-color',
-		'viewer-video-controls-color', 'viewer-info-font-color',
+		'viewer-video-controls-color', 'viewer-info-font-color', 'viewer-info-background-color',
 		'viewer-mosaic-background'
 	], { type: 'color' } );
 

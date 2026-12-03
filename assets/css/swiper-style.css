@@ -1136,7 +1136,7 @@ html.jzsa-lightbox-open body {
     top: 10px;
     left: 50%;
     transform: translateX(-50%);
-    background: var(--jzsa-controls-bg);
+    background: var(--jzsa-info-background-color, rgba(0, 0, 0, 0.5));
     color: #fff;
     padding: 6px 16px;
     border-radius: var(--jzsa-controls-pill-radius);
@@ -1178,7 +1178,7 @@ html.jzsa-lightbox-open body {
 
 /* Pagination */
 .jzsa-album .swiper-pagination {
-    background: var(--jzsa-controls-bg);
+    background: var(--jzsa-info-background-color, rgba(0, 0, 0, 0.5));
     color: var(--jzsa-controls-color, #fff);
     padding: 4px 12px;
     box-sizing: border-box;
@@ -1199,7 +1199,7 @@ html.jzsa-lightbox-open body {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    opacity: var(--jzsa-controls-visible-opacity);
+    opacity: 1;
 }
 
 .jzsa-album[data-info-wrap="true"] .jzsa-info-box,
@@ -1697,10 +1697,11 @@ html.jzsa-lightbox-open body {
 /* Info box overlays - format-string driven per-photo metadata labels.
    Each box is positioned absolutely within the slide or gallery item.
    Boxes are only rendered when their format string resolves to non-empty text.
-   Styled to match the pagination pill (controls-bg, controls-color, pill radius). */
+   Styled like the pagination pill: info-background-color (default 50% black),
+   full text opacity for readability, controls-color, pill radius. */
 .jzsa-info-box {
     position: absolute;
-    background: var(--jzsa-controls-bg);
+    background: var(--jzsa-info-background-color, rgba(0, 0, 0, 0.5));
     color: var(--jzsa-info-font-color, var(--jzsa-controls-color, #fff));
     padding: 4px 12px;
     box-sizing: border-box;
@@ -1715,7 +1716,7 @@ html.jzsa-lightbox-open body {
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: center;
-    opacity: var(--jzsa-controls-visible-opacity);
+    opacity: 1;
     transition: opacity var(--jzsa-info-fade-duration) linear;
 }
 
@@ -2609,7 +2610,7 @@ html.jzsa-lightbox-open body {
     margin: 0 auto;
     max-width: max-content;
     pointer-events: none;
-    opacity: var(--jzsa-controls-visible-opacity);
+    opacity: 1;
 }
 
 /* Scrollable galleries have no pages to navigate, but a configured

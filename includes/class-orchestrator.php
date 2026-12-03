@@ -732,6 +732,7 @@ class JZSA_Shared_Albums {
 			'viewer-info-font-size'       => array( 'fullscreen-info-font-size', 'lightbox-info-font-size' ),
 			'viewer-info-font-family'     => array( 'fullscreen-info-font-family', 'lightbox-info-font-family' ),
 			'viewer-info-font-color'      => array( 'fullscreen-info-font-color', 'lightbox-info-font-color' ),
+			'viewer-info-background-color'      => array( 'fullscreen-info-background-color', 'lightbox-info-background-color' ),
 			'viewer-mosaic'               => array( 'fullscreen-mosaic', 'lightbox-mosaic' ),
 			'viewer-mosaic-position'      => array( 'fullscreen-mosaic-position', 'lightbox-mosaic-position' ),
 			'viewer-mosaic-layout'        => array( 'fullscreen-mosaic-layout', 'lightbox-mosaic-layout' ),
@@ -955,6 +956,7 @@ class JZSA_Shared_Albums {
 		$info_font_size       = $this->parse_info_font_size( $atts, 'info-font-size', 12 );
 		$info_font_family     = $this->parse_info_font_family( $atts, 'info-font-family', '' );
 		$info_font_color      = $this->parse_color( $atts, 'info-font-color', '' );
+		$info_background_color      = $this->parse_color( $atts, 'info-background-color', '' );
 		$info_halo_effect     = $this->parse_bool( $atts, 'info-halo-effect', true );
 		$info_top_halo_effect = $this->parse_optional_bool( $atts, 'info-top-halo-effect' );
 		$info_top_secondary_halo_effect = $this->parse_optional_bool( $atts, 'info-top-secondary-halo-effect' );
@@ -1020,9 +1022,11 @@ class JZSA_Shared_Albums {
 		$fullscreen_info_font_size   = isset( $atts['fullscreen-info-font-size'] )   ? $this->parse_info_font_size( $atts, 'fullscreen-info-font-size', $info_font_size ) : $info_font_size;
 		$fullscreen_info_font_family = isset( $atts['fullscreen-info-font-family'] ) ? $this->parse_info_font_family( $atts, 'fullscreen-info-font-family', $info_font_family ) : $info_font_family;
 		$fullscreen_info_font_color  = isset( $atts['fullscreen-info-font-color'] )  ? $this->parse_color( $atts, 'fullscreen-info-font-color', '' ) : $info_font_color;
+		$fullscreen_info_background_color  = isset( $atts['fullscreen-info-background-color'] )  ? $this->parse_color( $atts, 'fullscreen-info-background-color', '' ) : $info_background_color;
 		$lightbox_info_font_size      = isset( $atts['lightbox-info-font-size'] )   ? $this->parse_info_font_size( $atts, 'lightbox-info-font-size', $info_font_size ) : $info_font_size;
 		$lightbox_info_font_family    = isset( $atts['lightbox-info-font-family'] ) ? $this->parse_info_font_family( $atts, 'lightbox-info-font-family', $info_font_family ) : $info_font_family;
 		$lightbox_info_font_color     = isset( $atts['lightbox-info-font-color'] )  ? $this->parse_color( $atts, 'lightbox-info-font-color', '' ) : $info_font_color;
+		$lightbox_info_background_color     = isset( $atts['lightbox-info-background-color'] )  ? $this->parse_color( $atts, 'lightbox-info-background-color', '' ) : $info_background_color;
 
 		$fullscreen_slideshow_autoresume = $this->has_non_empty_attribute( $atts, 'fullscreen-slideshow-autoresume' )
 			? $this->parse_slideshow_autoresume( $atts, array( 'fullscreen-slideshow-autoresume' ) )
@@ -1189,8 +1193,11 @@ class JZSA_Shared_Albums {
 				'fullscreen-info-font-family' => $fullscreen_info_font_family,
 				'lightbox-info-font-family' => $lightbox_info_font_family,
 				'info-font-color'      => $info_font_color,
+				'info-background-color'      => $info_background_color,
 				'fullscreen-info-font-color' => $fullscreen_info_font_color,
+				'fullscreen-info-background-color' => $fullscreen_info_background_color,
 				'lightbox-info-font-color' => $lightbox_info_font_color,
+				'lightbox-info-background-color' => $lightbox_info_background_color,
 				'info-halo-effect'     => $info_halo_effect,
 				'info-top-halo-effect' => $info_top_halo_effect,
 				'info-top-secondary-halo-effect' => $info_top_secondary_halo_effect,

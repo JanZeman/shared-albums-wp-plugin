@@ -1193,6 +1193,7 @@
             var lbInfoFontSize  = getInfoFontSizePx($el, 'data-lightbox-info-font-size', fsParams.infoFontSize);
             var lbInfoFontFamily = getInfoFontFamily($el, 'data-lightbox-info-font-family', fsParams.infoFontFamily);
             var lbInfoFontColor = getInfoFontColor($el, 'data-lightbox-info-font-color', fsParams.infoFontColor);
+            var lbInfoBackgroundColor = getInfoFontColor($el, 'data-lightbox-info-background-color', fsParams.infoBackgroundColor);
 
             // Build one-shot params object: "fullscreen" slots carry lightbox values.
             var lbDisplayParams = {
@@ -1211,6 +1212,8 @@
                 fullscreenInfoFontFamily: lbInfoFontFamily,
                 infoFontColor:           fsParams.infoFontColor,
                 fullscreenInfoFontColor: lbInfoFontColor,
+                infoBackgroundColor:           fsParams.infoBackgroundColor,
+                fullscreenInfoBackgroundColor: lbInfoBackgroundColor,
                 fullscreenDisplayMaxWidth:  null,
                 fullscreenDisplayMaxHeight: null,
                 fullscreenCornerRadius: null,
@@ -4898,6 +4901,7 @@
         var infoFontSize = useFullscreen ? params.fullscreenInfoFontSize : params.infoFontSize;
         var infoFontFamily = useFullscreen ? params.fullscreenInfoFontFamily : params.infoFontFamily;
         var infoFontColor = useFullscreen ? params.fullscreenInfoFontColor : params.infoFontColor;
+        var infoBackgroundColor = useFullscreen ? params.fullscreenInfoBackgroundColor : params.infoBackgroundColor;
         var fullscreenDisplayMaxWidth = params.fullscreenDisplayMaxWidth;
         var fullscreenDisplayMaxHeight = params.fullscreenDisplayMaxHeight;
         var hasFullscreenDisplayLimits = useFullscreen && (
@@ -4937,6 +4941,11 @@
             containerElement.style.setProperty('--jzsa-info-font-color', infoFontColor);
         } else {
             containerElement.style.removeProperty('--jzsa-info-font-color');
+        }
+        if (infoBackgroundColor) {
+            containerElement.style.setProperty('--jzsa-info-background-color', infoBackgroundColor);
+        } else {
+            containerElement.style.removeProperty('--jzsa-info-background-color');
         }
 
         if (hasFullscreenDisplayLimits && typeof fullscreenDisplayMaxWidth === 'number' && fullscreenDisplayMaxWidth > 0) {
@@ -7090,6 +7099,8 @@
         var fullscreenInfoFontFamilySetting = getInfoFontFamily($container, 'data-fullscreen-info-font-family', inlineInfoFontFamilySetting);
         var inlineInfoFontColorSetting = getInfoFontColor($container, 'data-info-font-color', '');
         var fullscreenInfoFontColorSetting = getInfoFontColor($container, 'data-fullscreen-info-font-color', inlineInfoFontColorSetting);
+        var inlineInfoBackgroundColorSetting = getInfoFontColor($container, 'data-info-background-color', '');
+        var fullscreenInfoBackgroundColorSetting = getInfoFontColor($container, 'data-fullscreen-info-background-color', inlineInfoBackgroundColorSetting);
         var fullscreenDisplayMaxWidthSetting = readOptionalPositiveIntAttr($container, 'data-fullscreen-display-max-width');
         var fullscreenDisplayMaxHeightSetting = readOptionalPositiveIntAttr($container, 'data-fullscreen-display-max-height');
         var fullscreenCornerRadiusSetting = parseInt($container.attr('data-fullscreen-corner-radius'), 10);
@@ -7159,6 +7170,8 @@
             fullscreenInfoFontFamily: fullscreenInfoFontFamilySetting,
             infoFontColor: inlineInfoFontColorSetting,
             fullscreenInfoFontColor: fullscreenInfoFontColorSetting,
+            infoBackgroundColor: inlineInfoBackgroundColorSetting,
+            fullscreenInfoBackgroundColor: fullscreenInfoBackgroundColorSetting,
             fullscreenDisplayMaxWidth: fullscreenDisplayMaxWidthSetting,
             fullscreenDisplayMaxHeight: fullscreenDisplayMaxHeightSetting,
             fullscreenCornerRadius: fullscreenCornerRadiusSetting,
@@ -8164,6 +8177,8 @@
                 fullscreenInfoFontFamily: config.fullscreenInfoFontFamily,
                 infoFontColor: config.infoFontColor,
                 fullscreenInfoFontColor: config.fullscreenInfoFontColor,
+                infoBackgroundColor: config.infoBackgroundColor,
+                fullscreenInfoBackgroundColor: config.fullscreenInfoBackgroundColor,
                 fullscreenDisplayMaxWidth: config.fullscreenDisplayMaxWidth,
                 fullscreenDisplayMaxHeight: config.fullscreenDisplayMaxHeight,
                 fullscreenCornerRadius: config.fullscreenCornerRadius,
@@ -8660,6 +8675,8 @@
             'data-fullscreen-info-font-family',
             'data-info-font-color',
             'data-fullscreen-info-font-color',
+            'data-info-background-color',
+            'data-fullscreen-info-background-color',
             'data-info-wrap',
             'data-info-text-align',
             'data-info-top-text-align',
@@ -8702,6 +8719,7 @@
             'data-lightbox-info-font-size',
             'data-lightbox-info-font-family',
             'data-lightbox-info-font-color',
+            'data-lightbox-info-background-color',
             'data-lightbox-mosaic',
             'data-lightbox-mosaic-position',
             'data-lightbox-mosaic-layout',
@@ -8777,6 +8795,15 @@
             var inheritedInfoFontColor = $galleryContainer[0].style.getPropertyValue('--jzsa-info-font-color');
             if (inheritedInfoFontColor) {
                 $slideshow[0].style.setProperty('--jzsa-info-font-color', inheritedInfoFontColor);
+            }
+        }
+        var infoBackgroundColor = ($galleryContainer.attr('data-fullscreen-info-background-color') || $galleryContainer.attr('data-info-background-color') || '').trim();
+        if (infoBackgroundColor) {
+            $slideshow[0].style.setProperty('--jzsa-info-background-color', infoBackgroundColor);
+        } else {
+            var inheritedInfoBackgroundColor = $galleryContainer[0].style.getPropertyValue('--jzsa-info-background-color');
+            if (inheritedInfoBackgroundColor) {
+                $slideshow[0].style.setProperty('--jzsa-info-background-color', inheritedInfoBackgroundColor);
             }
         }
         var fullscreenMosaicCornerRadius = parseInt($galleryContainer.attr('data-fullscreen-mosaic-corner-radius'), 10);
@@ -9361,6 +9388,12 @@
             $controls[0].style.setProperty('--jzsa-info-font-color', infoFontColor);
         } else {
             $controls[0].style.removeProperty('--jzsa-info-font-color');
+        }
+        var infoBackgroundColor = getInfoFontColor($container, 'data-info-background-color', '');
+        if (infoBackgroundColor) {
+            $controls[0].style.setProperty('--jzsa-info-background-color', infoBackgroundColor);
+        } else {
+            $controls[0].style.removeProperty('--jzsa-info-background-color');
         }
 
         function isActivationKey(e) {

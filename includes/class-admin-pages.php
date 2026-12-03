@@ -2315,9 +2315,9 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 							<h3 data-jzsa-anchor="custom-colors"><?php echo 'Sample 49: ' . esc_html__( 'Custom Colors', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'Example with a bright yellow controls-color and a separate yellow info-font-color, plus top info text to make the difference clearly visible.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+							<p><?php esc_html_e( 'Example with a bright yellow controls-color, a separate yellow info-font-color and a dark blue info-background-color, plus top info text to make the difference clearly visible.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
-						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" slideshow="auto" open="album" download="item" controls-color="#FFD400" corner-radius="16" info-top="Info box font with a color..." info-top-secondary="... that is different from the controls" info-font-color="#FFFF00"]';
+						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" slideshow="auto" open="album" download="item" controls-color="#FFD400" corner-radius="16" info-top="Info box font with a color..." info-top-secondary="... that is different from the controls" info-font-color="#FFFF00" info-background-color="rgba(0, 30, 90, 0.75)"]';
 					?>
 					<div class="jzsa-code-block">
 						<code><?php echo esc_html( $sample_shortcode ); ?></code>

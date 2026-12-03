@@ -138,6 +138,17 @@ class RendererInfoBoxTest extends TestCase {
         $this->assertStringContainsString( 'data-fullscreen-info-font-color="#00ff00"', $html );
     }
 
+    public function test_info_background_color_emitted_as_attr_and_css_custom_property(): void {
+        $html = $this->render( [ 'info-background-color' => 'rgba(0, 0, 0, 0.8)', 'fullscreen-info-background-color' => '#112233' ] );
+        $this->assertStringContainsString( 'data-info-background-color="rgba(0, 0, 0, 0.8)"', $html );
+        $this->assertStringContainsString( '--jzsa-info-background-color: rgba(0, 0, 0, 0.8)', $html );
+        $this->assertStringContainsString( 'data-fullscreen-info-background-color="#112233"', $html );
+    }
+
+    public function test_info_background_color_not_emitted_by_default(): void {
+        $this->assertStringNotContainsString( 'info-background-color', $this->render( [] ) );
+    }
+
     // -------------------------------------------------------------------------
     // Text alignment
     // -------------------------------------------------------------------------
