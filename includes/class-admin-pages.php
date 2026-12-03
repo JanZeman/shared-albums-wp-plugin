@@ -2351,9 +2351,9 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<h3 data-jzsa-anchor="info-background-light-with-dark-text"><?php echo 'Sample 51: ' . esc_html__( 'Info Background - Light with Dark Text', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-						<p><?php esc_html_e( 'A light, see-through background with dark text, set together with info-font-color. The halo effect is switched off because it is meant for light text.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+						<p><?php esc_html_e( 'A light, see-through background with dark text, set together with info-font-color.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
-						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" start-at="5" corner-radius="16" info-top="{album-title}" info-top-secondary="Text on a light sky" info-font-color="#222222" info-background-color="rgba(255, 255, 255, 0.8)" info-halo-effect="false"]';
+						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" start-at="5" corner-radius="16" info-top="{album-title}" info-top-secondary="Text on a light sky" info-font-color="#222222" info-background-color="rgba(255, 255, 255, 0.8)"]';
 					?>
 					<div class="jzsa-code-block">
 						<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2369,7 +2369,7 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<h3 data-jzsa-anchor="info-background-none"><?php echo 'Sample 52: ' . esc_html__( 'Info Background - None', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-						<p><?php esc_html_e( 'info-background-color="transparent" removes the background. Only the text remains, kept readable by the dark halo around the letters.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+						<p><?php esc_html_e( 'info-background-color="transparent" removes the background. Only the text remains, kept readable by the dark halo around the letters, which switches on by itself when there is no background.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
 						$sample_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" start-at="5" corner-radius="16" info-top="{album-title}" info-top-secondary="Text on a light sky" info-background-color="transparent"]';
 					?>

@@ -49,6 +49,14 @@ class OrchestratorConfigTest extends TestCase {
 		$this->assertSame( 128, $config['download-size-warning'] );
 	}
 
+    public function test_info_halo_effect_defaults_to_on_only_without_a_background(): void {
+        $this->assertFalse( $this->config( array() )['info-halo-effect'] );
+        $this->assertFalse( $this->config( array( 'info-background-color' => 'rgba(0, 0, 0, 0.8)' ) )['info-halo-effect'] );
+        $this->assertTrue( $this->config( array( 'info-background-color' => 'transparent' ) )['info-halo-effect'] );
+        $this->assertTrue( $this->config( array( 'info-halo-effect' => 'true' ) )['info-halo-effect'] );
+        $this->assertFalse( $this->config( array( 'info-background-color' => 'transparent', 'info-halo-effect' => 'false' ) )['info-halo-effect'] );
+    }
+
     public function test_slider_mode_keeps_legacy_counter_info_bottom_default(): void {
         $config = $this->config( array( 'mode' => 'slider' ) );
 

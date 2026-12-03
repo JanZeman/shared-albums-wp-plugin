@@ -957,7 +957,9 @@ class JZSA_Shared_Albums {
 		$info_font_family     = $this->parse_info_font_family( $atts, 'info-font-family', '' );
 		$info_font_color      = $this->parse_color( $atts, 'info-font-color', '' );
 		$info_background_color      = $this->parse_color( $atts, 'info-background-color', '' );
-		$info_halo_effect     = $this->parse_bool( $atts, 'info-halo-effect', true );
+		// The dark halo around the letters is on by default only when the info
+		// boxes have no background; with the default background it only blurs the text.
+		$info_halo_effect     = $this->parse_bool( $atts, 'info-halo-effect', 'transparent' === strtolower( (string) $info_background_color ) );
 		$info_top_halo_effect = $this->parse_optional_bool( $atts, 'info-top-halo-effect' );
 		$info_top_secondary_halo_effect = $this->parse_optional_bool( $atts, 'info-top-secondary-halo-effect' );
 		$info_bottom_halo_effect = $this->parse_optional_bool( $atts, 'info-bottom-halo-effect' );
