@@ -3989,7 +3989,7 @@ html.jzsa-lightbox-open body {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: #fff !important;
+    color: var(--jzsa-info-font-color, var(--jzsa-controls-color, #fff)) !important;
     text-decoration: none !important;
     font-size: 13px;
     font-weight: 600;
@@ -4064,17 +4064,17 @@ html.jzsa-lightbox-open body {
 /* In a gallery caption: part of the caption text. */
 .jzsa-activity-caption {
     color: inherit !important;
-    font-size: 0.9em;
+    font-size: 1em;
     font-weight: inherit;
     vertical-align: -0.1em;
 }
 .jzsa-activity-caption svg {
-    width: 0.95em;
-    height: 0.95em;
+    width: 1.1em;
+    height: 1.1em;
 }
 .jzsa-activity-caption .jzsa-activity-reactions {
     color: #e0245e;
 }
-.jzsa-activity-caption.jzsa-activity-at-caption-start { margin-right: 0.5em; }
-.jzsa-activity-caption.jzsa-activity-at-caption-end { margin-left: 0.5em; }
+.jzsa-activity-caption.jzsa-activity-at-caption-start { margin-right: 0.85em; }
+.jzsa-activity-caption.jzsa-activity-at-caption-end { margin-left: 0.85em; }
 .jzsa-activity-caption.jzsa-activity-hover { opacity: 1; }

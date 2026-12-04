@@ -145,7 +145,7 @@ class LegacyViewerCompatibilityTest extends TestCase {
 	public function test_every_production_sample_avoids_legacy_toggle_attributes(): void {
 		$sample_cases = self::productionSampleCases();
 
-		$this->assertCount( 74, $sample_cases );
+		$this->assertCount( 76, $sample_cases );
 
 		foreach ( $sample_cases as $case_name => $atts ) {
 			$this->assertArrayNotHasKey(
@@ -212,7 +212,7 @@ class LegacyViewerCompatibilityTest extends TestCase {
 		}
 
 		preg_match_all(
-			'/\$(album_sample_link|video_sample_link|info_sample_link)\s*=\s*\'([^\']*)\'/',
+			'/\$(album_sample_link|video_sample_link|info_sample_link|icloud_info_sample_link)\s*=\s*\'([^\']*)\'/',
 			$source,
 			$link_matches,
 			PREG_SET_ORDER
