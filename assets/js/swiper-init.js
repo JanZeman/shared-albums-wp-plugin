@@ -4145,6 +4145,7 @@
     }
 
     var ACTIVITY_COMMENT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+    var ACTIVITY_COMMENT_FILLED_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
     var ACTIVITY_HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>';
 
     /**
@@ -4171,7 +4172,8 @@
         var withCounts = settings.show === 'counts';
         var parts = '';
         if (comments > 0 || !active) {
-            parts += '<span class="jzsa-activity-comments">' + ACTIVITY_COMMENT_SVG +
+            // A filled bubble says that comments exist, an outlined one that none do yet.
+            parts += '<span class="jzsa-activity-comments">' + (comments > 0 ? ACTIVITY_COMMENT_FILLED_SVG : ACTIVITY_COMMENT_SVG) +
                 (withCounts && comments > 0 ? '<span class="jzsa-activity-count">' + comments + '</span>' : '') + '</span>';
         }
         if (hasReactions) {
