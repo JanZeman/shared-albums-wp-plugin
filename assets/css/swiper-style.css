@@ -1740,6 +1740,186 @@ html.jzsa-lightbox-open body {
 .jzsa-album[data-info-bottom-text-align="center"] .swiper-pagination { text-align: center; }
 .jzsa-album[data-info-bottom-text-align="right"] .swiper-pagination { text-align: right; }
 
+/* Per-box settings written as tokens in the box text, for example info-top="{left}{no-halo}{date}".
+   Inline values for alignment and halo reuse the older per-box rules above; these add per-box
+   wrapping and separate values for fullscreen and the lightbox, which win while that viewer is open. */
+.jzsa-album[data-info-top-wrap="true"] .jzsa-info-top,
+.jzsa-album[data-info-top-secondary-wrap="true"] .jzsa-info-top-secondary,
+.jzsa-album[data-info-bottom-wrap="true"] .jzsa-info-bottom,
+.jzsa-album[data-info-bottom-wrap="true"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    white-space: normal; text-overflow: clip;
+}
+.jzsa-album[data-info-top-wrap="false"] .jzsa-info-top,
+.jzsa-album[data-info-top-secondary-wrap="false"] .jzsa-info-top-secondary,
+.jzsa-album[data-info-bottom-wrap="false"] .jzsa-info-bottom,
+.jzsa-album[data-info-bottom-wrap="false"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    white-space: nowrap; text-overflow: ellipsis;
+}
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-text-align="left"] .jzsa-info-top,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-text-align="left"] .jzsa-info-top,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-text-align="left"] .jzsa-info-top,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-text-align="left"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-text-align="left"] .jzsa-info-top-secondary,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-text-align="left"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="left"] .jzsa-info-bottom,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="left"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="left"] .jzsa-info-bottom,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="left"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="left"] .jzsa-info-bottom,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="left"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-align: left;
+}
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-text-align="center"] .jzsa-info-top,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-text-align="center"] .jzsa-info-top,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-text-align="center"] .jzsa-info-top,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-text-align="center"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-text-align="center"] .jzsa-info-top-secondary,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-text-align="center"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="center"] .jzsa-info-bottom,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="center"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="center"] .jzsa-info-bottom,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="center"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="center"] .jzsa-info-bottom,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="center"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-align: center;
+}
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-text-align="right"] .jzsa-info-top,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-text-align="right"] .jzsa-info-top,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-text-align="right"] .jzsa-info-top,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-text-align="right"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-text-align="right"] .jzsa-info-top-secondary,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-text-align="right"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="right"] .jzsa-info-bottom,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="right"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="right"] .jzsa-info-bottom,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="right"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="right"] .jzsa-info-bottom,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-text-align="right"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-align: right;
+}
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-halo-effect="true"] .jzsa-info-top,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-halo-effect="true"] .jzsa-info-top,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-halo-effect="true"] .jzsa-info-top,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-halo-effect="true"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-halo-effect="true"] .jzsa-info-top-secondary,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-halo-effect="true"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="true"] .jzsa-info-bottom,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="true"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="true"] .jzsa-info-bottom,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="true"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="true"] .jzsa-info-bottom,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="true"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-shadow: var(--jzsa-halo-shadow-value);
+}
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-halo-effect="false"] .jzsa-info-top,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-halo-effect="false"] .jzsa-info-top,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-halo-effect="false"] .jzsa-info-top,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-halo-effect="false"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-halo-effect="false"] .jzsa-info-top-secondary,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-halo-effect="false"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="false"] .jzsa-info-bottom,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="false"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="false"] .jzsa-info-bottom,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="false"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="false"] .jzsa-info-bottom,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-halo-effect="false"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-shadow: none;
+}
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-wrap="true"] .jzsa-info-top,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-wrap="true"] .jzsa-info-top,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-wrap="true"] .jzsa-info-top,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-wrap="true"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-wrap="true"] .jzsa-info-top-secondary,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-wrap="true"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="true"] .jzsa-info-bottom,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="true"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="true"] .jzsa-info-bottom,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="true"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="true"] .jzsa-info-bottom,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="true"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    white-space: normal; text-overflow: clip;
+}
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-wrap="false"] .jzsa-info-top,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-wrap="false"] .jzsa-info-top,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-wrap="false"] .jzsa-info-top,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-wrap="false"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-wrap="false"] .jzsa-info-top-secondary,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-top-secondary-wrap="false"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="false"] .jzsa-info-bottom,
+.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="false"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="false"] .jzsa-info-bottom,
+.jzsa-album.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="false"]:not(.jzsa-gallery-controls) .swiper-pagination,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="false"] .jzsa-info-bottom,
+.jzsa-album:fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-info-bottom-wrap="false"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    white-space: nowrap; text-overflow: ellipsis;
+}
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-text-align="left"] .jzsa-info-top,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-secondary-text-align="left"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-text-align="left"] .jzsa-info-bottom,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-text-align="left"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-align: left;
+}
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-text-align="center"] .jzsa-info-top,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-secondary-text-align="center"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-text-align="center"] .jzsa-info-bottom,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-text-align="center"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-align: center;
+}
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-text-align="right"] .jzsa-info-top,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-secondary-text-align="right"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-text-align="right"] .jzsa-info-bottom,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-text-align="right"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-align: right;
+}
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-halo-effect="true"] .jzsa-info-top,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-secondary-halo-effect="true"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-halo-effect="true"] .jzsa-info-bottom,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-halo-effect="true"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-shadow: var(--jzsa-halo-shadow-value);
+}
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-halo-effect="false"] .jzsa-info-top,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-secondary-halo-effect="false"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-halo-effect="false"] .jzsa-info-bottom,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-halo-effect="false"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    text-shadow: none;
+}
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-wrap="true"] .jzsa-info-top,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-secondary-wrap="true"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-wrap="true"] .jzsa-info-bottom,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-wrap="true"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    white-space: normal; text-overflow: clip;
+}
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-wrap="false"] .jzsa-info-top,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-top-secondary-wrap="false"] .jzsa-info-top-secondary,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-wrap="false"] .jzsa-info-bottom,
+.jzsa-album.jzsa-lightbox-active[data-lightbox-info-bottom-wrap="false"]:not(.jzsa-gallery-controls) .swiper-pagination {
+    white-space: nowrap; text-overflow: ellipsis;
+}
+.jzsa-album.jzsa-gallery-controls[data-gallery-info-bottom-text-align="left"] .swiper-pagination {
+    text-align: left;
+}
+.jzsa-album.jzsa-gallery-controls[data-gallery-info-bottom-text-align="center"] .swiper-pagination {
+    text-align: center;
+}
+.jzsa-album.jzsa-gallery-controls[data-gallery-info-bottom-text-align="right"] .swiper-pagination {
+    text-align: right;
+}
+.jzsa-album.jzsa-gallery-controls[data-gallery-info-bottom-wrap="true"] .swiper-pagination {
+    white-space: normal; text-overflow: clip;
+}
+.jzsa-album.jzsa-gallery-controls[data-gallery-info-bottom-wrap="false"] .swiper-pagination {
+    white-space: nowrap; text-overflow: ellipsis;
+}
+.jzsa-gallery-album[data-gallery-caption-text-align="left"] .jzsa-gallery-caption {
+    text-align: left;
+}
+.jzsa-gallery-album[data-gallery-caption-text-align="center"] .jzsa-gallery-caption {
+    text-align: center;
+}
+.jzsa-gallery-album[data-gallery-caption-text-align="right"] .jzsa-gallery-caption {
+    text-align: right;
+}
+
 .jzsa-info-stack {
     position: static;
 }

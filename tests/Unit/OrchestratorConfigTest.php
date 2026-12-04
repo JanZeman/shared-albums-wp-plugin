@@ -367,7 +367,7 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertSame( 'album', $config['open-target'] );
         $this->assertFalse( $config['show-link-button'] );
 
-        $item = $this->config( array( 'open' => 'item: View comments in {source}' ) );
+        $item = $this->config( array( 'open' => '{item}View comments in {source}' ) );
         $this->assertTrue( $item['show-link-button'] );
         $this->assertSame( 'item', $item['open-target'] );
         $this->assertSame( 'View comments in {source}', $item['open-tooltip'] );
@@ -383,7 +383,7 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertSame( 'item', $viewer['lightbox-open-target'] );
         $this->assertSame( 'item', $viewer['fullscreen-open-target'] );
 
-        $download = $this->config( array( 'download' => 'item: Save', 'lightbox-download' => 'none' ) );
+        $download = $this->config( array( 'download' => '{item}Save', 'lightbox-download' => 'none' ) );
         $this->assertTrue( $download['show-download-button'] );
         $this->assertSame( 'Save', $download['download-tooltip'] );
         $this->assertFalse( $download['lightbox-show-download-button'] );
@@ -393,29 +393,29 @@ class OrchestratorConfigTest extends TestCase {
 
         $this->assertSame( 'hover', $config['open-visibility'] );
         $this->assertSame( 'hover', $config['lightbox-download-visibility'] );
-        $always = $this->config( array( 'open' => 'item always: View comments', 'viewer-download' => 'item always' ) );
+        $always = $this->config( array( 'open' => '{item}{always}View comments', 'viewer-download' => '{item}{always}' ) );
         $this->assertSame( 'item', $always['open-target'] );
         $this->assertSame( 'always', $always['open-visibility'] );
         $this->assertSame( 'always', $always['lightbox-open-visibility'] );
         $this->assertSame( 'View comments', $always['open-tooltip'] );
         $this->assertSame( 'hover', $always['download-visibility'] );
         $this->assertSame( 'always', $always['fullscreen-download-visibility'] );
-        $this->assertSame( 'hover', $this->config( array( 'open' => 'item always', 'viewer-open' => 'item hover' ) )['lightbox-open-visibility'] );
-        $this->assertFalse( $this->config( array( 'open' => 'item sometimes' ) )['show-link-button'] );
+        $this->assertSame( 'hover', $this->config( array( 'open' => '{item}{always}', 'viewer-open' => '{item}{hover}' ) )['lightbox-open-visibility'] );
+        $this->assertFalse( $this->config( array( 'open' => 'item always' ) )['show-link-button'] );
 
         $this->assertNull( $config['activity'] );
         $this->assertNull( $config['lightbox-activity'] );
         $on = $this->config( array( 'activity' => 'true' ) );
         $this->assertSame( array( 'place' => 'bottom-left', 'show' => 'counts', 'which' => 'all', 'visibility' => 'always', 'tooltip' => '' ), $on['activity'] );
         $this->assertSame( $on['activity'], $on['fullscreen-activity'] );
-        $words = $this->config( array( 'activity' => 'hover active caption-end icon: Join in', 'viewer-activity' => 'top-right' ) );
+        $words = $this->config( array( 'activity' => '{hover}{active} Join in {caption-end}{icon}', 'viewer-activity' => '{top-right}' ) );
         $this->assertEquals( array( 'place' => 'caption-end', 'show' => 'icon', 'which' => 'active', 'visibility' => 'hover', 'tooltip' => 'Join in' ), $words['activity'] );
         $this->assertSame( 'top-right', $words['lightbox-activity']['place'] );
         $this->assertSame( 'top-right', $words['fullscreen-activity']['place'] );
         $this->assertSame( array(), $words['unknown-attributes'] );
         $this->assertNull( $this->config( array( 'activity' => 'none' ) )['activity'] );
-        $this->assertNull( $this->config( array( 'activity' => 'top bottom' ) )['activity'] );
-        $this->assertNull( $this->config( array( 'activity' => 'sometimes' ) )['activity'] );
+        $this->assertNull( $this->config( array( 'activity' => '{top}{bottom}' ) )['activity'] );
+        $this->assertNull( $this->config( array( 'activity' => 'caption-start active' ) )['activity'] );
         $this->assertNull( $this->config( array( 'activity' => 'true', 'fullscreen-activity' => 'none' ) )['fullscreen-activity'] );
 
         $this->assertSame( 'grid', $config['gallery-layout'] );

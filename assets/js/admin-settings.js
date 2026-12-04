@@ -216,7 +216,7 @@ function jzsaInitializeInjectedPreview( mountEl ) {
 function jzsaHighlightPlaceholders( codeEl ) {
 	var text = codeEl.textContent || '';
 	var escaped = text.replace( /&/g, '&amp;' ).replace( /</g, '&lt;' ).replace( />/g, '&gt;' );
-	var highlighted = escaped.replace( /(\{[a-z_-]+\})/g, '<span class="jzsa-code-placeholder">$1</span>' );
+	var highlighted = escaped.replace( /(\{[a-z0-9_-]+\})/g, '<span class="jzsa-code-placeholder">$1</span>' );
 	if ( highlighted === escaped ) {
 		return; // No placeholders, skip innerHTML update.
 	}
@@ -660,6 +660,97 @@ var JZSA_PARAM_SET = ( function () {
 }() );
 
 /**
+ * Per-box parameters replaced by tokens written in the box text itself,
+ * for example info-top-text-align="left" by info-top="{left}{date}".
+ * They still work; a token in the text wins over them.
+ */
+var JZSA_TOKEN_PARAM_REPLACEMENTS = ( function () {
+	var map = {};
+	var align = '{left}, {center} or {right}';
+	var halo = '{halo} or {no-halo}';
+	[ 'info-top', 'info-top-secondary', 'info-bottom' ].forEach( function ( box ) {
+		map[ box + '-text-align' ] = { box: box, tokens: align };
+		map[ box + '-halo-effect' ] = { box: box, tokens: halo };
+	} );
+	map[ 'gallery-info-bottom-halo-effect' ] = { box: 'gallery-info-bottom', tokens: halo };
+	map[ 'gallery-caption-gap' ] = { box: 'gallery-caption', tokens: '{gap-N}' };
+	[ 'album-heading', 'album-link' ].forEach( function ( box ) {
+		map[ box + '-position' ] = { box: box, tokens: '{top} or {bottom}' };
+		map[ box + '-text-align' ] = { box: box, tokens: align };
+		map[ box + '-gap' ] = { box: box, tokens: '{gap-N}' };
+		map[ box + '-indent' ] = { box: box, tokens: '{indent-N}' };
+	} );
+	map[ 'album-more-link-position' ] = { box: 'album-more-link', tokens: '{top}, {bottom} or {both}' };
+	return map;
+}() );
+
+/**
+ * Setting tokens each text understands (see box_token_groups() in PHP).
+ */
+var JZSA_BOX_TOKEN_GROUPS = ( function () {
+	var info = [ 'align', 'halo', 'wrap' ];
+	var groups = {};
+	[ '', 'viewer-', 'fullscreen-', 'lightbox-' ].forEach( function ( prefix ) {
+		[ 'info-top', 'info-top-secondary', 'info-bottom' ].forEach( function ( box ) {
+			groups[ prefix + box ] = info;
+		} );
+	} );
+	groups[ 'gallery-info-bottom' ] = info;
+	groups[ 'gallery-caption' ] = [ 'align', 'gap' ];
+	groups[ 'album-heading' ] = [ 'place', 'align', 'gap', 'indent' ];
+	groups[ 'album-link' ] = [ 'place', 'align', 'gap', 'indent' ];
+	groups[ 'album-more-link' ] = [ 'more-place' ];
+	return groups;
+}() );
+
+var JZSA_BOX_TOKEN_WORDS = {
+	align: [ 'left', 'center', 'right' ],
+	halo: [ 'halo', 'no-halo' ],
+	wrap: [ 'wrap', 'no-wrap' ],
+	place: [ 'top', 'bottom' ],
+	'more-place': [ 'top', 'bottom', 'both' ]
+};
+
+/**
+ * Check the setting tokens of one text: at most one per kind, numbers 0-100.
+ *
+ * @param {string} name  Parameter name.
+ * @param {string} value Raw value.
+ * @return {string|null} Problem description, or null.
+ */
+function jzsaValidateBoxTokens( name, value ) {
+	var groups = JZSA_BOX_TOKEN_GROUPS[ name ];
+	if ( ! groups || ( value || '' ).indexOf( '{' ) === -1 ) {
+		return null;
+	}
+	var used = {};
+	var problem = null;
+	( value.toLowerCase().match( /\{\s*[a-z]+(?:-[a-z]+)*(?:-\d+)?\s*\}/g ) || [] ).forEach( function ( token ) {
+		var inner = token.replace( /[{}\s]/g, '' );
+		var numberMatch = inner.match( /^(gap|indent)-(\d+)$/ );
+		groups.forEach( function ( group ) {
+			var hit = false;
+			if ( numberMatch && numberMatch[ 1 ] === group ) {
+				hit = true;
+				if ( parseInt( numberMatch[ 2 ], 10 ) > 100 ) {
+					problem = problem || 'In "' + name + '", ' + token + ' is too large; use 0 to 100.';
+				}
+			} else if ( JZSA_BOX_TOKEN_WORDS[ group ] && JZSA_BOX_TOKEN_WORDS[ group ].indexOf( inner ) !== -1 ) {
+				hit = true;
+			}
+			if ( ! hit ) {
+				return;
+			}
+			if ( used[ group ] ) {
+				problem = problem || 'In "' + name + '", ' + used[ group ] + ' and ' + token + ' set the same thing; keep one.';
+			}
+			used[ group ] = token;
+		} );
+	} );
+	return problem;
+}
+
+/**
  * Per-parameter value rules.
  *
  * Source of truth: the parse_* helpers in includes/class-orchestrator.php.
@@ -692,14 +783,22 @@ var JZSA_VALUE_RULES = ( function () {
 	], { type: 'bool' } );
 
 	add( [ 'open', 'viewer-open', 'lightbox-open', 'fullscreen-open' ],
-		{ type: 'button-target', values: [ 'none', 'album', 'item' ], accept: [ 'photo', 'true', 'false' ] } );
+		{ type: 'button-target', requireFirst: true,
+			groups: [ [ 'none', 'album', 'item', 'photo', 'true', 'false' ], [ 'hover', 'always' ] ],
+			bare: [ 'none', 'album', 'item', 'photo', 'true', 'false' ],
+			hint: 'album, item or none, or tokens such as {item}{always}' } );
 	add( [ 'download', 'viewer-download', 'lightbox-download', 'fullscreen-download' ],
-		{ type: 'button-target', values: [ 'none', 'item' ], accept: [ 'photo', 'true', 'false' ] } );
+		{ type: 'button-target', requireFirst: true,
+			groups: [ [ 'none', 'item', 'photo', 'true', 'false' ], [ 'hover', 'always' ] ],
+			bare: [ 'none', 'item', 'photo', 'true', 'false' ],
+			hint: 'item or none, or tokens such as {item}{always}' } );
 	add( [ 'activity', 'viewer-activity', 'lightbox-activity', 'fullscreen-activity' ],
 		{ type: 'activity', groups: [
+			[ 'true', 'none', 'false' ],
 			[ 'bottom-left', 'bottom', 'bottom-right', 'top-left', 'top', 'top-right', 'caption-start', 'caption-end' ],
 			[ 'counts', 'icon' ], [ 'all', 'active' ], [ 'always', 'hover' ]
-		] } );
+		], bare: [ 'true', 'none', 'false' ],
+			hint: 'true or none, or tokens such as {caption-start}{active}' } );
 	add( [ 'mode' ], { type: 'enum', values: [ 'gallery', 'slider', 'carousel' ] } );
 	add( [ 'order' ], { type: 'enum', values: [ 'album', 'shuffle', 'oldest', 'newest' ], accept: [ 'shuffled' ] } );
 	add( [ 'image-fit', 'fullscreen-image-fit', 'lightbox-image-fit', 'viewer-image-fit' ],
@@ -863,50 +962,44 @@ function jzsaValidateValue( name, rawValue ) {
 		return null;
 	}
 
-	if ( 'button-target' === rule.type ) {
-		// open / download: a target, an optional visibility (hover or always),
-		// optionally followed by ": tooltip".
-		var words = lower.split( ':' )[ 0 ].trim().split( /\s+/ );
-		var target = words[ 0 ];
-		var visibilityOk = words.length === 1 || ( words.length === 2 && [ 'hover', 'always' ].indexOf( words[ 1 ] ) !== -1 );
-		if ( visibilityOk && ( rule.values.indexOf( target ) !== -1 || rule.accept.indexOf( target ) !== -1 ) ) {
-			return null;
-		}
-		return 'Parameter "' + name + '" expects one of: ' + rule.values.join( ', ' ) +
-			', optionally followed by "always" and ": tooltip text" - but got "' + value + '".';
-	}
-
-	if ( 'activity' === rule.type ) {
-		// activity: words in any order, at most one per group, optionally
-		// followed by ": tooltip". true/item switch it on, none/false off.
-		var actWords = lower.split( ':' )[ 0 ].trim().split( /\s+/ );
+	if ( 'button-target' === rule.type || 'activity' === rule.type ) {
+		// open / download / activity: setting tokens such as {item}{always},
+		// anywhere in the value, at most one of each kind; the rest is the
+		// tooltip. A single bare word (open="item") works without braces.
+		var groups = rule.groups;
+		var bare = rule.bare;
+		var known = [].concat.apply( [], groups );
+		var tokenOk = true;
 		var usedGroups = {};
-		var actOk = actWords[ 0 ] !== '';
-		if ( actOk && ( 'none' === actWords[ 0 ] || 'false' === actWords[ 0 ] ) ) {
-			actOk = actWords.length === 1;
+		var tokens = [];
+		if ( bare.indexOf( lower.trim() ) !== -1 ) {
+			tokens = [ lower.trim() ];
 		} else {
-			actWords.forEach( function ( word ) {
-				if ( [ 'true', 'item', 'photo' ].indexOf( word ) !== -1 ) {
-					return;
+			lower.replace( /\{\s*([a-z-]+)\s*\}/g, function ( match, word ) {
+				if ( known.indexOf( word ) !== -1 ) {
+					tokens.push( word );
 				}
-				var groupIndex = -1;
-				rule.groups.forEach( function ( group, index ) {
-					if ( group.indexOf( word ) !== -1 ) {
-						groupIndex = index;
-					}
-				} );
-				if ( groupIndex === -1 || usedGroups[ groupIndex ] ) {
-					actOk = false;
-				}
-				usedGroups[ groupIndex ] = true;
+				return match;
 			} );
 		}
-		if ( actOk ) {
+		tokens.forEach( function ( word ) {
+			groups.forEach( function ( group, index ) {
+				if ( group.indexOf( word ) !== -1 ) {
+					if ( usedGroups[ index ] ) {
+						tokenOk = false;
+					}
+					usedGroups[ index ] = true;
+				}
+			} );
+		} );
+		if ( rule.requireFirst && ! usedGroups[ 0 ] ) {
+			tokenOk = false;
+		}
+		if ( tokens.length && tokenOk ) {
 			return null;
 		}
-		return 'Parameter "' + name + '" expects true or none, or words such as ' +
-			'bottom-left, caption-start, icon, active, hover (one of each kind), ' +
-			'optionally followed by ": tooltip text" - but got "' + value + '".';
+		return 'Parameter "' + name + '" expects ' + rule.hint +
+			', followed by optional tooltip text - but got "' + value + '".';
 	}
 
 	if ( 'enum' === rule.type ) {
@@ -1174,6 +1267,19 @@ function jzsaValidateShortcode( raw ) {
 				warnings.push( 'Unknown parameter "' + name + '"' +
 					( suggestion ? ' - did you mean "' + suggestion + '"?' : '.' ) );
 				continue;
+			}
+
+			if ( JZSA_TOKEN_PARAM_REPLACEMENTS[ name ] ) {
+				warnings.push(
+					'Parameter "' + name + '" is obsolete. Write ' +
+					JZSA_TOKEN_PARAM_REPLACEMENTS[ name ].tokens + ' into the "' +
+					JZSA_TOKEN_PARAM_REPLACEMENTS[ name ].box + '" text instead.'
+				);
+			}
+
+			var boxTokenIssue = jzsaValidateBoxTokens( name, rawValue );
+			if ( boxTokenIssue ) {
+				warnings.push( boxTokenIssue );
 			}
 
 			if ( JZSA_OBSOLETE_PARAM_REPLACEMENTS[ name ] ) {

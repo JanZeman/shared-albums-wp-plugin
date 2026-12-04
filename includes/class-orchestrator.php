@@ -960,6 +960,7 @@ class JZSA_Shared_Albums {
 			$atts = $this->resolve_legacy_viewer_attributes( $atts );
 		}
 		$atts = $this->apply_viewer_attribute_defaults( $atts, $viewer_model );
+		$atts = $this->map_box_tokens( $atts );
 
 		$mode                 = $this->parse_mode( $atts );
 		$show_navigation      = $this->parse_bool( $atts, 'show-navigation', true );
@@ -994,6 +995,7 @@ class JZSA_Shared_Albums {
 		$info_bottom_text_align        = ( isset( $atts['info-bottom-text-align'] ) && in_array( $atts['info-bottom-text-align'], $allowed_alignments, true ) )
 			? $atts['info-bottom-text-align']
 			: null;
+		$box_style_attributes = $this->collect_box_style_attributes( $atts );
 		$slideshow_autoresume = $this->parse_slideshow_autoresume(
 			$atts,
 			array( 'slideshow-autoresume', 'slideshow-autoresume-timeout', 'slideshow-inactivity-timeout' )
@@ -1031,7 +1033,7 @@ class JZSA_Shared_Albums {
 		$fullscreen_activity = isset( $atts['fullscreen-activity'] ) ? self::parse_activity_value( (string) $atts['fullscreen-activity'] ) : $activity;
 		$lightbox_activity   = isset( $atts['lightbox-activity'] ) ? self::parse_activity_value( (string) $atts['lightbox-activity'] ) : $activity;
 
-		// Visibility is the optional second word: open="item always".
+		// Visibility is the {always} or {hover} token: open="{item}{always}".
 		$open_visibility                = isset( $atts['open-visibility'] ) ? (string) $atts['open-visibility'] : 'hover';
 		$fullscreen_open_visibility     = isset( $atts['fullscreen-open-visibility'] ) ? (string) $atts['fullscreen-open-visibility'] : $open_visibility;
 		$lightbox_open_visibility       = isset( $atts['lightbox-open-visibility'] ) ? (string) $atts['lightbox-open-visibility'] : $open_visibility;
@@ -1243,6 +1245,7 @@ class JZSA_Shared_Albums {
 				'gallery-info-bottom-halo-effect' => $gallery_info_bottom_halo_effect,
 				'album-title-halo-effect' => $album_title_halo_effect,
 				'info-wrap'            => $info_wrap,
+				'box-style-attributes' => $box_style_attributes,
 			'info-text-align'                => $info_text_align,
 			'info-top-text-align'            => $info_top_text_align,
 			'info-top-secondary-text-align'  => $info_top_secondary_text_align,
@@ -1497,11 +1500,11 @@ class JZSA_Shared_Albums {
 	 * onto the older show-link-button / show-download-button switches, plus the
 	 * open target and the optional tooltips.
 	 *
-	 * Values: "none", "album" or "item" for open; "none" or "item" for download.
-	 * "photo" means "item", "true" means the default target and "false" means
-	 * "none". An optional second word sets the visibility: "hover" (default,
-	 * shown on hover or tap) or "always" (always shown). Text after the first
-	 * colon is the tooltip: open="item always: Comments".
+	 * Targets: {none}, {album} or {item} for open; {none} or {item} for download,
+	 * or the bare word alone (open="item"). "photo" means "item", "true" means
+	 * the default target and "false" means "none". {hover} (default, shown on
+	 * hover or tap) or {always} sets the visibility. The remaining text is the
+	 * tooltip: open="{item}{always}Comments in {source}".
 	 * A new name wins over its older show-* counterpart when both are set.
 	 *
 	 * @param array $atts Shortcode attributes.
@@ -1535,6 +1538,188 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
+	 * Setting tokens of the texts around and on the photos, by text.
+	 *
+	 * Each text names the token groups it understands. A group lists its
+	 * tokens and the setting each one stores; "N" stands for a number.
+	 *
+	 * @return array Text key => group names.
+	 */
+	public static function box_token_groups() {
+		$info = array( 'align', 'halo', 'wrap' );
+		return array(
+			'info-top'                       => $info,
+			'info-top-secondary'             => $info,
+			'info-bottom'                    => $info,
+			'fullscreen-info-top'            => $info,
+			'fullscreen-info-top-secondary'  => $info,
+			'fullscreen-info-bottom'         => $info,
+			'lightbox-info-top'              => $info,
+			'lightbox-info-top-secondary'    => $info,
+			'lightbox-info-bottom'           => $info,
+			'gallery-info-bottom'            => $info,
+			'gallery-caption'                => array( 'align', 'gap' ),
+			'album-heading'                  => array( 'place', 'align', 'gap', 'indent' ),
+			'album-link'                     => array( 'place', 'align', 'gap', 'indent' ),
+			'album-more-link'                => array( 'more-place' ),
+		);
+	}
+
+	/**
+	 * Read the setting tokens of one text: {left}, {no-halo}, {gap-8} and so on.
+	 *
+	 * Other braces, such as {date}, are placeholders and stay in the text.
+	 *
+	 * @param string $value  Raw text with tokens.
+	 * @param array  $groups Group names the text understands (see box_token_groups()).
+	 * @return array array( 'settings' => suffix => value, 'text' => string, 'tokens' => bool, 'errors' => string[] ).
+	 */
+	public static function parse_box_tokens( $value, $groups ) {
+		$words = array(
+			'align'      => array(
+				'left'   => 'left',
+				'center' => 'center',
+				'right'  => 'right',
+			),
+			'halo'       => array(
+				'halo'    => 'true',
+				'no-halo' => 'false',
+			),
+			'wrap'       => array(
+				'wrap'    => 'true',
+				'no-wrap' => 'false',
+			),
+			'place'      => array(
+				'top'    => 'top',
+				'bottom' => 'bottom',
+			),
+			'more-place' => array(
+				'top'    => 'top',
+				'bottom' => 'bottom',
+				'both'   => 'both',
+			),
+		);
+		$suffixes = array(
+			'align'      => 'text-align',
+			'halo'       => 'halo-effect',
+			'wrap'       => 'wrap',
+			'place'      => 'position',
+			'more-place' => 'position',
+			'gap'        => 'gap',
+			'indent'     => 'indent',
+		);
+
+		$settings = array();
+		$errors   = array();
+		$found    = false;
+		$text     = preg_replace_callback(
+			'/\{\s*([A-Za-z]+(?:-[A-Za-z]+)*)(?:-(\d+))?\s*\}/',
+			static function ( $match ) use ( $groups, $words, $suffixes, &$settings, &$errors, &$found ) {
+				$word   = strtolower( $match[1] );
+				$number = isset( $match[2] ) ? $match[2] : '';
+				foreach ( $groups as $group ) {
+					$value = null;
+					if ( ( 'gap' === $group || 'indent' === $group ) && $word === $group && '' !== $number ) {
+						$value = (int) $number;
+						if ( $value > 100 ) {
+							$errors[] = $match[0];
+							$value    = 100;
+						}
+					} elseif ( '' === $number && isset( $words[ $group ][ $word ] ) ) {
+						$value = $words[ $group ][ $word ];
+					}
+					if ( null === $value ) {
+						continue;
+					}
+					$suffix = $suffixes[ $group ];
+					if ( isset( $settings[ $suffix ] ) ) {
+						$errors[] = $match[0];
+					}
+					$settings[ $suffix ] = $value;
+					$found               = true;
+					return '';
+				}
+				return $match[0];
+			},
+			(string) $value
+		);
+
+		return array(
+			'settings' => $settings,
+			'text'     => trim( preg_replace( '/\s{2,}/', ' ', $text ) ),
+			'tokens'   => $found,
+			'errors'   => $errors,
+		);
+	}
+
+	/**
+	 * Turn the setting tokens in texts into the settings they stand for.
+	 *
+	 * info-bottom="{left}{no-halo}{date}" becomes info-bottom="{date}" with
+	 * info-bottom-text-align="left" and info-bottom-halo-effect="false". A
+	 * token wins over the matching older parameter. A text that holds only
+	 * tokens keeps its default text. Runs after viewer-* values have been
+	 * copied to their fullscreen-* and lightbox-* keys.
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return array
+	 */
+	private function map_box_tokens( $atts ) {
+		foreach ( self::box_token_groups() as $key => $groups ) {
+			if ( ! isset( $atts[ $key ] ) || ! is_scalar( $atts[ $key ] ) || false === strpos( (string) $atts[ $key ], '{' ) ) {
+				continue;
+			}
+			$parsed = self::parse_box_tokens( (string) $atts[ $key ], $groups );
+			if ( ! $parsed['tokens'] ) {
+				continue;
+			}
+			foreach ( $parsed['settings'] as $suffix => $value ) {
+				$atts[ $key . '-' . $suffix ] = (string) $value;
+			}
+			if ( '' === $parsed['text'] ) {
+				unset( $atts[ $key ] );
+			} else {
+				$atts[ $key ] = $parsed['text'];
+			}
+		}
+
+		return $atts;
+	}
+
+	/**
+	 * Per-text styles that only tokens set: viewer alignment, halo and wrapping,
+	 * wrapping per info box, and the alignment of the gallery counter and captions.
+	 * The older per-box parameters keep their own config keys.
+	 *
+	 * @param array $atts Shortcode attributes after map_box_tokens().
+	 * @return array Data attribute name => value.
+	 */
+	private function collect_box_style_attributes( $atts ) {
+		$keys = array();
+		foreach ( array( 'info-top', 'info-top-secondary', 'info-bottom' ) as $box ) {
+			foreach ( array( 'fullscreen-', 'lightbox-' ) as $prefix ) {
+				$keys[] = $prefix . $box . '-text-align';
+				$keys[] = $prefix . $box . '-halo-effect';
+				$keys[] = $prefix . $box . '-wrap';
+			}
+			$keys[] = $box . '-wrap';
+		}
+		$keys[] = 'gallery-info-bottom-text-align';
+		$keys[] = 'gallery-info-bottom-wrap';
+		$keys[] = 'gallery-caption-text-align';
+
+		$allowed    = array( 'left', 'center', 'right', 'true', 'false' );
+		$attributes = array();
+		foreach ( $keys as $key ) {
+			if ( isset( $atts[ $key ] ) && in_array( (string) $atts[ $key ], $allowed, true ) ) {
+				$attributes[ 'data-' . $key ] = (string) $atts[ $key ];
+			}
+		}
+
+		return $attributes;
+	}
+
+	/**
 	 * Words of an activity value, by group. The first word of each group is the default.
 	 *
 	 * @var array
@@ -1547,43 +1732,88 @@ class JZSA_Shared_Albums {
 	);
 
 	/**
-	 * Parse an activity value ("bottom-left active: View comments") into its settings.
+	 * Split a value into its setting tokens and its text.
 	 *
-	 * Words may come in any order, at most one per group; "true" (or "item")
-	 * only switches the control on, which any other word does too. "none" and
-	 * "false" switch it off. Text after the first colon is the tooltip.
+	 * Settings are written as {word} tokens anywhere in the value, the way
+	 * placeholders are; every other {…} (such as {source}) stays in the text.
+	 * A value that is a single bare word (open="item", activity="true") is
+	 * read as that one setting.
+	 *
+	 * @param string $value Raw attribute value.
+	 * @param array  $known Setting words, lowercase.
+	 * @param array  $bare  Words accepted on their own without braces.
+	 * @return array|null array( 'words' => string[], 'text' => string ), or null when invalid.
+	 */
+	public static function split_setting_tokens( $value, $known, $bare ) {
+		$value = trim( (string) $value );
+		$lower = strtolower( $value );
+		if ( in_array( $lower, $bare, true ) ) {
+			return array(
+				'words' => array( $lower ),
+				'text'  => '',
+			);
+		}
+
+		$words = array();
+		$text  = preg_replace_callback(
+			'/\{\s*([A-Za-z-]+)\s*\}/',
+			static function ( $match ) use ( $known, &$words ) {
+				$word = strtolower( $match[1] );
+				if ( ! in_array( $word, $known, true ) ) {
+					return $match[0];
+				}
+				$words[] = $word;
+				return '';
+			},
+			$value
+		);
+		if ( empty( $words ) ) {
+			return null;
+		}
+
+		return array(
+			'words' => $words,
+			'text'  => trim( sanitize_text_field( $text ) ),
+		);
+	}
+
+	/**
+	 * Parse an activity value ("{caption-start}{active}Join in") into its settings.
+	 *
+	 * Setting tokens may come in any order, at most one per group; {true}
+	 * only switches the control on, which any other token does too. "none"
+	 * and "false" switch it off. The remaining text is the tooltip.
 	 *
 	 * @param string $value Raw attribute value.
 	 * @return array|null Settings ( place, show, which, visibility, tooltip ), or null when off or invalid.
 	 */
 	public static function parse_activity_value( $value ) {
-		$tooltip = '';
-		$colon   = strpos( $value, ':' );
-		if ( false !== $colon ) {
-			$tooltip = trim( sanitize_text_field( substr( $value, $colon + 1 ) ) );
-			$value   = substr( $value, 0, $colon );
+		$known = array( 'true', 'none', 'false' );
+		foreach ( self::ACTIVITY_WORDS as $allowed ) {
+			$known = array_merge( $known, $allowed );
 		}
-		$words = preg_split( '/\s+/', strtolower( trim( $value ) ), -1, PREG_SPLIT_NO_EMPTY );
-		if ( empty( $words ) || in_array( $words[0], array( 'none', 'false' ), true ) ) {
+		$split = self::split_setting_tokens( $value, $known, array( 'true', 'none', 'false' ) );
+		if ( null === $split ) {
+			return null;
+		}
+		if ( array_intersect( $split['words'], array( 'none', 'false' ) ) ) {
 			return null;
 		}
 
 		$settings = array();
-		foreach ( $words as $word ) {
-			if ( in_array( $word, array( 'true', 'item', 'photo' ), true ) ) {
+		foreach ( $split['words'] as $word ) {
+			if ( 'true' === $word ) {
 				continue;
 			}
-			$group = null;
 			foreach ( self::ACTIVITY_WORDS as $name => $allowed ) {
 				if ( in_array( $word, $allowed, true ) ) {
-					$group = $name;
+					if ( isset( $settings[ $name ] ) ) {
+						return null;
+					}
+					$settings[ $name ] = $word;
 					break;
 				}
 			}
-			if ( null === $group || isset( $settings[ $group ] ) ) {
-				return null;
-			}
-			$settings[ $group ] = $word;
 		}
 
 		foreach ( self::ACTIVITY_WORDS as $name => $allowed ) {
@@ -1591,7 +1821,7 @@ class JZSA_Shared_Albums {
 				$settings[ $name ] = $allowed[0];
 			}
 		}
-		$settings['tooltip'] = $tooltip;
+		$settings['tooltip'] = $split['text'];
 
 		return $settings;
 	}
@@ -1600,47 +1830,45 @@ class JZSA_Shared_Albums {
 	 * Parse one open / download value into its target and tooltip.
 	 *
 	 * @param string $name  'open' or 'download'.
-	 * @param string $value Raw attribute value, e.g. "item always: View comments".
+	 * @param string $value Raw attribute value, e.g. "{item}{always}View comments in {source}".
 	 * @return array|null array( 'target' => 'none'|'album'|'item', 'visibility' => ''|'hover'|'always', 'tooltip' => string ), or null when invalid.
 	 */
 	public static function parse_open_download_value( $name, $value ) {
-		$tooltip = '';
-		$colon   = strpos( $value, ':' );
-		if ( false !== $colon ) {
-			$tooltip = trim( sanitize_text_field( substr( $value, $colon + 1 ) ) );
-			$value   = substr( $value, 0, $colon );
-		}
-		$words      = preg_split( '/\s+/', strtolower( trim( $value ) ) );
-		$value      = (string) $words[0];
-		$visibility = '';
-		if ( count( $words ) > 2 ) {
-			return null;
-		}
-		if ( 2 === count( $words ) ) {
-			if ( ! in_array( $words[1], array( 'hover', 'always' ), true ) ) {
-				return null;
-			}
-			$visibility = $words[1];
-		}
-
 		$aliases = array(
 			'photo' => 'item',
 			'false' => 'none',
 			'true'  => 'open' === $name ? 'album' : 'item',
 		);
-		if ( isset( $aliases[ $value ] ) ) {
-			$value = $aliases[ $value ];
+		$targets = 'open' === $name ? array( 'none', 'album', 'item' ) : array( 'none', 'item' );
+		$names   = array_merge( $targets, array_keys( $aliases ) );
+		$split   = self::split_setting_tokens( $value, array_merge( $names, array( 'hover', 'always' ) ), $names );
+		if ( null === $split ) {
+			return null;
 		}
 
-		$allowed = 'open' === $name ? array( 'none', 'album', 'item' ) : array( 'none', 'item' );
-		if ( ! in_array( $value, $allowed, true ) ) {
+		$target     = '';
+		$visibility = '';
+		foreach ( $split['words'] as $word ) {
+			if ( in_array( $word, array( 'hover', 'always' ), true ) ) {
+				if ( '' !== $visibility ) {
+					return null;
+				}
+				$visibility = $word;
+				continue;
+			}
+			if ( '' !== $target ) {
+				return null;
+			}
+			$target = isset( $aliases[ $word ] ) ? $aliases[ $word ] : $word;
+		}
+		if ( '' === $target ) {
 			return null;
 		}
 
 		return array(
-			'target'     => $value,
+			'target'     => $target,
 			'visibility' => $visibility,
-			'tooltip'    => $tooltip,
+			'tooltip'    => $split['text'],
 		);
 	}
 

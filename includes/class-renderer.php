@@ -1409,6 +1409,11 @@ class JZSA_Renderer {
 				$attrs[] = sprintf( 'data-%s="%s"', $align_key, esc_attr( $config[ $align_key ] ) );
 			}
 		}
+		if ( ! empty( $config['box-style-attributes'] ) && is_array( $config['box-style-attributes'] ) ) {
+			foreach ( $config['box-style-attributes'] as $attr_name => $attr_value ) {
+				$attrs[] = sprintf( '%s="%s"', esc_attr( $attr_name ), esc_attr( $attr_value ) );
+			}
+		}
 		if ( isset( $config['fullscreen-info-font-size'] ) ) {
 			$attrs[] = sprintf( 'data-fullscreen-info-font-size="%d"', intval( $config['fullscreen-info-font-size'] ) );
 		}
@@ -1688,6 +1693,11 @@ class JZSA_Renderer {
 		foreach ( array( 'info-top-text-align', 'info-top-secondary-text-align', 'info-bottom-text-align' ) as $align_key ) {
 			if ( ! empty( $config[ $align_key ] ) ) {
 				$attrs[] = sprintf( 'data-%s="%s"', $align_key, esc_attr( $config[ $align_key ] ) );
+			}
+		}
+		if ( ! empty( $config['box-style-attributes'] ) && is_array( $config['box-style-attributes'] ) ) {
+			foreach ( $config['box-style-attributes'] as $attr_name => $attr_value ) {
+				$attrs[] = sprintf( '%s="%s"', esc_attr( $attr_name ), esc_attr( $attr_value ) );
 			}
 		}
 		if ( isset( $config['fullscreen-info-font-size'] ) ) {

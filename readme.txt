@@ -139,11 +139,13 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.0.28 =
-* Added: open="album" or open="item" and download="item" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip after a colon). "item" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
-* Added: "always" after the open or download value keeps the button visible all the time instead of only on hover or tap, for example open="item always".
-* Added: activity="true" shows the number of comments and reactions on each photo, with a link to the photo in Google Photos or iCloud. It can sit in a corner of the photo or next to the gallery caption. Off by default.
+* Added: open="album" or open="item" and download="item" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip, for example open="{item}View comments in {source}"). "item" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
+* Added: the {always} token keeps the open or download button visible all the time instead of only on hover or tap, for example open="{item}{always}".
+* Added: activity="true" shows the number of comments and reactions on each photo, with a link to the photo in Google Photos or iCloud. It can sit in a corner of the photo or next to the gallery caption, for example activity="{caption-start}{active}". Off by default.
 * Added: {open-item}, {open-album} and {download-item} turn an info box, gallery caption or album heading into a link; {open-icon} and {download-icon} add icons.
 * Changed: show-link-button and show-download-button are obsolete but keep working.
+* Added: settings of a text can be written into the text as tokens, for example info-bottom="{left}{no-halo}{date}" or album-link="{top}{right}Open album in {source}". They also work per viewer, and {wrap} wraps a single box.
+* Changed: the per-box parameters such as info-top-text-align, info-bottom-halo-effect, gallery-caption-gap or album-link-position are obsolete but keep working.
 * Added: info-background-color (with viewer-, lightbox- and fullscreen- variants) sets the background of info boxes, the counter and the album title.
 * Changed: info boxes, the counter and the album title now have a darker background (50% black) and fully opaque text, so they stay readable on light photos. For a lighter background, set for example info-background-color="rgba(0, 0, 0, 0.35)".
 * Changed: the dark halo around info text (info-halo-effect) is now off by default, because the darker background makes it unnecessary; it stays on when info-background-color is transparent. Set info-halo-effect="true" to keep it.
@@ -414,7 +416,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.0.28 =
-New open and download buttons can link to the shown photo, photos can show their comments and reactions, and info boxes can become links. Info boxes now have a darker background for readability.
+New open and download buttons can link to the shown photo, photos can show their comments and reactions, info boxes can become links, and box settings can be written as tokens in the text. Info boxes now have a darker background for readability.
 
 = 3.0.26 =
 iCloud galleries now follow the order of the iCloud album (most recently added first), plus a keyboard fix for the lightbox.

@@ -1,0 +1,52 @@
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, test } from 'vitest';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const source = readFileSync(resolve(__dirname, '../../../assets/js/admin-settings.js'), 'utf8');
+// eslint-disable-next-line no-new-func
+// Only the pure validator is needed: the page setup at the end of the file is cut off.
+const pure = source.slice(0, source.lastIndexOf("if ( 'loading' === document.readyState )"));
+const validate = new Function(pure + '\nreturn jzsaValidateValue;')();
+
+const ok = (name, value) => expect(validate(name, value), `${name}="${value}"`).toBeNull();
+const bad = (name, value) => expect(validate(name, value), `${name}="${value}"`).toBeTruthy();
+
+describe('open / download / activity token validation', () => {
+    test('bare words stay valid', () => {
+        ['none', 'album', 'item', 'photo', 'true', 'false', ' Item '].forEach((v) => ok('open', v));
+        ['none', 'item', 'photo', 'true', 'false'].forEach((v) => ok('download', v));
+        ['true', 'none', 'false'].forEach((v) => ok('activity', v));
+        ok('viewer-open', 'item');
+        ok('fullscreen-activity', 'none');
+    });
+
+    test('tokens with tooltip text are valid', () => {
+        ok('open', '{item}{always}View comments in {source}');
+        ok('open', 'Whole album {album}');
+        ok('lightbox-download', '{item}{hover}Save');
+        ok('activity', '{caption-start}{active}Join the discussion');
+        ok('activity', '{hover}');
+        ok('viewer-activity', '{top-left}{icon}');
+    });
+
+    test('old words-before-colon syntax is reported', () => {
+        bad('open', 'item always');
+        bad('open', 'item: View comments');
+        bad('download', 'item always: Save');
+        bad('activity', 'caption-start active');
+        bad('activity', 'top: Join in');
+    });
+
+    test('missing target, duplicates and unknown values are reported', () => {
+        bad('open', '{always}View');
+        bad('open', '{item}{album}');
+        bad('open', '{item}{always}{hover}');
+        bad('download', '{album}');
+        bad('open', 'View comments');
+        bad('activity', '{top}{bottom}');
+        bad('activity', '{icon}{counts}');
+        bad('activity', 'Just text');
+    });
+});
