@@ -4,7 +4,7 @@ Tags: google-photos, icloud, gallery, album, embed
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 3.0.27
+Stable tag: 3.0.28
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,7 +138,7 @@ Contact: support@janzeman.com
 
 == Changelog ==
 
-= 3.0.27 =
+= 3.0.28 =
 * Added: open="album" or open="item" and download="item" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip after a colon). "item" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
 * Added: "always" after the open or download value keeps the button visible all the time instead of only on hover or tap, for example open="item always".
 * Added: {open-item}, {open-album} and {download-item} turn an info box, gallery caption or album heading into a link; {open-icon} and {download-icon} add icons.
@@ -412,7 +412,7 @@ Contact: support@janzeman.com
 
 == Upgrade Notice ==
 
-= 3.0.27 =
+= 3.0.28 =
 New open and download buttons can link to the shown photo, and info boxes can become links. Info boxes now have a darker background for readability.
 
 = 3.0.26 =
