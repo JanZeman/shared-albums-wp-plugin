@@ -3981,3 +3981,100 @@ html.jzsa-lightbox-open body {
     pointer-events: auto !important;
     animation: none !important;
 }
+
+/* activity="…": comment and reaction counts of an item, linking to it in its source.
+   Tiles (gallery, carousel) and the shown item (slider, viewer) get a small pill;
+   in a gallery caption it is inline text before or after the caption. */
+.jzsa-activity {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #fff !important;
+    text-decoration: none !important;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.jzsa-activity > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.jzsa-activity svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+}
+.jzsa-activity .jzsa-activity-reactions {
+    color: #ff5a5f;
+}
+.jzsa-activity-tile,
+.jzsa-activity-container {
+    position: absolute;
+    z-index: 15;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--jzsa-info-background-color, rgba(0, 0, 0, 0.5));
+    transition: opacity var(--jzsa-controls-fade-duration, 0.2s) ease;
+}
+.jzsa-activity-tile { --jzsa-activity-inset: 8px; }
+.jzsa-activity-container { --jzsa-activity-inset: 12px; }
+.jzsa-activity-at-bottom-left { left: var(--jzsa-activity-inset); bottom: var(--jzsa-activity-inset); }
+.jzsa-activity-at-bottom-right { right: var(--jzsa-activity-inset); bottom: var(--jzsa-activity-inset); }
+.jzsa-activity-at-bottom { left: 50%; bottom: var(--jzsa-activity-inset); transform: translateX(-50%); }
+/* Top corners hold the buttons: sit just below them. */
+.jzsa-activity-at-top-left { left: var(--jzsa-activity-inset); top: calc(var(--jzsa-controls-icon-size, 28px) + 22px); }
+.jzsa-activity-at-top-right { right: var(--jzsa-activity-inset); top: calc(var(--jzsa-controls-icon-size, 28px) + 22px); }
+.jzsa-activity-at-top { left: 50%; top: var(--jzsa-activity-inset); transform: translateX(-50%); }
+/* Keep clear of the counter, info boxes and the video length. */
+.jzsa-album[data-has-active-bottom-center="true"] > .jzsa-activity-at-bottom,
+.jzsa-info-stack-bottom ~ .jzsa-activity-container.jzsa-activity-at-bottom { bottom: 52px; }
+.jzsa-info-stack-top ~ .jzsa-activity-container.jzsa-activity-at-top { top: 52px; }
+.jzsa-gallery-item:has(.jzsa-video-duration) > .jzsa-activity-at-bottom-right,
+.swiper-slide:has(.jzsa-video-duration) > .jzsa-activity-at-bottom-right { bottom: 40px; }
+.jzsa-gallery-item:has(> .jzsa-info-bottom) > .jzsa-activity-tile[class*="jzsa-activity-at-bottom"],
+.swiper-slide:has(> .jzsa-info-bottom) > .jzsa-activity-tile[class*="jzsa-activity-at-bottom"] { bottom: 40px; }
+.jzsa-gallery-item:has(> .jzsa-info-top) > .jzsa-activity-tile.jzsa-activity-at-top,
+.swiper-slide:has(> .jzsa-info-top) > .jzsa-activity-tile.jzsa-activity-at-top { top: 40px; }
+/* Carousel tiles carry their own control inline; the viewer shows one for the shown item. */
+.jzsa-album.jzsa-is-fullscreen .jzsa-activity-tile,
+.jzsa-album.jzsa-pseudo-fullscreen .jzsa-activity-tile,
+.jzsa-album:fullscreen .jzsa-activity-tile {
+    display: none !important;
+}
+.jzsa-album[data-interaction-lock="true"] .jzsa-activity {
+    display: none !important;
+}
+/* "hover": shown like the buttons, on hover, focus or tap. */
+.jzsa-activity-hover {
+    opacity: 0;
+}
+.jzsa-gallery-item:hover > .jzsa-activity-hover,
+.jzsa-gallery-item.jzsa-item-touched > .jzsa-activity-hover,
+.jzsa-gallery-album.jzsa-touch-device .jzsa-activity-hover,
+.swiper-slide:hover > .jzsa-activity-hover,
+.swiper-slide.jzsa-slide-touched > .jzsa-activity-hover,
+.jzsa-album:hover > .jzsa-activity-hover,
+.jzsa-album.jzsa-touch-active > .jzsa-activity-hover,
+.jzsa-activity-hover:focus-visible {
+    opacity: 1;
+}
+/* In a gallery caption: part of the caption text. */
+.jzsa-activity-caption {
+    color: inherit !important;
+    font-size: 0.9em;
+    font-weight: inherit;
+    vertical-align: -0.1em;
+}
+.jzsa-activity-caption svg {
+    width: 0.95em;
+    height: 0.95em;
+}
+.jzsa-activity-caption .jzsa-activity-reactions {
+    color: #e0245e;
+}
+.jzsa-activity-caption.jzsa-activity-at-caption-start { margin-right: 0.5em; }
+.jzsa-activity-caption.jzsa-activity-at-caption-end { margin-left: 0.5em; }
+.jzsa-activity-caption.jzsa-activity-hover { opacity: 1; }

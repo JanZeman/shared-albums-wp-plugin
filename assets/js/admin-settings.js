@@ -539,6 +539,7 @@ var JZSA_KNOWN_PARAMS = [
 	'viewer-video-autoplay', 'viewer-video-controls-autohide', 'viewer-video-controls-color',
 	'open', 'download', 'viewer-open', 'viewer-download',
 	'lightbox-open', 'lightbox-download', 'fullscreen-open', 'fullscreen-download',
+	'activity', 'viewer-activity', 'lightbox-activity', 'fullscreen-activity',
 	'fullscreen-background-color', 'fullscreen-controls-color',
 	'fullscreen-corner-radius',
 	'fullscreen-display-max-height', 'fullscreen-display-max-width',
@@ -694,6 +695,11 @@ var JZSA_VALUE_RULES = ( function () {
 		{ type: 'button-target', values: [ 'none', 'album', 'item' ], accept: [ 'photo', 'true', 'false' ] } );
 	add( [ 'download', 'viewer-download', 'lightbox-download', 'fullscreen-download' ],
 		{ type: 'button-target', values: [ 'none', 'item' ], accept: [ 'photo', 'true', 'false' ] } );
+	add( [ 'activity', 'viewer-activity', 'lightbox-activity', 'fullscreen-activity' ],
+		{ type: 'activity', groups: [
+			[ 'bottom-left', 'bottom', 'bottom-right', 'top-left', 'top', 'top-right', 'caption-start', 'caption-end' ],
+			[ 'counts', 'icon' ], [ 'all', 'active' ], [ 'always', 'hover' ]
+		] } );
 	add( [ 'mode' ], { type: 'enum', values: [ 'gallery', 'slider', 'carousel' ] } );
 	add( [ 'order' ], { type: 'enum', values: [ 'album', 'shuffle', 'oldest', 'newest' ], accept: [ 'shuffled' ] } );
 	add( [ 'image-fit', 'fullscreen-image-fit', 'lightbox-image-fit', 'viewer-image-fit' ],
@@ -868,6 +874,39 @@ function jzsaValidateValue( name, rawValue ) {
 		}
 		return 'Parameter "' + name + '" expects one of: ' + rule.values.join( ', ' ) +
 			', optionally followed by "always" and ": tooltip text" - but got "' + value + '".';
+	}
+
+	if ( 'activity' === rule.type ) {
+		// activity: words in any order, at most one per group, optionally
+		// followed by ": tooltip". true/item switch it on, none/false off.
+		var actWords = lower.split( ':' )[ 0 ].trim().split( /\s+/ );
+		var usedGroups = {};
+		var actOk = actWords[ 0 ] !== '';
+		if ( actOk && ( 'none' === actWords[ 0 ] || 'false' === actWords[ 0 ] ) ) {
+			actOk = actWords.length === 1;
+		} else {
+			actWords.forEach( function ( word ) {
+				if ( [ 'true', 'item', 'photo' ].indexOf( word ) !== -1 ) {
+					return;
+				}
+				var groupIndex = -1;
+				rule.groups.forEach( function ( group, index ) {
+					if ( group.indexOf( word ) !== -1 ) {
+						groupIndex = index;
+					}
+				} );
+				if ( groupIndex === -1 || usedGroups[ groupIndex ] ) {
+					actOk = false;
+				}
+				usedGroups[ groupIndex ] = true;
+			} );
+		}
+		if ( actOk ) {
+			return null;
+		}
+		return 'Parameter "' + name + '" expects true or none, or words such as ' +
+			'bottom-left, caption-start, icon, active, hover (one of each kind), ' +
+			'optionally followed by ": tooltip text" - but got "' + value + '".';
 	}
 
 	if ( 'enum' === rule.type ) {

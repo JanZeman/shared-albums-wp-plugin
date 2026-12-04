@@ -146,6 +146,80 @@ class JZSA_Data_Provider {
 	}
 
 	/**
+	 * Fetch the comment and reaction counts of a shared album's items.
+	 *
+	 * Reads the album page again (the album list itself is cached for days,
+	 * these counts change often).
+	 *
+	 * @param string $url Album URL.
+	 * @return array Media ID => array( comments, reactions ); see extract_activity().
+	 */
+	public function fetch_activity( $url ) {
+		$validation = $this->validate_url( $url );
+		if ( ! $validation['valid'] ) {
+			return array();
+		}
+		$response = wp_safe_remote_get(
+			$url,
+			array(
+				'timeout'    => 10,
+				'user-agent' => 'WordPress/' . get_bloginfo( 'version' ) . '; ' . get_bloginfo( 'url' ),
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return array();
+		}
+		$html = wp_remote_retrieve_body( $response );
+		if ( '' === $html ) {
+			return array();
+		}
+
+		return $this->extract_activity( $html . $this->fetch_more_pages( $html ) );
+	}
+
+	/**
+	 * Comment and reaction counts from the album page items.
+	 *
+	 * Each item record ends with [[2],[31,…],…,[22]],2 and, only when somebody
+	 * commented or reacted, one more number before its closing {…}: the number
+	 * of comments. 0 there means reactions but no comments. The page does not
+	 * say how many reactions there are, nor whether a commented item also has
+	 * reactions.
+	 *
+	 * @param string $html Album page HTML (and further pages).
+	 * @return array Media ID => array( comments (int), reactions (int|true|null) ):
+	 *               0 = none, true = some (count unknown), null = unknown.
+	 */
+	public function extract_activity( $html ) {
+		$activity = array();
+		if ( ! preg_match_all( '/\["(AF1Qip[A-Za-z0-9_-]+)",\["https?:\/\/[^"]+googleusercontent\.com/', $html, $matches, PREG_OFFSET_CAPTURE ) ) {
+			return $activity;
+		}
+		$count = count( $matches[1] );
+		for ( $i = 0; $i < $count; $i++ ) {
+			$id = $matches[1][ $i ][0];
+			if ( isset( $activity[ $id ] ) ) {
+				continue;
+			}
+			$start = $matches[0][ $i ][1];
+			$end   = $i + 1 < $count ? $matches[0][ $i + 1 ][1] : min( strlen( $html ), $start + 20000 );
+			$chunk = substr( $html, $start, $end - $start );
+			if ( ! preg_match( '/\[\[\d+\](?:,\[[^\[\]]*\])*\],\d+,(?:(\d+),)?\{/', $chunk, $found ) ) {
+				continue;
+			}
+			if ( ! isset( $found[1] ) || '' === $found[1] ) {
+				$activity[ $id ] = array( 0, 0 );
+			} elseif ( '0' === $found[1] ) {
+				$activity[ $id ] = array( 0, true );
+			} else {
+				$activity[ $id ] = array( (int) $found[1], null );
+			}
+		}
+
+		return $activity;
+	}
+
+	/**
 	 * Maximum number of extra pages fetched after the album page.
 	 *
 	 * @var int

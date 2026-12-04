@@ -47,6 +47,34 @@ class ICloudProviderTest extends TestCase {
 		);
 	}
 
+	public function test_fetch_activity_reads_comment_and_reaction_counts(): void {
+		$GLOBALS['jzsa_test_http_responses'] = array(
+			self::CLOUDKIT_RESOLVE => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( array( 'results' => array( array(
+					'zoneID'                => array( 'zoneName' => 'z' ),
+					'anonymousPublicAccess' => array( 'token' => 'anon+token/1', 'databasePartition' => 'https://p65-ckdatabasews.icloud.com:443' ),
+				) ) ) ),
+			),
+			self::CLOUDKIT_QUERY => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( array( 'records' => array(
+					array( 'recordName' => 'CPLTextCommentForAsset:a1', 'fields' => array( 'itemCount' => array( 'value' => 2 ) ) ),
+					array( 'recordName' => 'CPLReactForAsset:a1', 'fields' => array( 'itemCount' => array( 'value' => 1 ) ) ),
+					array( 'recordName' => 'CPLReactForAsset:b2', 'fields' => array( 'itemCount' => array( 'value' => 4 ) ) ),
+				) ) ),
+			),
+		);
+
+		$activity = $this->provider->fetch_activity( self::CLOUDKIT_ALBUM_URL, array( 'a1', 'b2', 'c3' ) );
+
+		$this->assertSame( array( 'a1' => array( 2, 1 ), 'b2' => array( 0, 4 ) ), $activity );
+		$query = end( $GLOBALS['jzsa_test_http_requests'] );
+		$body  = json_decode( $query['args']['body'], true );
+		$this->assertSame( 'HyperionIndexCountLookup', $body['query']['recordType'] );
+		$this->assertContains( 'CPLTextCommentForAsset:c3', $body['query']['filterBy'][0]['fieldValue']['value'] );
+	}
+
 	public function test_recognizes_icloud_shared_album_urls(): void {
 		$this->assertTrue( JZSA_ICloud_Provider::is_icloud_url( self::ALBUM_URL ) );
 		$this->assertTrue( JZSA_ICloud_Provider::is_icloud_url( 'https://icloud.com/sharedalbum/en-us/#B0aGWZuqDGtB9r' ) );

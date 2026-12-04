@@ -555,6 +555,8 @@ if ( ! function_exists( 'jzsa_get_frontend_i18n_strings' ) ) {
             'openVideoGooglePhotos' => 'Open video in Google Photos',
             'openPhotoICloudPhotos' => 'Open photo in iCloud Photos',
             'openVideoICloudPhotos' => 'Open video in iCloud Photos',
+            'activityGooglePhotos'  => 'View comments and reactions in Google Photos',
+            'activityICloudPhotos'  => 'View comments and reactions in iCloud Photos',
             'openMediaFullscreen'   => 'Open media %d in fullscreen',
             'downloadCurrentMedia'  => 'Download current media',
             'downloadMedia'         => 'Download media %d',

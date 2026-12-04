@@ -736,6 +736,19 @@ class JZSA_Renderer {
 					$attrs[] = sprintf( 'data-%s%s-visibility="always"', $prefix, $name );
 				}
 			}
+			// activity="…": settings as words, so the JS reads them the way they are written.
+			$activity = isset( $config[ $prefix . 'activity' ] ) && is_array( $config[ $prefix . 'activity' ] ) ? $config[ $prefix . 'activity' ] : null;
+			if ( null !== $activity ) {
+				$attrs[] = sprintf(
+					'data-%sactivity="%s"',
+					$prefix,
+					esc_attr( implode( ' ', array( $activity['place'], $activity['show'], $activity['which'], $activity['visibility'] ) ) )
+				);
+				$tooltip = $this->resolve_album_text( array_merge( $config, array( 'jzsa-activity-tooltip' => $activity['tooltip'] ) ), 'jzsa-activity-tooltip' );
+				if ( '' !== $tooltip ) {
+					$attrs[] = sprintf( 'data-%sactivity-tooltip="%s"', $prefix, esc_attr( $tooltip ) );
+				}
+			}
 		}
 		return $attrs;
 	}

@@ -62,6 +62,13 @@ class JZSA_Shared_Albums {
 	const BACKUP_CACHE_TTL = 7 * DAY_IN_SECONDS;
 
 	/**
+	 * Seconds the comment and reaction counts of an album are kept.
+	 *
+	 * @var int
+	 */
+	const ACTIVITY_CACHE_TTL = 10 * MINUTE_IN_SECONDS;
+
+	/**
 	 * Seconds before an iCloud media URL's own expiry (its "e" parameter, about
 	 * 15 minutes after the album was fetched) at which the plugin stops using it.
 	 * Covers clock skew and slow page loads.
@@ -262,6 +269,8 @@ class JZSA_Shared_Albums {
 		add_action( 'wp_ajax_jzsa_refresh_urls', array( $this, 'handle_refresh_urls' ) );
 		add_action( 'wp_ajax_jzsa_media_urls', array( $this, 'handle_media_urls' ) );
 		add_action( 'wp_ajax_nopriv_jzsa_media_urls', array( $this, 'handle_media_urls' ) );
+		add_action( 'wp_ajax_jzsa_activity', array( $this, 'handle_activity' ) );
+		add_action( 'wp_ajax_nopriv_jzsa_activity', array( $this, 'handle_activity' ) );
 		add_action( 'wp_ajax_nopriv_jzsa_refresh_urls', array( $this, 'handle_refresh_urls' ) );
 		add_action( 'wp_ajax_jzsa_shortcode_preview', array( $this, 'handle_shortcode_preview' ) );
 		add_action( 'wp_ajax_jzsa_clear_cache', array( $this, 'handle_clear_cache' ) );
@@ -723,6 +732,7 @@ class JZSA_Shared_Albums {
 			'viewer-open-target'          => array( 'fullscreen-open-target', 'lightbox-open-target' ),
 			'viewer-open-tooltip'         => array( 'fullscreen-open-tooltip', 'lightbox-open-tooltip' ),
 			'viewer-download-tooltip'     => array( 'fullscreen-download-tooltip', 'lightbox-download-tooltip' ),
+			'viewer-activity'             => array( 'fullscreen-activity', 'lightbox-activity' ),
 			'viewer-open-visibility'      => array( 'fullscreen-open-visibility', 'lightbox-open-visibility' ),
 			'viewer-download-visibility'  => array( 'fullscreen-download-visibility', 'lightbox-download-visibility' ),
 			'viewer-slideshow'            => array( 'fullscreen-slideshow', 'lightbox-slideshow' ),
@@ -843,6 +853,7 @@ class JZSA_Shared_Albums {
 			array( 'fullscreen-open-target', 'lightbox-open-target' ),
 			array( 'fullscreen-open-tooltip', 'lightbox-open-tooltip' ),
 			array( 'fullscreen-download-tooltip', 'lightbox-download-tooltip' ),
+			array( 'fullscreen-activity', 'lightbox-activity' ),
 			array( 'fullscreen-open-visibility', 'lightbox-open-visibility' ),
 			array( 'fullscreen-download-visibility', 'lightbox-download-visibility' ),
 			array( 'fullscreen-slideshow', 'lightbox-slideshow' ),
@@ -1015,6 +1026,11 @@ class JZSA_Shared_Albums {
 		$download_tooltip            = isset( $atts['download-tooltip'] ) ? (string) $atts['download-tooltip'] : '';
 		$fullscreen_download_tooltip = isset( $atts['fullscreen-download-tooltip'] ) ? (string) $atts['fullscreen-download-tooltip'] : $download_tooltip;
 		$lightbox_download_tooltip   = isset( $atts['lightbox-download-tooltip'] ) ? (string) $atts['lightbox-download-tooltip'] : $download_tooltip;
+		// activity="<words>: tooltip" (comments and reactions); viewer modes fall back to the inline value.
+		$activity            = isset( $atts['activity'] ) ? self::parse_activity_value( (string) $atts['activity'] ) : null;
+		$fullscreen_activity = isset( $atts['fullscreen-activity'] ) ? self::parse_activity_value( (string) $atts['fullscreen-activity'] ) : $activity;
+		$lightbox_activity   = isset( $atts['lightbox-activity'] ) ? self::parse_activity_value( (string) $atts['lightbox-activity'] ) : $activity;
+
 		// Visibility is the optional second word: open="item always".
 		$open_visibility                = isset( $atts['open-visibility'] ) ? (string) $atts['open-visibility'] : 'hover';
 		$fullscreen_open_visibility     = isset( $atts['fullscreen-open-visibility'] ) ? (string) $atts['fullscreen-open-visibility'] : $open_visibility;
@@ -1120,6 +1136,9 @@ class JZSA_Shared_Albums {
 				'download-tooltip'                => $download_tooltip,
 				'fullscreen-download-tooltip'     => $fullscreen_download_tooltip,
 				'lightbox-download-tooltip'       => $lightbox_download_tooltip,
+				'activity'                        => $activity,
+				'fullscreen-activity'             => $fullscreen_activity,
+				'lightbox-activity'               => $lightbox_activity,
 				'open-visibility'                 => $open_visibility,
 				'fullscreen-open-visibility'      => $fullscreen_open_visibility,
 				'lightbox-open-visibility'        => $lightbox_open_visibility,
@@ -1513,6 +1532,68 @@ class JZSA_Shared_Albums {
 		}
 
 		return $atts;
+	}
+
+	/**
+	 * Words of an activity value, by group. The first word of each group is the default.
+	 *
+	 * @var array
+	 */
+	const ACTIVITY_WORDS = array(
+		'place'      => array( 'bottom-left', 'bottom', 'bottom-right', 'top-left', 'top', 'top-right', 'caption-start', 'caption-end' ),
+		'show'       => array( 'counts', 'icon' ),
+		'which'      => array( 'all', 'active' ),
+		'visibility' => array( 'always', 'hover' ),
+	);
+
+	/**
+	 * Parse an activity value ("bottom-left active: View comments") into its settings.
+	 *
+	 * Words may come in any order, at most one per group; "true" (or "item")
+	 * only switches the control on, which any other word does too. "none" and
+	 * "false" switch it off. Text after the first colon is the tooltip.
+	 *
+	 * @param string $value Raw attribute value.
+	 * @return array|null Settings ( place, show, which, visibility, tooltip ), or null when off or invalid.
+	 */
+	public static function parse_activity_value( $value ) {
+		$tooltip = '';
+		$colon   = strpos( $value, ':' );
+		if ( false !== $colon ) {
+			$tooltip = trim( sanitize_text_field( substr( $value, $colon + 1 ) ) );
+			$value   = substr( $value, 0, $colon );
+		}
+		$words = preg_split( '/\s+/', strtolower( trim( $value ) ), -1, PREG_SPLIT_NO_EMPTY );
+		if ( empty( $words ) || in_array( $words[0], array( 'none', 'false' ), true ) ) {
+			return null;
+		}
+
+		$settings = array();
+		foreach ( $words as $word ) {
+			if ( in_array( $word, array( 'true', 'item', 'photo' ), true ) ) {
+				continue;
+			}
+			$group = null;
+			foreach ( self::ACTIVITY_WORDS as $name => $allowed ) {
+				if ( in_array( $word, $allowed, true ) ) {
+					$group = $name;
+					break;
+				}
+			}
+			if ( null === $group || isset( $settings[ $group ] ) ) {
+				return null;
+			}
+			$settings[ $group ] = $word;
+		}
+
+		foreach ( self::ACTIVITY_WORDS as $name => $allowed ) {
+			if ( ! isset( $settings[ $name ] ) ) {
+				$settings[ $name ] = $allowed[0];
+			}
+		}
+		$settings['tooltip'] = $tooltip;
+
+		return $settings;
 	}
 
 	/**
@@ -3087,6 +3168,49 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
+	 * AJAX: comment and reaction counts of an album's items, for activity="…".
+	 *
+	 * Only for albums this site already shows (in the album cache), so the
+	 * endpoint cannot be used to fetch arbitrary pages. Counts are kept for
+	 * ACTIVITY_CACHE_TTL; they change more often than the album itself.
+	 *
+	 * Answer: { counts: { <item id>: [ comments, reactions ] } }, reactions
+	 * true when some exist but their number is unknown (Google), null when unknown.
+	 */
+	public function handle_activity() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public, read-only. Pages may be cached for longer than a nonce lives.
+		$album_url = isset( $_GET['album'] ) ? esc_url_raw( wp_unslash( $_GET['album'] ) ) : '';
+		nocache_headers();
+
+		$cached = '' === $album_url ? false : get_transient( $this->get_cache_key( $album_url ) );
+		if ( ! is_array( $cached ) && '' !== $album_url ) {
+			$cached = get_transient( $this->get_backup_cache_key( $album_url ) );
+		}
+		if ( ! is_array( $cached ) || empty( $cached['photos'] ) ) {
+			wp_send_json_error( null, 404 );
+		}
+
+		$key    = 'jzsa_activity_' . md5( $album_url );
+		$counts = get_transient( $key );
+		if ( ! is_array( $counts ) ) {
+			if ( JZSA_ICloud_Provider::is_icloud_url( $album_url ) ) {
+				$ids = array();
+				foreach ( $cached['photos'] as $item ) {
+					if ( is_array( $item ) && ! empty( $item['id'] ) ) {
+						$ids[] = (string) $item['id'];
+					}
+				}
+				$counts = $this->icloud_provider->fetch_activity( $album_url, $ids );
+			} else {
+				$counts = $this->provider->fetch_activity( $album_url );
+			}
+			set_transient( $key, $counts, self::ACTIVITY_CACHE_TTL );
+		}
+
+		wp_send_json_success( array( 'counts' => (object) $counts ) );
+	}
+
+	/**
 	 * Answer the current direct media URLs of one album in a single request.
 	 *
 	 * The browser uses them in place of the stable URLs (?jzsa_media=1) for the
@@ -3733,6 +3857,7 @@ class JZSA_Shared_Albums {
 		delete_transient( $this->get_cache_key( $album_url ) );
 		delete_transient( $this->get_backup_cache_key( $album_url ) );
 		delete_transient( 'jzsa_media_' . md5( $album_url ) );
+		delete_transient( 'jzsa_activity_' . md5( $album_url ) );
 		delete_option( $this->get_expiration_key( $album_url ) );
 
 		foreach ( $media_ids as $media_id ) {

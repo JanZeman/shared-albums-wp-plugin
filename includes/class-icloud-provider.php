@@ -95,6 +95,13 @@ class JZSA_ICloud_Provider {
 	const CLOUDKIT_PAGE_SIZE = 200;
 
 	/**
+	 * Items per comment and reaction count query (two count records each).
+	 *
+	 * @var int
+	 */
+	const ACTIVITY_BATCH = 100;
+
+	/**
 	 * Safety cap on records/query pages per album.
 	 *
 	 * @var int
@@ -441,6 +448,91 @@ class JZSA_ICloud_Provider {
 			),
 			'error'         => null,
 		);
+	}
+
+	/**
+	 * Fetch the comment and reaction counts of a shared album's items.
+	 *
+	 * Apple's public album viewer asks for them with one query over count
+	 * records named "CPLTextCommentForAsset:<asset>" and "CPLReactForAsset:<asset>";
+	 * that works with the same anonymous access as the album itself.
+	 *
+	 * @param string $url Album URL.
+	 * @param array  $ids Asset record names (the items' ids).
+	 * @return array Asset id => array( comments, reactions ).
+	 */
+	public function fetch_activity( $url, $ids ) {
+		$short_guid = $this->extract_short_guid( $url );
+		$ids        = array_values( array_filter( array_map( 'strval', (array) $ids ) ) );
+		if ( '' === $short_guid || empty( $ids ) ) {
+			return array();
+		}
+		$resolve_key = 'jzsa_icloud_resolve_' . md5( $short_guid );
+		$album       = get_transient( $resolve_key );
+		if ( ! is_array( $album ) || empty( $album['zoneID'] ) || empty( $album['anonymousPublicAccess']['token'] ) ) {
+			$resolved = $this->post_json(
+				self::CLOUDKIT_RESOLVE_HOST . self::CLOUDKIT_DATABASE . 'public/records/resolve?remapEnums=true',
+				array( 'shortGUIDs' => array( array( 'value' => $short_guid ) ) ),
+				'https://photos.icloud.com'
+			);
+			$album = is_array( $resolved ) && isset( $resolved['results'][0] ) && is_array( $resolved['results'][0] ) ? $resolved['results'][0] : array();
+			if ( empty( $album['zoneID'] ) || empty( $album['anonymousPublicAccess']['token'] ) || empty( $album['anonymousPublicAccess']['databasePartition'] ) ) {
+				return array();
+			}
+		}
+
+		$query_url = rtrim( $album['anonymousPublicAccess']['databasePartition'], '/' ) . self::CLOUDKIT_DATABASE
+			. 'shared/records/query?remapEnums=true&publicAccessAuthToken=' . rawurlencode( $album['anonymousPublicAccess']['token'] );
+		$prefixes  = array(
+			'CPLTextCommentForAsset:' => 0,
+			'CPLReactForAsset:'       => 1,
+		);
+		$activity  = array();
+		foreach ( array_chunk( $ids, self::ACTIVITY_BATCH ) as $batch ) {
+			$keys = array();
+			foreach ( $batch as $id ) {
+				foreach ( array_keys( $prefixes ) as $prefix ) {
+					$keys[] = $prefix . $id;
+				}
+			}
+			$response = $this->post_json(
+				$query_url,
+				array(
+					'query'  => array(
+						'recordType' => 'HyperionIndexCountLookup',
+						'filterBy'   => array(
+							array(
+								'fieldName'  => 'indexCountID',
+								'comparator' => 'IN',
+								'fieldValue' => array(
+									'value' => $keys,
+									'type'  => 'STRING_LIST',
+								),
+							),
+						),
+					),
+					'zoneID' => $album['zoneID'],
+				),
+				'https://photos.icloud.com'
+			);
+			if ( ! is_array( $response ) || empty( $response['records'] ) ) {
+				continue;
+			}
+			foreach ( $response['records'] as $record ) {
+				$name = isset( $record['recordName'] ) ? (string) $record['recordName'] : '';
+				foreach ( $prefixes as $prefix => $slot ) {
+					if ( 0 === strpos( $name, $prefix ) && isset( $record['fields']['itemCount']['value'] ) ) {
+						$id = substr( $name, strlen( $prefix ) );
+						if ( ! isset( $activity[ $id ] ) ) {
+							$activity[ $id ] = array( 0, 0 );
+						}
+						$activity[ $id ][ $slot ] = max( 0, (int) $record['fields']['itemCount']['value'] );
+					}
+				}
+			}
+		}
+
+		return $activity;
 	}
 
 	/**

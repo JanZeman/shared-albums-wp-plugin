@@ -50,6 +50,20 @@ class RendererSliderTest extends TestCase {
         $this->assertStringNotContainsString( 'data-open-target', $html );
     }
 
+    public function test_activity_attributes(): void {
+        $this->assertStringNotContainsString( 'activity', $this->render( [] ) );
+        $html = $this->render( [
+            'album-url'         => 'https://photos.icloud.com/shared/album/044qE5qWPgfYvJqcJscgikmnw',
+            'activity'          => array( 'place' => 'caption-start', 'show' => 'counts', 'which' => 'active', 'visibility' => 'always', 'tooltip' => 'Talk in {source}' ),
+            'lightbox-activity' => array( 'place' => 'top-left', 'show' => 'icon', 'which' => 'all', 'visibility' => 'hover', 'tooltip' => '' ),
+        ] );
+        $this->assertStringContainsString( 'data-activity="caption-start counts active always"', $html );
+        $this->assertStringContainsString( 'data-activity-tooltip="Talk in iCloud Photos"', $html );
+        $this->assertStringContainsString( 'data-lightbox-activity="top-left icon all hover"', $html );
+        $this->assertStringNotContainsString( 'data-lightbox-activity-tooltip', $html );
+        $this->assertStringNotContainsString( 'data-fullscreen-activity', $html );
+    }
+
     public function test_always_visibility_attribute_only_when_always(): void {
         $this->assertStringNotContainsString( '-visibility', $this->render( [ 'open-visibility' => 'hover' ] ) );
         $html = $this->render( [

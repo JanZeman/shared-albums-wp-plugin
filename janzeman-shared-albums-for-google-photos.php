@@ -134,6 +134,8 @@ function jzsa_get_frontend_i18n_strings() {
 		'openVideoGooglePhotos' => __( 'Open video in Google Photos', 'janzeman-shared-albums-for-google-photos' ),
 		'openPhotoICloudPhotos' => __( 'Open photo in iCloud Photos', 'janzeman-shared-albums-for-google-photos' ),
 		'openVideoICloudPhotos' => __( 'Open video in iCloud Photos', 'janzeman-shared-albums-for-google-photos' ),
+		'activityGooglePhotos'  => __( 'View comments and reactions in Google Photos', 'janzeman-shared-albums-for-google-photos' ),
+		'activityICloudPhotos'  => __( 'View comments and reactions in iCloud Photos', 'janzeman-shared-albums-for-google-photos' ),
 		/* translators: %d: one-based media position. */
 		'openMediaFullscreen'   => __( 'Open media %d in fullscreen', 'janzeman-shared-albums-for-google-photos' ),
 		'downloadCurrentMedia'  => __( 'Download current media', 'janzeman-shared-albums-for-google-photos' ),

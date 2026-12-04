@@ -44,6 +44,30 @@ class DataProviderParseTest extends TestCase {
 	// URL validation
 	// -------------------------------------------------------------------------
 
+	public function test_extract_activity_reads_comment_count_and_reactions(): void {
+		$item = static function ( $id, $tail ) {
+			return '["' . $id . '",["https://lh3.googleusercontent.com/pw/x",800,600],1700000000000,"h",0,1700000000000,null,null,null,[[2],[31,0,1],[22]],2,' . $tail . '{"1":[]}],';
+		};
+		$html = $item( 'AF1QipNone', '' ) . $item( 'AF1QipComments', '3,' ) . $item( 'AF1QipReactionOnly', '0,' );
+
+		$this->assertSame(
+			array(
+				'AF1QipNone'         => array( 0, 0 ),
+				'AF1QipComments'     => array( 3, null ),
+				'AF1QipReactionOnly' => array( 0, true ),
+			),
+			$this->provider->extract_activity( $html )
+		);
+	}
+
+	public function test_extract_activity_of_fixture_album_has_every_item_without_activity(): void {
+		$activity = $this->provider->extract_activity( self::$album_html );
+		$this->assertNotEmpty( $activity );
+		foreach ( $activity as $counts ) {
+			$this->assertSame( array( 0, 0 ), $counts );
+		}
+	}
+
 	public function test_validate_url_accepts_valid_full_link(): void {
 		$result = $this->provider->validate_url(
 			'https://photos.google.com/share/AF1QipOg3EA51ATc_YWHyfcffDCzNZFsVTU_uBqSEKFix7LY80DIgH3lMkLwt4QDTHd8EQ?key=RGwySFNhbmhqMFBDbnZNUUtwY0stNy1XV1JRbE9R'

@@ -1742,7 +1742,7 @@
 
     // Helper: Check if click should be ignored (clicked on UI element)
     function shouldIgnoreClick(target) {
-        return $(target).closest('.swiper-button-next, .swiper-button-prev, .swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link, .jzsa-info-link, .swiper-button-download, .swiper-button-play-pause, .swiper-pagination, .plyr__controls, .plyr__control').length > 0;
+        return $(target).closest('.swiper-button-next, .swiper-button-prev, .swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link, .jzsa-info-link, .jzsa-activity, .swiper-button-download, .swiper-button-play-pause, .swiper-pagination, .plyr__controls, .plyr__control').length > 0;
     }
 
     // Helper: Read gallery mode data attributes.
@@ -3529,7 +3529,7 @@
     // Caught at the document in the capture phase, before any album handler, and so
     // also for links inside slides that Swiper cloned (clones carry no listeners).
     document.addEventListener('click', function(e) {
-        var link = e.target && e.target.closest ? e.target.closest('a.jzsa-info-link') : null;
+        var link = e.target && e.target.closest ? e.target.closest('a.jzsa-info-link, a.jzsa-activity') : null;
         if (!link) {
             return;
         }
@@ -4086,6 +4086,244 @@
             var downloadTip = buttonTooltipFor($container, prefix, 'download') || jzsaI18n('downloadCurrentMedia');
             $download.attr('title', downloadTip);
         }
+    }
+
+    // ── ACTIVITY (activity="…"): comment and reaction counts per item ─────────
+    // The counts come from one AJAX request per album (jzsa_activity), so a page
+    // cached for hours still shows fresh counts. Gallery and carousel tiles each get
+    // their own control; slider and viewer get one control for the shown item.
+
+    var _activityRequests = {};
+
+    /**
+     * Activity settings of a context ('', 'lightbox-' or 'fullscreen-'), or null when off.
+     */
+    function activitySettingsFor($container, prefix) {
+        var raw = $container.attr('data-' + prefix + 'activity');
+        if (!raw) {
+            return null;
+        }
+        var words = raw.split(/\s+/);
+        return {
+            place: words[0] || 'bottom-left',
+            show: words[1] || 'counts',
+            which: words[2] || 'all',
+            visibility: words[3] || 'always',
+            tooltip: $container.attr('data-' + prefix + 'activity-tooltip') || ''
+        };
+    }
+
+    function hasAnyActivity($container) {
+        return !!($container.attr('data-activity') || $container.attr('data-lightbox-activity') || $container.attr('data-fullscreen-activity'));
+    }
+
+    /**
+     * Counts of one album: { id: [comments, reactions] }, from one shared request.
+     */
+    function loadActivityCounts(albumUrl) {
+        if (_activityRequests[albumUrl]) {
+            return _activityRequests[albumUrl];
+        }
+        var deferred = $.Deferred();
+        _activityRequests[albumUrl] = deferred.promise();
+        if (!albumUrl || typeof jzsaAjax === 'undefined' || !jzsaAjax.ajaxUrl) {
+            deferred.resolve({});
+            return _activityRequests[albumUrl];
+        }
+        $.ajax({
+            url: jzsaAjax.ajaxUrl,
+            type: 'GET',
+            dataType: 'json',
+            timeout: 20000,
+            data: { action: 'jzsa_activity', album: albumUrl }
+        }).done(function(response) {
+            deferred.resolve(response && response.success && response.data && response.data.counts ? response.data.counts : {});
+        }).fail(function() {
+            deferred.resolve({});
+        });
+        return _activityRequests[albumUrl];
+    }
+
+    var ACTIVITY_COMMENT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+    var ACTIVITY_HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>';
+
+    /**
+     * Markup of one activity control, or '' when it should not show.
+     *
+     * @param {jQuery} $container Album container (for the album URL).
+     * @param {Object} settings   activitySettingsFor() result.
+     * @param {Object} photo      The item.
+     * @param {Object} counts     All counts of the album.
+     * @param {string} classes    Extra classes (where it sits).
+     */
+    function activityControlHtml($container, settings, photo, counts, classes) {
+        if (!settings || !photo || !photo.id) {
+            return '';
+        }
+        var entry = counts && counts[photo.id] ? counts[photo.id] : null;
+        var comments = entry ? (parseInt(entry[0], 10) || 0) : 0;
+        var reactions = entry ? entry[1] : 0;
+        var hasReactions = reactions === true || (typeof reactions === 'number' && reactions > 0);
+        var active = comments > 0 || hasReactions;
+        if (!active && settings.which === 'active') {
+            return '';
+        }
+        var withCounts = settings.show === 'counts';
+        var parts = '';
+        if (comments > 0 || !active) {
+            parts += '<span class="jzsa-activity-comments">' + ACTIVITY_COMMENT_SVG +
+                (withCounts && comments > 0 ? '<span class="jzsa-activity-count">' + comments + '</span>' : '') + '</span>';
+        }
+        if (hasReactions) {
+            parts += '<span class="jzsa-activity-reactions">' + ACTIVITY_HEART_SVG +
+                (withCounts && typeof reactions === 'number' ? '<span class="jzsa-activity-count">' + reactions + '</span>' : '') + '</span>';
+        }
+        var albumUrl = $container.attr('data-album-url') || '';
+        var href = buildItemSourceUrl(albumUrl, photo.id);
+        if (!href) {
+            return '';
+        }
+        var isICloud = /^https?:\/\/(?:www\.|photos\.)?icloud\.com\//i.test(albumUrl);
+        var label = settings.tooltip || jzsaI18n(isICloud ? 'activityICloudPhotos' : 'activityGooglePhotos');
+        return '<a class="jzsa-activity ' + classes + ' jzsa-activity-at-' + settings.place +
+            (settings.visibility === 'hover' ? ' jzsa-activity-hover' : '') +
+            (active ? ' jzsa-activity-active' : ' jzsa-activity-empty') +
+            '" href="' + jzsaEscapeAttr(href) + '" target="_blank" rel="noopener noreferrer" title="' + jzsaEscapeAttr(label) +
+            '" aria-label="' + jzsaEscapeAttr(label) + '">' + parts + '</a>';
+    }
+
+    /**
+     * Gallery and carousel tiles: one control per tile (inline settings only).
+     * Re-applied whenever tiles are (re)built, so paging and progressive loading keep it.
+     */
+    function setupTileActivity($container) {
+        var settings = activitySettingsFor($container, '');
+        if (!settings) {
+            return;
+        }
+        var isGallery = $container.hasClass('jzsa-gallery-album') || ($container.attr('data-mode') || '') === 'gallery';
+        // Only gallery tiles have captions; elsewhere caption places fall back to the default.
+        if (!isGallery && settings.place.indexOf('caption-') === 0) {
+            settings.place = 'bottom-left';
+        }
+        var counts = null;
+        var scheduled = false;
+
+        function decorate() {
+            scheduled = false;
+            if (!counts) {
+                return;
+            }
+            var $tiles = isGallery
+                ? $container.find('.jzsa-gallery-item')
+                : $container.find('.swiper-slide[data-carousel-photo-index]');
+            $tiles.each(function() {
+                var $tile = $(this);
+                var index = isGallery
+                    ? parseInt($tile.find('img[data-index], [data-index]').first().attr('data-index'), 10)
+                    : parseInt($tile.attr('data-carousel-photo-index'), 10);
+                if (isNaN(index)) {
+                    return;
+                }
+                var key = String(index);
+                if ($tile.attr('data-jzsa-activity') === key) {
+                    return;
+                }
+                var photo = getContainerPhoto($container, index);
+                var inCaption = settings.place.indexOf('caption-') === 0;
+                var html = activityControlHtml($container, settings, photo, counts, inCaption ? 'jzsa-activity-caption' : 'jzsa-activity-tile');
+                $tile.attr('data-jzsa-activity', key);
+                if (!inCaption) {
+                    $tile.children('.jzsa-activity').remove();
+                    if (html) {
+                        $tile.append(html);
+                    }
+                    return;
+                }
+                var $cell = $tile.closest('.jzsa-gallery-cell');
+                if (!$cell.length) {
+                    return;
+                }
+                $cell.find('.jzsa-activity').remove();
+                if (!html) {
+                    return;
+                }
+                var $caption = $cell.children('.jzsa-gallery-caption');
+                if (!$caption.length) {
+                    $caption = $('<figcaption class="jzsa-gallery-caption jzsa-activity-only-caption"></figcaption>').appendTo($cell);
+                }
+                if (settings.place === 'caption-start') {
+                    $caption.prepend(html);
+                } else {
+                    $caption.append(html);
+                }
+            });
+        }
+
+        function schedule() {
+            if (!scheduled) {
+                scheduled = true;
+                setTimeout(decorate, 50);
+            }
+        }
+
+        loadActivityCounts($container.attr('data-album-url') || '').done(function(result) {
+            counts = result || {};
+            decorate();
+        });
+        if (typeof MutationObserver !== 'undefined') {
+            new MutationObserver(function(mutations) {
+                for (var i = 0; i < mutations.length; i++) {
+                    var target = mutations[i].target;
+                    if (!target.closest || !target.closest('.jzsa-activity')) {
+                        schedule();
+                        return;
+                    }
+                }
+            }).observe($container[0], { childList: true, subtree: true });
+        }
+    }
+
+    /**
+     * Slider and viewer: one control for the shown item, following slide and viewer changes.
+     */
+    function setupContainerActivity($container, swiper, mode) {
+        if (!hasAnyActivity($container)) {
+            return;
+        }
+        var counts = null;
+
+        function refresh() {
+            $container.children('.jzsa-activity').remove();
+            if (!counts) {
+                return;
+            }
+            var prefix = currentButtonContext($container);
+            // Inline carousel tiles carry their own controls.
+            if (prefix === '' && mode === 'carousel') {
+                return;
+            }
+            var settings = activitySettingsFor($container, prefix);
+            if (!settings) {
+                return;
+            }
+            if (settings.place.indexOf('caption-') === 0) {
+                settings.place = 'bottom-left';
+            }
+            var photo = getContainerPhoto($container, getSwiperPhotoIndex(swiper));
+            var html = activityControlHtml($container, settings, photo, counts, 'jzsa-activity-container');
+            if (html) {
+                $container.append(html);
+            }
+        }
+
+        loadActivityCounts($container.attr('data-album-url') || '').done(function(result) {
+            counts = result || {};
+            refresh();
+        });
+        swiper.on('slideChange', refresh);
+        swiper.on('slideChangeTransitionEnd', refresh);
+        $container.on('jzsa:fullscreen-state', refresh);
     }
 
     /**
@@ -8083,6 +8321,11 @@
                 updateAllInfoBoxes();
             }
 
+            setupContainerActivity($container, swiper, mode);
+            if (mode === 'carousel') {
+                setupTileActivity($container);
+            }
+
             refreshSwiperInfoBottom(swiper);
             swiper.on('slideChange', function() {
                 refreshSwiperInfoBottom(swiper);
@@ -8744,7 +8987,13 @@
             'data-fullscreen-open-visibility',
             'data-download-visibility',
             'data-lightbox-download-visibility',
-            'data-fullscreen-download-visibility'
+            'data-fullscreen-download-visibility',
+            'data-activity',
+            'data-lightbox-activity',
+            'data-fullscreen-activity',
+            'data-activity-tooltip',
+            'data-lightbox-activity-tooltip',
+            'data-fullscreen-activity-tooltip'
         ];
         for (var i = 0; i < forwardAttrs.length; i++) {
             var val = $galleryContainer.attr(forwardAttrs[i]);
@@ -10213,6 +10462,7 @@
         }
         markGalleryInitialized($container);
         applyShuffleOrder($container);
+        setupTileActivity($container);
         var $shell = ensureGalleryShell($container);
         var layout     = readGalleryAttr($container, 'layout') || 'grid';
 

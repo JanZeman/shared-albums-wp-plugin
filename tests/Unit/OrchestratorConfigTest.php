@@ -403,6 +403,21 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertSame( 'hover', $this->config( array( 'open' => 'item always', 'viewer-open' => 'item hover' ) )['lightbox-open-visibility'] );
         $this->assertFalse( $this->config( array( 'open' => 'item sometimes' ) )['show-link-button'] );
 
+        $this->assertNull( $config['activity'] );
+        $this->assertNull( $config['lightbox-activity'] );
+        $on = $this->config( array( 'activity' => 'true' ) );
+        $this->assertSame( array( 'place' => 'bottom-left', 'show' => 'counts', 'which' => 'all', 'visibility' => 'always', 'tooltip' => '' ), $on['activity'] );
+        $this->assertSame( $on['activity'], $on['fullscreen-activity'] );
+        $words = $this->config( array( 'activity' => 'hover active caption-end icon: Join in', 'viewer-activity' => 'top-right' ) );
+        $this->assertEquals( array( 'place' => 'caption-end', 'show' => 'icon', 'which' => 'active', 'visibility' => 'hover', 'tooltip' => 'Join in' ), $words['activity'] );
+        $this->assertSame( 'top-right', $words['lightbox-activity']['place'] );
+        $this->assertSame( 'top-right', $words['fullscreen-activity']['place'] );
+        $this->assertSame( array(), $words['unknown-attributes'] );
+        $this->assertNull( $this->config( array( 'activity' => 'none' ) )['activity'] );
+        $this->assertNull( $this->config( array( 'activity' => 'top bottom' ) )['activity'] );
+        $this->assertNull( $this->config( array( 'activity' => 'sometimes' ) )['activity'] );
+        $this->assertNull( $this->config( array( 'activity' => 'true', 'fullscreen-activity' => 'none' ) )['fullscreen-activity'] );
+
         $this->assertSame( 'grid', $config['gallery-layout'] );
         $this->assertSame( 'ratio', $config['gallery-sizing'] );
         $this->assertSame( 3, $config['gallery-columns'] );
