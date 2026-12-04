@@ -50,6 +50,18 @@ class RendererSliderTest extends TestCase {
         $this->assertStringNotContainsString( 'data-open-target', $html );
     }
 
+    public function test_always_visibility_attribute_only_when_always(): void {
+        $this->assertStringNotContainsString( '-visibility', $this->render( [ 'open-visibility' => 'hover' ] ) );
+        $html = $this->render( [
+            'show-link-button'               => true,
+            'open-visibility'                => 'always',
+            'fullscreen-download-visibility' => 'always',
+        ] );
+        $this->assertStringContainsString( 'data-open-visibility="always"', $html );
+        $this->assertStringContainsString( 'data-fullscreen-download-visibility="always"', $html );
+        $this->assertStringNotContainsString( 'data-download-visibility', $html );
+    }
+
     public function test_download_control_is_kept_for_download_placeholder(): void {
         $this->assertStringNotContainsString( 'swiper-button-download', $this->render( [] ) );
         $html = $this->render( [ 'lightbox-info-top' => '{download-item}Download' ] );

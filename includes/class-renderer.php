@@ -713,7 +713,8 @@ class JZSA_Renderer {
 	}
 
 	/**
-	 * Data attributes for open="item" and the custom open / download tooltips,
+	 * Data attributes for open="item", the custom open / download tooltips and
+	 * the "always" visibility,
 	 * only when set, so existing albums keep their exact markup. Tooltips get
 	 * {source}, {album-title} and {items} resolved here.
 	 *
@@ -730,6 +731,9 @@ class JZSA_Renderer {
 				$text = trim( str_replace( array( '{open-icon}', '{download-icon}' ), '', $this->resolve_album_text( $config, $prefix . $name . '-tooltip' ) ) );
 				if ( '' !== $text ) {
 					$attrs[] = sprintf( 'data-%s%s-tooltip="%s"', $prefix, $name, esc_attr( $text ) );
+				}
+				if ( isset( $config[ $prefix . $name . '-visibility' ] ) && 'always' === $config[ $prefix . $name . '-visibility' ] ) {
+					$attrs[] = sprintf( 'data-%s%s-visibility="always"', $prefix, $name );
 				}
 			}
 		}

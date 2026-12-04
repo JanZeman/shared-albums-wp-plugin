@@ -140,6 +140,7 @@ Contact: support@janzeman.com
 
 = 3.0.27 =
 * Added: open="album" or open="item" and download="item" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip after a colon). "item" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
+* Added: "always" after the open or download value keeps the button visible all the time instead of only on hover or tap, for example open="item always".
 * Added: {open-item}, {open-album} and {download-item} turn an info box, gallery caption or album heading into a link; {open-icon} and {download-icon} add icons.
 * Changed: show-link-button and show-download-button are obsolete but keep working.
 * Added: info-background-color (with viewer-, lightbox- and fullscreen- variants) sets the background of info boxes, the counter and the album title.

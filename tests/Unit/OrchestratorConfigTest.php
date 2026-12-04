@@ -391,6 +391,18 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertFalse( $this->config( array( 'download' => 'album' ) )['show-download-button'] );
         $this->assertSame( array(), $this->config( array( 'open' => 'item', 'viewer-download' => 'item' ) )['unknown-attributes'] );
 
+        $this->assertSame( 'hover', $config['open-visibility'] );
+        $this->assertSame( 'hover', $config['lightbox-download-visibility'] );
+        $always = $this->config( array( 'open' => 'item always: View comments', 'viewer-download' => 'item always' ) );
+        $this->assertSame( 'item', $always['open-target'] );
+        $this->assertSame( 'always', $always['open-visibility'] );
+        $this->assertSame( 'always', $always['lightbox-open-visibility'] );
+        $this->assertSame( 'View comments', $always['open-tooltip'] );
+        $this->assertSame( 'hover', $always['download-visibility'] );
+        $this->assertSame( 'always', $always['fullscreen-download-visibility'] );
+        $this->assertSame( 'hover', $this->config( array( 'open' => 'item always', 'viewer-open' => 'item hover' ) )['lightbox-open-visibility'] );
+        $this->assertFalse( $this->config( array( 'open' => 'item sometimes' ) )['show-link-button'] );
+
         $this->assertSame( 'grid', $config['gallery-layout'] );
         $this->assertSame( 'ratio', $config['gallery-sizing'] );
         $this->assertSame( 3, $config['gallery-columns'] );

@@ -723,6 +723,8 @@ class JZSA_Shared_Albums {
 			'viewer-open-target'          => array( 'fullscreen-open-target', 'lightbox-open-target' ),
 			'viewer-open-tooltip'         => array( 'fullscreen-open-tooltip', 'lightbox-open-tooltip' ),
 			'viewer-download-tooltip'     => array( 'fullscreen-download-tooltip', 'lightbox-download-tooltip' ),
+			'viewer-open-visibility'      => array( 'fullscreen-open-visibility', 'lightbox-open-visibility' ),
+			'viewer-download-visibility'  => array( 'fullscreen-download-visibility', 'lightbox-download-visibility' ),
 			'viewer-slideshow'            => array( 'fullscreen-slideshow', 'lightbox-slideshow' ),
 			'viewer-slideshow-delay'      => array( 'fullscreen-slideshow-delay', 'lightbox-slideshow-delay' ),
 			'viewer-slideshow-autoresume' => array( 'fullscreen-slideshow-autoresume', 'lightbox-slideshow-autoresume' ),
@@ -841,6 +843,8 @@ class JZSA_Shared_Albums {
 			array( 'fullscreen-open-target', 'lightbox-open-target' ),
 			array( 'fullscreen-open-tooltip', 'lightbox-open-tooltip' ),
 			array( 'fullscreen-download-tooltip', 'lightbox-download-tooltip' ),
+			array( 'fullscreen-open-visibility', 'lightbox-open-visibility' ),
+			array( 'fullscreen-download-visibility', 'lightbox-download-visibility' ),
 			array( 'fullscreen-slideshow', 'lightbox-slideshow' ),
 			array( 'fullscreen-slideshow-delay', 'lightbox-slideshow-delay' ),
 			array( 'fullscreen-slideshow-autoresume', 'lightbox-slideshow-autoresume' ),
@@ -1011,6 +1015,13 @@ class JZSA_Shared_Albums {
 		$download_tooltip            = isset( $atts['download-tooltip'] ) ? (string) $atts['download-tooltip'] : '';
 		$fullscreen_download_tooltip = isset( $atts['fullscreen-download-tooltip'] ) ? (string) $atts['fullscreen-download-tooltip'] : $download_tooltip;
 		$lightbox_download_tooltip   = isset( $atts['lightbox-download-tooltip'] ) ? (string) $atts['lightbox-download-tooltip'] : $download_tooltip;
+		// Visibility is the optional second word: open="item always".
+		$open_visibility                = isset( $atts['open-visibility'] ) ? (string) $atts['open-visibility'] : 'hover';
+		$fullscreen_open_visibility     = isset( $atts['fullscreen-open-visibility'] ) ? (string) $atts['fullscreen-open-visibility'] : $open_visibility;
+		$lightbox_open_visibility       = isset( $atts['lightbox-open-visibility'] ) ? (string) $atts['lightbox-open-visibility'] : $open_visibility;
+		$download_visibility            = isset( $atts['download-visibility'] ) ? (string) $atts['download-visibility'] : 'hover';
+		$fullscreen_download_visibility = isset( $atts['fullscreen-download-visibility'] ) ? (string) $atts['fullscreen-download-visibility'] : $download_visibility;
+		$lightbox_download_visibility   = isset( $atts['lightbox-download-visibility'] ) ? (string) $atts['lightbox-download-visibility'] : $download_visibility;
 
 		$fullscreen_controls_color = $this->has_non_empty_attribute( $atts, 'fullscreen-controls-color' ) ? $this->parse_color( $atts, 'fullscreen-controls-color', '' ) : $controls_color;
 		$lightbox_controls_color   = $this->has_non_empty_attribute( $atts, 'lightbox-controls-color' )   ? $this->parse_color( $atts, 'lightbox-controls-color', '' )   : $controls_color;
@@ -1109,6 +1120,12 @@ class JZSA_Shared_Albums {
 				'download-tooltip'                => $download_tooltip,
 				'fullscreen-download-tooltip'     => $fullscreen_download_tooltip,
 				'lightbox-download-tooltip'       => $lightbox_download_tooltip,
+				'open-visibility'                 => $open_visibility,
+				'fullscreen-open-visibility'      => $fullscreen_open_visibility,
+				'lightbox-open-visibility'        => $lightbox_open_visibility,
+				'download-visibility'             => $download_visibility,
+				'fullscreen-download-visibility'  => $fullscreen_download_visibility,
+				'lightbox-download-visibility'    => $lightbox_download_visibility,
 				'download-size-warning' => $this->parse_download_warning_size_mb( $atts ),
 
 				// Lightbox: an alternative to native fullscreen. Instead of the browser
@@ -1463,7 +1480,9 @@ class JZSA_Shared_Albums {
 	 *
 	 * Values: "none", "album" or "item" for open; "none" or "item" for download.
 	 * "photo" means "item", "true" means the default target and "false" means
-	 * "none". Text after the first colon is the tooltip: open="item: Comments".
+	 * "none". An optional second word sets the visibility: "hover" (default,
+	 * shown on hover or tap) or "always" (always shown). Text after the first
+	 * colon is the tooltip: open="item always: Comments".
 	 * A new name wins over its older show-* counterpart when both are set.
 	 *
 	 * @param array $atts Shortcode attributes.
@@ -1484,6 +1503,9 @@ class JZSA_Shared_Albums {
 				if ( 'open' === $name && 'none' !== $parsed['target'] ) {
 					$atts[ $prefix . 'open-target' ] = $parsed['target'];
 				}
+				if ( '' !== $parsed['visibility'] ) {
+					$atts[ $prefix . $name . '-visibility' ] = $parsed['visibility'];
+				}
 				if ( '' !== $parsed['tooltip'] ) {
 					$atts[ $prefix . $name . '-tooltip' ] = $parsed['tooltip'];
 				}
@@ -1497,8 +1519,8 @@ class JZSA_Shared_Albums {
 	 * Parse one open / download value into its target and tooltip.
 	 *
 	 * @param string $name  'open' or 'download'.
-	 * @param string $value Raw attribute value, e.g. "item: View comments".
-	 * @return array|null array( 'target' => 'none'|'album'|'item', 'tooltip' => string ), or null when invalid.
+	 * @param string $value Raw attribute value, e.g. "item always: View comments".
+	 * @return array|null array( 'target' => 'none'|'album'|'item', 'visibility' => ''|'hover'|'always', 'tooltip' => string ), or null when invalid.
 	 */
 	public static function parse_open_download_value( $name, $value ) {
 		$tooltip = '';
@@ -1507,7 +1529,18 @@ class JZSA_Shared_Albums {
 			$tooltip = trim( sanitize_text_field( substr( $value, $colon + 1 ) ) );
 			$value   = substr( $value, 0, $colon );
 		}
-		$value = strtolower( trim( $value ) );
+		$words      = preg_split( '/\s+/', strtolower( trim( $value ) ) );
+		$value      = (string) $words[0];
+		$visibility = '';
+		if ( count( $words ) > 2 ) {
+			return null;
+		}
+		if ( 2 === count( $words ) ) {
+			if ( ! in_array( $words[1], array( 'hover', 'always' ), true ) ) {
+				return null;
+			}
+			$visibility = $words[1];
+		}
 
 		$aliases = array(
 			'photo' => 'item',
@@ -1524,8 +1557,9 @@ class JZSA_Shared_Albums {
 		}
 
 		return array(
-			'target'  => $value,
-			'tooltip' => $tooltip,
+			'target'     => $value,
+			'visibility' => $visibility,
+			'tooltip'    => $tooltip,
 		);
 	}
 

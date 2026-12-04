@@ -8738,7 +8738,13 @@
             'data-fullscreen-open-tooltip',
             'data-download-tooltip',
             'data-lightbox-download-tooltip',
-            'data-fullscreen-download-tooltip'
+            'data-fullscreen-download-tooltip',
+            'data-open-visibility',
+            'data-lightbox-open-visibility',
+            'data-fullscreen-open-visibility',
+            'data-download-visibility',
+            'data-lightbox-download-visibility',
+            'data-fullscreen-download-visibility'
         ];
         for (var i = 0; i < forwardAttrs.length; i++) {
             var val = $galleryContainer.attr(forwardAttrs[i]);

@@ -858,13 +858,16 @@ function jzsaValidateValue( name, rawValue ) {
 	}
 
 	if ( 'button-target' === rule.type ) {
-		// open / download: a target, optionally followed by ": tooltip".
-		var target = lower.split( ':' )[ 0 ].trim();
-		if ( rule.values.indexOf( target ) !== -1 || rule.accept.indexOf( target ) !== -1 ) {
+		// open / download: a target, an optional visibility (hover or always),
+		// optionally followed by ": tooltip".
+		var words = lower.split( ':' )[ 0 ].trim().split( /\s+/ );
+		var target = words[ 0 ];
+		var visibilityOk = words.length === 1 || ( words.length === 2 && [ 'hover', 'always' ].indexOf( words[ 1 ] ) !== -1 );
+		if ( visibilityOk && ( rule.values.indexOf( target ) !== -1 || rule.accept.indexOf( target ) !== -1 ) ) {
 			return null;
 		}
 		return 'Parameter "' + name + '" expects one of: ' + rule.values.join( ', ' ) +
-			', optionally followed by ": tooltip text" - but got "' + value + '".';
+			', optionally followed by "always" and ": tooltip text" - but got "' + value + '".';
 	}
 
 	if ( 'enum' === rule.type ) {

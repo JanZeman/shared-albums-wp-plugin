@@ -3960,3 +3960,24 @@ html.jzsa-lightbox-open body {
 .jzsa-album-heading .jzsa-info-link:focus-visible {
     text-decoration: underline !important;
 }
+
+/* open / download visibility "always" (open="item always"): the button stays
+   visible instead of appearing on hover or tap. Inline: slider/carousel buttons,
+   carousel slide buttons and gallery tile buttons. Viewer: lightbox and fullscreen. */
+.jzsa-album.jzsa-loaded[data-open-visibility="always"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen):not(.jzsa-lightbox-active) > .swiper-button-external-link,
+.jzsa-album.jzsa-loaded[data-download-visibility="always"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen):not(.jzsa-lightbox-active) > .swiper-button-download,
+.jzsa-album[data-open-visibility="always"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen):not(.jzsa-lightbox-active) > .swiper-wrapper > .swiper-slide .jzsa-carousel-slide-overlay-btn.swiper-button-external-link,
+.jzsa-album[data-download-visibility="always"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen):not(.jzsa-lightbox-active) > .swiper-wrapper > .swiper-slide .jzsa-carousel-slide-overlay-btn.swiper-button-download:not(.jzsa-download-proxy),
+.jzsa-gallery-album[data-open-visibility="always"] .jzsa-gallery-item .jzsa-gallery-thumb-link-btn,
+.jzsa-gallery-album[data-download-visibility="always"] .jzsa-gallery-item .jzsa-gallery-thumb-download-btn:not(.jzsa-download-proxy),
+.jzsa-album.jzsa-loaded.jzsa-lightbox-active[data-lightbox-open-visibility="always"] > .swiper-button-external-link,
+.jzsa-album.jzsa-loaded.jzsa-lightbox-active[data-lightbox-download-visibility="always"] > .swiper-button-download,
+.jzsa-album.jzsa-loaded.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-open-visibility="always"] > .swiper-button-external-link,
+.jzsa-album.jzsa-loaded.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-download-visibility="always"] > .swiper-button-download,
+.jzsa-album.jzsa-loaded.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-open-visibility="always"] > .swiper-button-external-link,
+.jzsa-album.jzsa-loaded.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-download-visibility="always"] > .swiper-button-download {
+    opacity: var(--jzsa-controls-visible-opacity) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    animation: none !important;
+}
