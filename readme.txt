@@ -139,22 +139,12 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.0.29 =
-* Added: open="album" or open="this" and download="this" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip, for example open="{this}View comments in {source}"). "this" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
-* Added: the {always} token keeps the open or download button visible all the time instead of only on hover or tap, for example open="{this}{always}".
-* Added: activity="true" shows the number of comments and reactions on each photo, with a link to the photo in Google Photos or iCloud. It can sit in a corner of the photo or next to the gallery caption, for example activity="{caption-start}{active}". Off by default.
-* Added: {open-item}, {open-album} and {download-item} turn an info box, gallery caption or album heading into a link; {open-icon} and {download-icon} add icons.
-* Changed: show-link-button and show-download-button are obsolete but keep working.
-* Added: administrators see a notice on the page when an open, download or activity value is not valid, or when a token is written into a text where it does not work.
-* Added: settings of a text can be written into the text as tokens, for example info-bottom="{left}{no-halo}{date}" or album-link="{top}{right}Open album in {source}". They also work per viewer, and {wrap} wraps a single box. A single setting needs no braces, for example activity="caption-start".
-* Changed: the per-box parameters such as info-top-text-align, info-bottom-halo-effect, gallery-caption-gap or album-link-position are obsolete but keep working.
-* Added: info-background-color (with viewer-, lightbox- and fullscreen- variants) sets the background of info boxes, the counter and the album title.
-* Changed: info boxes, the counter and the album title now have a darker background (50% black) and fully opaque text, so they stay readable on light photos. For a lighter background, set for example info-background-color="rgba(0, 0, 0, 0.35)".
-* Changed: the dark halo around info text (info-halo-effect) is now off by default, because the darker background makes it unnecessary; it stays on when info-background-color is transparent. Set info-halo-effect="true" to keep it.
-* Changed: edited iCloud captions and album titles now appear within about 15 minutes, like added or removed photos, instead of after album-cache-refresh.
-* Fixed: edited Google Photos descriptions could take up to 30 days to appear; they now refresh with the album (album-cache-refresh).
-* Changed: iCloud videos can now be moved forward and back on the progress bar. Google Photos does not allow this, so there the bar only shows the position, with a tooltip saying so.
-* Changed: the video length in the corner of a gallery tile (gallery-video-inline="false") now sits in the same pill as the info boxes and follows info-background-color and info-font-color, instead of plain white text.
-* Fixed: album-heading="true" and album-link="true" showed the word "true"; they now show the album title and "Open album in {source}".
+* New: activity="true" shows the number of comments and reactions on each photo, linking to the photo in Google Photos or iCloud. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
+* New: open and download buttons can link to the shown photo (open="this"), and info boxes can become links ({open-item}).
+* New: settings of a text can be written into the text, for example info-bottom="{left}{date}". The old per-box parameters keep working.
+* New: info-background-color. iCloud videos can now be moved forward and back on the progress bar.
+* Changed: info boxes, the counter and the video length on gallery tiles now share one look with a darker background (50% black); the text halo is off by default. Set info-background-color="rgba(0, 0, 0, 0.35)" or info-halo-effect="true" for the old look.
+* Fixed: edited captions and album titles now show up much sooner (iCloud within about 15 minutes, Google with the album refresh).
 
 = 3.0.26 =
 * Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
@@ -422,7 +412,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.0.29 =
-New open and download buttons can link to the shown photo, photos can show their comments and reactions, info boxes can become links, and box settings can be written as tokens in the text. Info boxes now have a darker background for readability.
+Photos can show their comments and reactions, buttons and info boxes can link to the shown photo. Info boxes and the video length on tiles get a darker background.
 
 = 3.0.26 =
 iCloud galleries now follow the order of the iCloud album (most recently added first), plus a keyboard fix for the lightbox.
