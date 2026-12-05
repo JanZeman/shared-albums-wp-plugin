@@ -3504,14 +3504,18 @@ html.jzsa-lightbox-open body {
 .jzsa-gallery-video-duration {
     position: absolute;
     right: 8px;
-    bottom: 6px;
+    bottom: 8px;
     z-index: 2;
-    color: #fff;
-    font-size: 12px;
+    /* The same pill as the info boxes and the activity counts. */
+    padding: 4px 10px;
+    border-radius: var(--jzsa-controls-pill-radius);
+    background: var(--jzsa-info-background-color, rgba(0, 0, 0, 0.5));
+    color: var(--jzsa-info-font-color, var(--jzsa-controls-color, #fff));
+    font-family: var(--jzsa-info-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+    font-size: var(--jzsa-info-font-size, 12px);
     font-weight: 600;
-    line-height: 1;
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
-    text-shadow: 0 0 3px rgba(0, 0, 0, 0.6), 0 1px 2px rgba(0, 0, 0, 0.5);
     pointer-events: none;
 }
 
@@ -4192,11 +4196,11 @@ html.jzsa-lightbox-open body {
     text-decoration: none !important;
     /* The pill is a link: themes style every link (Elementor's global link
        typography, for example), so its type is pinned here. */
-    font-family: inherit !important;
-    font-size: 13px !important;
+    font-family: var(--jzsa-info-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif) !important;
+    font-size: var(--jzsa-info-font-size, 12px) !important;
     font-weight: 600 !important;
     font-style: normal !important;
-    line-height: 1 !important;
+    line-height: 1.5 !important;
     letter-spacing: normal !important;
     text-transform: none !important;
     white-space: nowrap;
@@ -4208,8 +4212,8 @@ html.jzsa-lightbox-open body {
     gap: 3px;
 }
 .jzsa-activity svg {
-    width: 15px;
-    height: 15px;
+    width: 1.25em;
+    height: 1.25em;
     flex: none;
 }
 .jzsa-activity .jzsa-activity-reactions {
@@ -4219,8 +4223,12 @@ html.jzsa-lightbox-open body {
 .jzsa-activity-container {
     position: absolute;
     z-index: 15;
-    padding: 4px 9px;
-    border-radius: 999px;
+    /* The same pill as the info boxes and the video length of a tile,
+       the same height with or without counts. */
+    box-sizing: border-box;
+    min-height: calc(1.5em + 8px);
+    padding: 4px 10px;
+    border-radius: var(--jzsa-controls-pill-radius);
     background: var(--jzsa-info-background-color, rgba(0, 0, 0, 0.5));
     transition: opacity var(--jzsa-controls-fade-duration, 0.2s) ease;
 }
@@ -4241,6 +4249,7 @@ html.jzsa-lightbox-open body {
 .jzsa-album.jzsa-video-active > .jzsa-activity-container[class*="jzsa-activity-at-bottom"] { bottom: 64px; }
 .jzsa-gallery-item:has(.plyr:not(.plyr--stopped)) > .jzsa-activity-tile[class*="jzsa-activity-at-bottom"],
 .swiper-slide:has(.plyr:not(.plyr--stopped)) > .jzsa-activity-tile[class*="jzsa-activity-at-bottom"] { bottom: 48px; }
+.jzsa-gallery-item:has(.jzsa-gallery-video-duration:not(:empty)) > .jzsa-activity-at-bottom-right { bottom: 42px; }
 .jzsa-gallery-item:has(.jzsa-video-duration) > .jzsa-activity-at-bottom-right,
 .swiper-slide:has(.jzsa-video-duration) > .jzsa-activity-at-bottom-right { bottom: 40px; }
 .jzsa-gallery-item:has(> .jzsa-info-bottom) > .jzsa-activity-tile[class*="jzsa-activity-at-bottom"],

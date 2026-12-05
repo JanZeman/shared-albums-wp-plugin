@@ -132,7 +132,7 @@ function jzsa_get_frontend_i18n_strings() {
 		'openAlbumICloudPhotos' => __( 'Open album in iCloud Photos', 'janzeman-shared-albums-for-google-photos' ),
 		'openPhotoGooglePhotos' => __( 'Open photo in Google Photos', 'janzeman-shared-albums-for-google-photos' ),
 		'openVideoGooglePhotos' => __( 'Open video in Google Photos', 'janzeman-shared-albums-for-google-photos' ),
-		'videoNoSeekGooglePhotos' => __( 'Google Photos does not allow jumping within a video here. Use restart to play it from the start.', 'janzeman-shared-albums-for-google-photos' ),
+		'videoNoSeekGooglePhotos' => __( 'Seeking is not available for Google Photos videos', 'janzeman-shared-albums-for-google-photos' ),
 		'openPhotoICloudPhotos' => __( 'Open photo in iCloud Photos', 'janzeman-shared-albums-for-google-photos' ),
 		'openVideoICloudPhotos' => __( 'Open video in iCloud Photos', 'janzeman-shared-albums-for-google-photos' ),
 		'activityGooglePhotos'  => __( 'View comments and reactions in Google Photos', 'janzeman-shared-albums-for-google-photos' ),

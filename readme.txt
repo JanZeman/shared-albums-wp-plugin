@@ -152,7 +152,8 @@ Contact: support@janzeman.com
 * Changed: the dark halo around info text (info-halo-effect) is now off by default, because the darker background makes it unnecessary; it stays on when info-background-color is transparent. Set info-halo-effect="true" to keep it.
 * Changed: edited iCloud captions and album titles now appear within about 15 minutes, like added or removed photos, instead of after album-cache-refresh.
 * Fixed: edited Google Photos descriptions could take up to 30 days to appear; they now refresh with the album (album-cache-refresh).
-* Changed: iCloud videos can now be moved forward and back on the progress bar. Google Photos does not allow this, so there the bar only shows the position, with a tooltip saying why.
+* Changed: iCloud videos can now be moved forward and back on the progress bar. Google Photos does not allow this, so there the bar only shows the position, with a tooltip saying so.
+* Changed: the video length in the corner of a gallery tile (gallery-video-inline="false") now sits in the same pill as the info boxes and follows info-background-color and info-font-color, instead of plain white text.
 
 = 3.0.26 =
 * Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
