@@ -149,6 +149,7 @@ Contact: support@janzeman.com
 * Added: info-background-color (with viewer-, lightbox- and fullscreen- variants) sets the background of info boxes, the counter and the album title.
 * Changed: info boxes, the counter and the album title now have a darker background (50% black) and fully opaque text, so they stay readable on light photos. For a lighter background, set for example info-background-color="rgba(0, 0, 0, 0.35)".
 * Changed: the dark halo around info text (info-halo-effect) is now off by default, because the darker background makes it unnecessary; it stays on when info-background-color is transparent. Set info-halo-effect="true" to keep it.
+* Changed: edited iCloud captions and album titles now appear within about 15 minutes, like added or removed photos, instead of after album-cache-refresh.
 
 = 3.0.26 =
 * Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).

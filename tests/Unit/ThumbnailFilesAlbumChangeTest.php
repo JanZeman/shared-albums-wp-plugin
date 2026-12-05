@@ -247,4 +247,68 @@ class ThumbnailFilesAlbumChangeTest extends TestCase {
 		$this->assertSame( array( 'other_plugin_hook' ), array_column( $GLOBALS['jzsa_test_scheduled'], 'hook' ) );
 		$this->assertSame( '1', $GLOBALS['jzsa_test_options'][ JZSA_Thumbnail_Files::ENABLED_OPTION ] );
 	}
+
+	/** Cache the album as iCloud has it now, optionally changed first, and renew its Apple links. */
+	private function renew_links_with_cached( callable $change = null ): void {
+		$items  = $this->icloud_items();
+		$cached = array(
+			'title'  => ( new JZSA_ICloud_Provider() )->fetch_album( self::ALBUM )['data']['title'],
+			'photos' => $items,
+		);
+		$GLOBALS['jzsa_test_http_requests'] = array();
+		if ( $change ) {
+			$cached = $change( $cached );
+		}
+		$GLOBALS['jzsa_test_transients'][ 'jzsa_album_' . md5( self::ALBUM ) ]        = $cached;
+		$GLOBALS['jzsa_test_transients'][ 'jzsa_backup_album_' . md5( self::ALBUM ) ] = $cached;
+
+		( new JZSA_Shared_Albums( JZSA_PLUGIN_FILE ) )->resolve_media_url( self::ALBUM, 'A1', 'JPEGThumb' );
+	}
+
+	public function test_fixture_album_has_captions(): void {
+		$this->assertNotSame( '', (string) ( $this->icloud_items()[0]['description'] ?? '' ) );
+	}
+
+	public function test_unchanged_album_keeps_its_cache(): void {
+		$this->renew_links_with_cached();
+
+		$this->assertArrayHasKey( 'jzsa_album_' . md5( self::ALBUM ), $GLOBALS['jzsa_test_transients'] );
+		$this->assertSame( array(), $this->purged_pages() );
+	}
+
+	public function test_caption_edited_in_icloud_clears_the_album_and_page_cache(): void {
+		$this->renew_links_with_cached(
+			static function ( $cached ) {
+				$cached['photos'][0]['description'] = 'Old caption';
+				return $cached;
+			}
+		);
+
+		$this->assertArrayNotHasKey( 'jzsa_album_' . md5( self::ALBUM ), $GLOBALS['jzsa_test_transients'] );
+		$this->assertArrayHasKey( 'jzsa_backup_album_' . md5( self::ALBUM ), $GLOBALS['jzsa_test_transients'] );
+		$this->assertSame( array( array( self::PAGE_ID ) ), $this->purged_pages() );
+	}
+
+	public function test_album_title_edited_in_icloud_clears_the_album_cache(): void {
+		$this->renew_links_with_cached(
+			static function ( $cached ) {
+				$cached['title'] = 'Old title';
+				return $cached;
+			}
+		);
+
+		$this->assertArrayNotHasKey( 'jzsa_album_' . md5( self::ALBUM ), $GLOBALS['jzsa_test_transients'] );
+	}
+
+	public function test_captions_are_not_compared_when_apple_did_not_return_them(): void {
+		$items                         = $this->icloud_items();
+		$cached                        = array( 'photos' => $items );
+		$cached['photos'][0]['description'] = 'Old caption';
+		$GLOBALS['jzsa_test_transients'][ 'jzsa_album_' . md5( self::ALBUM ) ] = $cached;
+
+		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
+		$drop         = ( new ReflectionClass( $orchestrator ) )->getMethod( 'drop_album_cache_if_changed' );
+		$this->assertFalse( $drop->invoke( $orchestrator, self::ALBUM, array( 'photos' => $items, 'title' => 'Other', 'has_captions' => false ) ) );
+		$this->assertArrayHasKey( 'jzsa_album_' . md5( self::ALBUM ), $GLOBALS['jzsa_test_transients'] );
+	}
 }
