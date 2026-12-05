@@ -2,7 +2,8 @@
 /**
  * Tests for the {token} syntax of open, download and activity values:
  * settings are written as tokens anywhere in the value, other braces such
- * as {source} stay in the tooltip text, and a bare single word still works.
+ * as {source} or {item} stay in the tooltip text, and when the whole value
+ * is a single setting word the braces may be left out.
  */
 
 use PHPUnit\Framework\TestCase;
@@ -21,59 +22,74 @@ class SettingTokensTest extends TestCase {
 		return JZSA_Shared_Albums::parse_activity_value( $value );
 	}
 
-	public function test_bare_open_words_keep_working(): void {
+	public function test_bare_open_words(): void {
 		$this->assertSame( array( 'target' => 'album', 'visibility' => '', 'tooltip' => '' ), $this->open( 'album' ) );
-		$this->assertSame( 'item', $this->open( 'item' )['target'] );
-		$this->assertSame( 'item', $this->open( 'photo' )['target'] );
-		$this->assertSame( 'item', $this->open( ' Item ' )['target'] );
+		$this->assertSame( 'item', $this->open( 'this' )['target'] );
+		$this->assertSame( 'item', $this->open( ' This ' )['target'] );
 		$this->assertSame( 'album', $this->open( 'true' )['target'] );
 		$this->assertSame( 'none', $this->open( 'false' )['target'] );
 		$this->assertSame( 'none', $this->open( 'none' )['target'] );
 	}
 
-	public function test_bare_download_words_keep_working(): void {
-		$this->assertSame( 'item', $this->download( 'item' )['target'] );
+	public function test_bare_download_words(): void {
+		$this->assertSame( 'item', $this->download( 'this' )['target'] );
 		$this->assertSame( 'item', $this->download( 'true' )['target'] );
-		$this->assertSame( 'item', $this->download( 'photo' )['target'] );
 		$this->assertSame( 'none', $this->download( 'false' )['target'] );
 		$this->assertNull( $this->download( 'album' ) );
+	}
+
+	public function test_item_and_photo_are_no_targets(): void {
+		// {item} is the placeholder of the item number, so it is no setting.
+		$this->assertNull( $this->open( 'item' ) );
+		$this->assertNull( $this->open( '{item}' ) );
+		$this->assertNull( $this->open( 'photo' ) );
+		$this->assertNull( $this->download( 'item' ) );
+		$this->assertNull( $this->download( 'photo' ) );
 	}
 
 	public function test_open_tokens_with_tooltip(): void {
 		$this->assertSame(
 			array( 'target' => 'item', 'visibility' => 'always', 'tooltip' => 'View comments in {source}' ),
-			$this->open( '{item}{always}View comments in {source}' )
+			$this->open( '{this}{always}View comments in {source}' )
 		);
 		$this->assertSame(
 			array( 'target' => 'album', 'visibility' => 'hover', 'tooltip' => 'Whole album' ),
 			$this->open( 'Whole album {hover}{album}' )
 		);
-		$this->assertSame( 'item', $this->open( '{ ITEM }' )['target'] );
-		$this->assertSame( '', $this->open( '{item}' )['tooltip'] );
-		$this->assertSame( 'Open {open-icon} here', $this->open( '{item}Open {open-icon} here' )['tooltip'] );
+		$this->assertSame( 'item', $this->open( '{ THIS }' )['target'] );
+		$this->assertSame( '', $this->open( '{this}' )['tooltip'] );
+		$this->assertSame( 'Open {open-icon} here', $this->open( '{this}Open {open-icon} here' )['tooltip'] );
+	}
+
+	public function test_item_placeholder_stays_in_the_tooltip(): void {
+		$this->assertSame(
+			array( 'target' => 'item', 'visibility' => '', 'tooltip' => 'Photo {item} of {items} in {source}' ),
+			$this->open( '{this}Photo {item} of {items} in {source}' )
+		);
 	}
 
 	public function test_download_tokens_with_tooltip(): void {
 		$this->assertSame(
 			array( 'target' => 'item', 'visibility' => 'always', 'tooltip' => 'Save in full size' ),
-			$this->download( '{item}{always}Save in full size' )
+			$this->download( '{this}{always}Save in full size' )
 		);
 		$this->assertNull( $this->download( '{album}' ) );
 	}
 
 	public function test_invalid_open_values(): void {
 		$this->assertNull( $this->open( '' ) );
-		$this->assertNull( $this->open( 'item always' ) );
-		$this->assertNull( $this->open( 'item: View comments' ) );
+		$this->assertNull( $this->open( 'this always' ) );
+		$this->assertNull( $this->open( 'this: View comments' ) );
 		$this->assertNull( $this->open( 'View comments' ) );
+		$this->assertNull( $this->open( 'always' ) );
 		$this->assertNull( $this->open( '{always}View comments' ) );
-		$this->assertNull( $this->open( '{item}{album}' ) );
-		$this->assertNull( $this->open( '{item}{always}{hover}' ) );
+		$this->assertNull( $this->open( '{this}{album}' ) );
+		$this->assertNull( $this->open( '{this}{always}{hover}' ) );
 		$this->assertNull( $this->open( '{source}' ) );
 	}
 
 	public function test_tooltip_is_sanitized(): void {
-		$this->assertSame( 'Hi there', $this->open( '{item}<b>Hi</b> there' )['tooltip'] );
+		$this->assertSame( 'Hi there', $this->open( '{this}<b>Hi</b> there' )['tooltip'] );
 	}
 
 	public function test_bare_activity_words(): void {
@@ -84,6 +100,16 @@ class SettingTokensTest extends TestCase {
 		$this->assertNull( $this->activity( 'none' ) );
 		$this->assertNull( $this->activity( 'false' ) );
 		$this->assertNull( $this->activity( '' ) );
+	}
+
+	public function test_any_single_activity_word_works_without_braces(): void {
+		foreach ( JZSA_Shared_Albums::ACTIVITY_WORDS as $group => $words ) {
+			foreach ( $words as $word ) {
+				$this->assertSame( $word, $this->activity( $word )[ $group ], $word );
+				$this->assertSame( $word, $this->activity( ' ' . strtoupper( $word ) . ' ' )[ $group ], $word );
+			}
+		}
+		$this->assertEquals( $this->activity( '{caption-start}' ), $this->activity( 'caption-start' ) );
 	}
 
 	public function test_activity_tokens_in_any_order(): void {
@@ -104,8 +130,9 @@ class SettingTokensTest extends TestCase {
 	}
 
 	public function test_invalid_activity_values(): void {
-		$this->assertNull( $this->activity( 'caption-start' ) );
+		// Two words or a word with text need braces.
 		$this->assertNull( $this->activity( 'caption-start active' ) );
+		$this->assertNull( $this->activity( 'caption-start Join in' ) );
 		$this->assertNull( $this->activity( 'top: tooltip' ) );
 		$this->assertNull( $this->activity( '{top}{bottom}' ) );
 		$this->assertNull( $this->activity( '{icon}{counts}' ) );
@@ -114,9 +141,18 @@ class SettingTokensTest extends TestCase {
 		$this->assertNull( $this->activity( 'Just text' ) );
 	}
 
+	public function test_activity_validity_tells_off_from_invalid(): void {
+		foreach ( array( '', 'none', 'false', '{none}', 'NONE', 'true', 'caption-start', '{top}{active}Join' ) as $valid ) {
+			$this->assertTrue( JZSA_Shared_Albums::is_valid_activity_value( $valid ), $valid );
+		}
+		foreach ( array( 'caption-start active', '{top}{bottom}', '{top}{none}', 'Just text', 'item' ) as $invalid ) {
+			$this->assertFalse( JZSA_Shared_Albums::is_valid_activity_value( $invalid ), $invalid );
+		}
+	}
+
 	public function test_unknown_braces_stay_text(): void {
-		$split = JZSA_Shared_Albums::split_setting_tokens( '{item} {date} at {source}', array( 'item' ), array() );
-		$this->assertSame( array( 'item' ), $split['words'] );
+		$split = JZSA_Shared_Albums::split_setting_tokens( '{this} {date} at {source}', array( 'this' ) );
+		$this->assertSame( array( 'this' ), $split['words'] );
 		$this->assertSame( '{date} at {source}', $split['text'] );
 	}
 }

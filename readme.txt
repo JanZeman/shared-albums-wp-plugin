@@ -139,12 +139,13 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.0.28 =
-* Added: open="album" or open="item" and download="item" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip, for example open="{item}View comments in {source}"). "item" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
-* Added: the {always} token keeps the open or download button visible all the time instead of only on hover or tap, for example open="{item}{always}".
+* Added: open="album" or open="this" and download="this" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip, for example open="{this}View comments in {source}"). "this" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
+* Added: the {always} token keeps the open or download button visible all the time instead of only on hover or tap, for example open="{this}{always}".
 * Added: activity="true" shows the number of comments and reactions on each photo, with a link to the photo in Google Photos or iCloud. It can sit in a corner of the photo or next to the gallery caption, for example activity="{caption-start}{active}". Off by default.
 * Added: {open-item}, {open-album} and {download-item} turn an info box, gallery caption or album heading into a link; {open-icon} and {download-icon} add icons.
 * Changed: show-link-button and show-download-button are obsolete but keep working.
-* Added: settings of a text can be written into the text as tokens, for example info-bottom="{left}{no-halo}{date}" or album-link="{top}{right}Open album in {source}". They also work per viewer, and {wrap} wraps a single box.
+* Added: administrators see a notice on the page when an open, download or activity value is not valid, or when a token is written into a text where it does not work.
+* Added: settings of a text can be written into the text as tokens, for example info-bottom="{left}{no-halo}{date}" or album-link="{top}{right}Open album in {source}". They also work per viewer, and {wrap} wraps a single box. A single setting needs no braces, for example activity="caption-start".
 * Changed: the per-box parameters such as info-top-text-align, info-bottom-halo-effect, gallery-caption-gap or album-link-position are obsolete but keep working.
 * Added: info-background-color (with viewer-, lightbox- and fullscreen- variants) sets the background of info boxes, the counter and the album title.
 * Changed: info boxes, the counter and the album title now have a darker background (50% black) and fully opaque text, so they stay readable on light photos. For a lighter background, set for example info-background-color="rgba(0, 0, 0, 0.35)".

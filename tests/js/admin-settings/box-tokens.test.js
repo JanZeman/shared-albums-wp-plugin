@@ -29,7 +29,7 @@ describe('box tokens in info texts', () => {
         expect(checkTokens('info-top', '{item} / {items} · {date}')).toBeNull();
         expect(checkTokens('info-top', 'Plain text')).toBeNull();
         expect(checkTokens('info-top', '')).toBeNull();
-        expect(checkTokens('open', '{item}{always}')).toBeNull();
+        expect(checkTokens('open', '{this}{always}')).toBeNull();
     });
 
     test('conflicting tokens are reported', () => {
@@ -37,6 +37,16 @@ describe('box tokens in info texts', () => {
         expect(checkTokens('info-bottom', '{halo}{no-halo}')).toMatch(/same thing/);
         expect(checkTokens('album-link', '{top}{bottom}x')).toMatch(/same thing/);
         expect(checkTokens('gallery-caption', '{gap-4}{gap-8}x')).toMatch(/same thing/);
+    });
+
+    test('tokens of another text are reported as ignored, with the tokens that work there', () => {
+        expect(checkTokens('info-top', '{gap-8}{date}')).toMatch(/\{gap-8\} does not work and is ignored.*\{left\}.*\{no-wrap\}/);
+        expect(checkTokens('viewer-info-top', '{top}{date}')).toMatch(/\{top\} does not work/);
+        expect(checkTokens('gallery-caption', '{indent-4}{description}')).toMatch(/\{indent-4\} does not work.*\{gap-N\}/);
+        expect(checkTokens('album-more-link', '{left}')).toMatch(/\{left\} does not work.*\{both\}/);
+        expect(checkTokens('info-bottom', '{both}{item}')).toMatch(/\{both\} does not work/);
+        // Words of other settings and placeholders are plain text here.
+        expect(checkTokens('info-top', '{caption-start}{this}{always}{date}')).toBeNull();
     });
 
     test('numbers above 100 are reported', () => {

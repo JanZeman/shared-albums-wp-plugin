@@ -160,6 +160,37 @@ class RendererWarningsTest extends TestCase {
 	}
 
 	// -------------------------------------------------------------------------
+	// Ignored settings notice (invalid values, tokens in the wrong text)
+	// -------------------------------------------------------------------------
+
+	public function test_ignored_settings_notice_lists_every_entry_for_admins(): void {
+		$GLOBALS['jzsa_test_is_user_logged_in'] = true;
+		$GLOBALS['jzsa_test_current_user_can']  = true;
+
+		$html = $this->render( array( 'ignored-settings' => array( 'open="item"', 'info-top: {gap-8}' ) ) );
+
+		$this->assertStringContainsString( '2 Settings Were Ignored', $html );
+		$this->assertStringContainsString( '<code>open=&quot;item&quot;</code>', $html );
+		$this->assertStringContainsString( '<code>info-top: {gap-8}</code>', $html );
+		$this->assertStringContainsString( '#jzsa-playground-shortcode', $html );
+		$this->assertStringContainsString( '1 Setting Was Ignored', $this->render( array( 'ignored-settings' => array( 'activity="x"' ) ) ) );
+	}
+
+	public function test_ignored_settings_notice_escapes_and_hides_from_visitors(): void {
+		$GLOBALS['jzsa_test_is_user_logged_in'] = true;
+		$GLOBALS['jzsa_test_current_user_can']  = true;
+		$html = $this->render( array( 'ignored-settings' => array( 'open="<script>"' ) ) );
+		$this->assertStringNotContainsString( '<script>', $html );
+
+		$GLOBALS['jzsa_test_is_user_logged_in'] = false;
+		$this->assertStringNotContainsString( 'Ignored', $this->render( array( 'ignored-settings' => array( 'open="item"' ) ) ) );
+
+		$GLOBALS['jzsa_test_is_user_logged_in'] = true;
+		$GLOBALS['jzsa_test_current_user_can']  = false;
+		$this->assertStringNotContainsString( 'Ignored', $this->render( array( 'ignored-settings' => array( 'open="item"' ) ) ) );
+	}
+
+	// -------------------------------------------------------------------------
 	// Unplayable video notice
 	// -------------------------------------------------------------------------
 

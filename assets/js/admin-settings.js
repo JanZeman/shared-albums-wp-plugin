@@ -712,12 +712,28 @@ var JZSA_BOX_TOKEN_WORDS = {
 };
 
 /**
- * Check the setting tokens of one text: at most one per kind, numbers 0-100.
+ * Check the setting tokens of one text: at most one per kind, numbers 0-100,
+ * and no tokens that belong to another text (they are dropped on the page).
  *
  * @param {string} name  Parameter name.
  * @param {string} value Raw value.
  * @return {string|null} Problem description, or null.
  */
+function jzsaBoxTokenHint( name ) {
+	var labels = {
+		align: '{left} {center} {right}',
+		halo: '{halo} {no-halo}',
+		wrap: '{wrap} {no-wrap}',
+		place: '{top} {bottom}',
+		'more-place': '{top} {bottom} {both}',
+		gap: '{gap-N}',
+		indent: '{indent-N}'
+	};
+	return 'Here you can use ' + JZSA_BOX_TOKEN_GROUPS[ name ].map( function ( group ) {
+		return labels[ group ];
+	} ).join( ' ' );
+}
+
 function jzsaValidateBoxTokens( name, value ) {
 	var groups = JZSA_BOX_TOKEN_GROUPS[ name ];
 	if ( ! groups || ( value || '' ).indexOf( '{' ) === -1 ) {
@@ -728,6 +744,16 @@ function jzsaValidateBoxTokens( name, value ) {
 	( value.toLowerCase().match( /\{\s*[a-z]+(?:-[a-z]+)*(?:-\d+)?\s*\}/g ) || [] ).forEach( function ( token ) {
 		var inner = token.replace( /[{}\s]/g, '' );
 		var numberMatch = inner.match( /^(gap|indent)-(\d+)$/ );
+		var understood = groups.some( function ( group ) {
+			return numberMatch ? numberMatch[ 1 ] === group : ( JZSA_BOX_TOKEN_WORDS[ group ] || [] ).indexOf( inner ) !== -1;
+		} );
+		var boxWord = numberMatch || Object.keys( JZSA_BOX_TOKEN_WORDS ).some( function ( group ) {
+			return JZSA_BOX_TOKEN_WORDS[ group ].indexOf( inner ) !== -1;
+		} );
+		if ( ! understood && boxWord ) {
+			problem = problem || 'In "' + name + '", ' + token + ' does not work and is ignored. ' + jzsaBoxTokenHint( name ) + '.';
+			return;
+		}
 		groups.forEach( function ( group ) {
 			var hit = false;
 			if ( numberMatch && numberMatch[ 1 ] === group ) {
@@ -784,20 +810,18 @@ var JZSA_VALUE_RULES = ( function () {
 
 	add( [ 'open', 'viewer-open', 'lightbox-open', 'fullscreen-open' ],
 		{ type: 'button-target', requireFirst: true,
-			groups: [ [ 'none', 'album', 'item', 'photo', 'true', 'false' ], [ 'hover', 'always' ] ],
-			bare: [ 'none', 'album', 'item', 'photo', 'true', 'false' ],
-			hint: 'album, item or none, or tokens such as {item}{always}' } );
+			groups: [ [ 'none', 'album', 'this', 'true', 'false' ], [ 'hover', 'always' ] ],
+			hint: 'album, this or none, or tokens such as {this}{always}' } );
 	add( [ 'download', 'viewer-download', 'lightbox-download', 'fullscreen-download' ],
 		{ type: 'button-target', requireFirst: true,
-			groups: [ [ 'none', 'item', 'photo', 'true', 'false' ], [ 'hover', 'always' ] ],
-			bare: [ 'none', 'item', 'photo', 'true', 'false' ],
-			hint: 'item or none, or tokens such as {item}{always}' } );
+			groups: [ [ 'none', 'this', 'true', 'false' ], [ 'hover', 'always' ] ],
+			hint: 'this or none, or tokens such as {this}{always}' } );
 	add( [ 'activity', 'viewer-activity', 'lightbox-activity', 'fullscreen-activity' ],
 		{ type: 'activity', groups: [
 			[ 'true', 'none', 'false' ],
 			[ 'bottom-left', 'bottom', 'bottom-right', 'top-left', 'top', 'top-right', 'caption-start', 'caption-end' ],
 			[ 'counts', 'icon' ], [ 'all', 'active' ], [ 'always', 'hover' ]
-		], bare: [ 'true', 'none', 'false' ],
+		],
 			hint: 'true or none, or tokens such as {caption-start}{active}' } );
 	add( [ 'mode' ], { type: 'enum', values: [ 'gallery', 'slider', 'carousel' ] } );
 	add( [ 'order' ], { type: 'enum', values: [ 'album', 'shuffle', 'oldest', 'newest' ], accept: [ 'shuffled' ] } );
@@ -963,16 +987,16 @@ function jzsaValidateValue( name, rawValue ) {
 	}
 
 	if ( 'button-target' === rule.type || 'activity' === rule.type ) {
-		// open / download / activity: setting tokens such as {item}{always},
+		// open / download / activity: setting tokens such as {this}{always},
 		// anywhere in the value, at most one of each kind; the rest is the
-		// tooltip. A single bare word (open="item") works without braces.
+		// tooltip. When the whole value is one setting word, the braces may be
+		// left out (open="this", activity="caption-start").
 		var groups = rule.groups;
-		var bare = rule.bare;
 		var known = [].concat.apply( [], groups );
 		var tokenOk = true;
 		var usedGroups = {};
 		var tokens = [];
-		if ( bare.indexOf( lower.trim() ) !== -1 ) {
+		if ( known.indexOf( lower.trim() ) !== -1 ) {
 			tokens = [ lower.trim() ];
 		} else {
 			lower.replace( /\{\s*([a-z-]+)\s*\}/g, function ( match, word ) {
@@ -993,6 +1017,10 @@ function jzsaValidateValue( name, rawValue ) {
 			} );
 		} );
 		if ( rule.requireFirst && ! usedGroups[ 0 ] ) {
+			tokenOk = false;
+		}
+		// "none" or "false" switches activity off, so other settings with it make no sense.
+		if ( 'activity' === rule.type && tokens.length > 1 && ( tokens.indexOf( 'none' ) !== -1 || tokens.indexOf( 'false' ) !== -1 ) ) {
 			tokenOk = false;
 		}
 		if ( tokens.length && tokenOk ) {

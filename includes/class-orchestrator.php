@@ -949,6 +949,7 @@ class JZSA_Shared_Albums {
 	private function parse_shortcode_config( $atts, $url ) {
 		// Collected before normalization, which adds resolved keys of its own.
 		$unknown_attributes = $this->collect_unknown_attributes( $atts );
+		$ignored_settings   = $this->collect_ignored_settings( $atts );
 
 		$viewer_model = $this->classify_viewer_attributes( $atts );
 		$atts = $this->map_open_download_attributes( $atts );
@@ -1033,7 +1034,7 @@ class JZSA_Shared_Albums {
 		$fullscreen_activity = isset( $atts['fullscreen-activity'] ) ? self::parse_activity_value( (string) $atts['fullscreen-activity'] ) : $activity;
 		$lightbox_activity   = isset( $atts['lightbox-activity'] ) ? self::parse_activity_value( (string) $atts['lightbox-activity'] ) : $activity;
 
-		// Visibility is the {always} or {hover} token: open="{item}{always}".
+		// Visibility is the {always} or {hover} token: open="{this}{always}".
 		$open_visibility                = isset( $atts['open-visibility'] ) ? (string) $atts['open-visibility'] : 'hover';
 		$fullscreen_open_visibility     = isset( $atts['fullscreen-open-visibility'] ) ? (string) $atts['fullscreen-open-visibility'] : $open_visibility;
 		$lightbox_open_visibility       = isset( $atts['lightbox-open-visibility'] ) ? (string) $atts['lightbox-open-visibility'] : $open_visibility;
@@ -1256,6 +1257,7 @@ class JZSA_Shared_Albums {
 		) + $this->build_info_box_config( $atts, $mode );
 
 		$config['unknown-attributes'] = $unknown_attributes;
+		$config['ignored-settings']   = $ignored_settings;
 
 		list( $config['full-source-width'], $config['full-source-height'] ) = $this->resolve_full_source_dimensions( $config );
 
@@ -1337,6 +1339,53 @@ class JZSA_Shared_Albums {
 		}
 
 		return $unknown;
+	}
+
+	/**
+	 * Settings the shortcode asks for but that do nothing: an open, download
+	 * or activity value that is not valid, and setting tokens written into a
+	 * text that does not understand them (info-top="{gap-8}{date}").
+	 *
+	 * @param array $atts Raw shortcode attributes.
+	 * @return string[] One readable entry per problem, such as 'info-top: {gap-8}'.
+	 */
+	private function collect_ignored_settings( $atts ) {
+		if ( ! is_array( $atts ) ) {
+			return array();
+		}
+
+		$ignored = array();
+		$groups  = self::box_token_groups();
+		foreach ( $atts as $name => $value ) {
+			if ( ! is_string( $name ) || ! is_scalar( $value ) ) {
+				continue;
+			}
+			$value = (string) $value;
+			$base  = preg_replace( '/^(viewer|lightbox|fullscreen)-/', '', $name );
+
+			if ( in_array( $base, array( 'open', 'download' ), true ) ) {
+				if ( null === self::parse_open_download_value( $base, $value ) ) {
+					$ignored[] = $name . '="' . $value . '"';
+				}
+				continue;
+			}
+			if ( 'activity' === $base ) {
+				if ( ! self::is_valid_activity_value( $value ) ) {
+					$ignored[] = $name . '="' . $value . '"';
+				}
+				continue;
+			}
+
+			$key = 0 === strpos( $name, 'viewer-' ) ? $base : $name;
+			if ( isset( $groups[ $key ] ) && false !== strpos( $value, '{' ) ) {
+				$parsed = self::parse_box_tokens( $value, $groups[ $key ] );
+				foreach ( array_unique( $parsed['ignored'] ) as $token ) {
+					$ignored[] = $name . ': ' . $token;
+				}
+			}
+		}
+
+		return $ignored;
 	}
 
 	/**
@@ -1500,11 +1549,11 @@ class JZSA_Shared_Albums {
 	 * onto the older show-link-button / show-download-button switches, plus the
 	 * open target and the optional tooltips.
 	 *
-	 * Targets: {none}, {album} or {item} for open; {none} or {item} for download,
-	 * or the bare word alone (open="item"). "photo" means "item", "true" means
-	 * the default target and "false" means "none". {hover} (default, shown on
-	 * hover or tap) or {always} sets the visibility. The remaining text is the
-	 * tooltip: open="{item}{always}Comments in {source}".
+	 * Targets: {none}, {album} or {this} (the shown photo or video) for open;
+	 * {none} or {this} for download, or the bare word alone (open="this").
+	 * "true" means the default target and "false" means "none". {hover}
+	 * (default, shown on hover or tap) or {always} sets the visibility. The
+	 * remaining text is the tooltip: open="{this}{always}Comments in {source}".
 	 * A new name wins over its older show-* counterpart when both are set.
 	 *
 	 * @param array $atts Shortcode attributes.
@@ -1569,10 +1618,12 @@ class JZSA_Shared_Albums {
 	 * Read the setting tokens of one text: {left}, {no-halo}, {gap-8} and so on.
 	 *
 	 * Other braces, such as {date}, are placeholders and stay in the text.
+	 * Setting tokens of other texts, such as {gap-8} in an info box, are
+	 * dropped and listed under 'ignored'.
 	 *
 	 * @param string $value  Raw text with tokens.
 	 * @param array  $groups Group names the text understands (see box_token_groups()).
-	 * @return array array( 'settings' => suffix => value, 'text' => string, 'tokens' => bool, 'errors' => string[] ).
+	 * @return array array( 'settings' => suffix => value, 'text' => string, 'tokens' => bool, 'errors' => string[], 'ignored' => string[] ).
 	 */
 	public static function parse_box_tokens( $value, $groups ) {
 		$words = array(
@@ -1611,10 +1662,11 @@ class JZSA_Shared_Albums {
 
 		$settings = array();
 		$errors   = array();
+		$ignored  = array();
 		$found    = false;
 		$text     = preg_replace_callback(
 			'/\{\s*([A-Za-z]+(?:-[A-Za-z]+)*)(?:-(\d+))?\s*\}/',
-			static function ( $match ) use ( $groups, $words, $suffixes, &$settings, &$errors, &$found ) {
+			static function ( $match ) use ( $groups, $words, $suffixes, &$settings, &$errors, &$ignored, &$found ) {
 				$word   = strtolower( $match[1] );
 				$number = isset( $match[2] ) ? $match[2] : '';
 				foreach ( $groups as $group ) {
@@ -1639,6 +1691,16 @@ class JZSA_Shared_Albums {
 					$found               = true;
 					return '';
 				}
+				// A setting token of another text, such as {gap-8} in an info box,
+				// does nothing here: drop it so visitors never see it.
+				$foreign = '' === $number
+					? isset( $words['align'][ $word ] ) || isset( $words['halo'][ $word ] ) || isset( $words['wrap'][ $word ] ) || isset( $words['more-place'][ $word ] )
+					: in_array( $word, array( 'gap', 'indent' ), true );
+				if ( $foreign ) {
+					$ignored[] = $match[0];
+					$found     = true;
+					return '';
+				}
 				return $match[0];
 			},
 			(string) $value
@@ -1649,6 +1711,7 @@ class JZSA_Shared_Albums {
 			'text'     => trim( preg_replace( '/\s{2,}/', ' ', $text ) ),
 			'tokens'   => $found,
 			'errors'   => $errors,
+			'ignored'  => $ignored,
 		);
 	}
 
@@ -1736,18 +1799,17 @@ class JZSA_Shared_Albums {
 	 *
 	 * Settings are written as {word} tokens anywhere in the value, the way
 	 * placeholders are; every other {…} (such as {source}) stays in the text.
-	 * A value that is a single bare word (open="item", activity="true") is
-	 * read as that one setting.
+	 * When the whole value is exactly one setting word, the braces may be
+	 * left out: open="this", activity="caption-start".
 	 *
 	 * @param string $value Raw attribute value.
 	 * @param array  $known Setting words, lowercase.
-	 * @param array  $bare  Words accepted on their own without braces.
 	 * @return array|null array( 'words' => string[], 'text' => string ), or null when invalid.
 	 */
-	public static function split_setting_tokens( $value, $known, $bare ) {
+	public static function split_setting_tokens( $value, $known ) {
 		$value = trim( (string) $value );
 		$lower = strtolower( $value );
-		if ( in_array( $lower, $bare, true ) ) {
+		if ( in_array( $lower, $known, true ) ) {
 			return array(
 				'words' => array( $lower ),
 				'text'  => '',
@@ -1792,7 +1854,7 @@ class JZSA_Shared_Albums {
 		foreach ( self::ACTIVITY_WORDS as $allowed ) {
 			$known = array_merge( $known, $allowed );
 		}
-		$split = self::split_setting_tokens( $value, $known, array( 'true', 'none', 'false' ) );
+		$split = self::split_setting_tokens( $value, $known );
 		if ( null === $split ) {
 			return null;
 		}
@@ -1827,21 +1889,36 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
+	 * Whether an activity value is valid: on with valid tokens, or off.
+	 *
+	 * @param string $value Raw attribute value.
+	 * @return bool
+	 */
+	public static function is_valid_activity_value( $value ) {
+		if ( '' === trim( (string) $value ) || null !== self::parse_activity_value( $value ) ) {
+			return true;
+		}
+		$split = self::split_setting_tokens( $value, array( 'none', 'false' ) );
+		return null !== $split && '' === $split['text'];
+	}
+
+	/**
 	 * Parse one open / download value into its target and tooltip.
 	 *
 	 * @param string $name  'open' or 'download'.
-	 * @param string $value Raw attribute value, e.g. "{item}{always}View comments in {source}".
+	 * @param string $value Raw attribute value, e.g. "{this}{always}View comments in {source}".
 	 * @return array|null array( 'target' => 'none'|'album'|'item', 'visibility' => ''|'hover'|'always', 'tooltip' => string ), or null when invalid.
 	 */
 	public static function parse_open_download_value( $name, $value ) {
+		// {this} is the shown photo or video; it is stored as the "item" target.
 		$aliases = array(
-			'photo' => 'item',
+			'this'  => 'item',
 			'false' => 'none',
 			'true'  => 'open' === $name ? 'album' : 'item',
 		);
-		$targets = 'open' === $name ? array( 'none', 'album', 'item' ) : array( 'none', 'item' );
+		$targets = 'open' === $name ? array( 'none', 'album' ) : array( 'none' );
 		$names   = array_merge( $targets, array_keys( $aliases ) );
-		$split   = self::split_setting_tokens( $value, array_merge( $names, array( 'hover', 'always' ) ), $names );
+		$split   = self::split_setting_tokens( $value, array_merge( $names, array( 'hover', 'always' ) ) );
 		if ( null === $split ) {
 			return null;
 		}

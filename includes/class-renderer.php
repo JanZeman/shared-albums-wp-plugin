@@ -44,6 +44,11 @@ class JZSA_Renderer {
 			$html .= $this->render_unknown_attribute_notice( $config['unknown-attributes'] );
 		}
 
+		// Warn privileged users about values and tokens that do nothing.
+		if ( ! empty( $config['ignored-settings'] ) && is_user_logged_in() && current_user_can( jzsa_get_admin_capability() ) ) {
+			$html .= $this->render_ignored_settings_notice( $config['ignored-settings'] );
+		}
+
 		if ( isset( $config['mode'] ) && 'gallery' === $config['mode'] && isset( $config['gallery-video-inline'] ) && false === $config['gallery-video-inline'] && $this->effective_gallery_video_inline( $config ) && is_user_logged_in() && current_user_can( jzsa_get_admin_capability() ) ) {
 			$html .= $this->render_video_inline_fallback_notice();
 		}
@@ -830,6 +835,46 @@ class JZSA_Renderer {
 			esc_url( $cache_url ),
 			esc_html__( 'Clear the album cache in Settings, Plugin Cache.', 'janzeman-shared-albums-for-google-photos' ),
 			esc_html__( 'Converting pays off twice. The videos play in every browser, and they become many times smaller, so they load much faster.', 'janzeman-shared-albums-for-google-photos' )
+		);
+	}
+
+	/**
+	 * Admin-only notice listing settings that did nothing: an invalid open,
+	 * download or activity value, or a setting token written into a text that
+	 * does not understand it. Points to the Playground like the notice about
+	 * unknown parameters.
+	 *
+	 * @param string[] $entries Readable entries, such as 'info-top: {gap-8}'.
+	 * @return string HTML
+	 */
+	private function render_ignored_settings_notice( $entries ) {
+		$quoted = array();
+		foreach ( $entries as $entry ) {
+			$quoted[] = '<code>' . esc_html( $entry ) . '</code>';
+		}
+
+		$playground_url = JZSA_Admin_Pages::get_guide_page_url() . '#jzsa-playground-shortcode';
+
+		return sprintf(
+			'<div class="jzsa-warning" style="border: 2px solid #f0ad4e; border-radius: 4px; padding: 12px; margin: 8px; background: #fff9e6; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 13px; font-weight: 600;">%1$s %2$s</p>' .
+			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 12px;">%3$s</p>' .
+			'<p style="margin: 0; color: #856404; font-size: 12px;"><a href="%4$s" target="_blank" rel="noopener" style="color: #856404;">%5$s</a> %6$s</p>' .
+			'</div>',
+			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
+			sprintf(
+				/* translators: %d: number of ignored settings. */
+				esc_html( _n( '%d Setting Was Ignored', '%d Settings Were Ignored', count( $entries ), 'janzeman-shared-albums-for-google-photos' ) ),
+				count( $entries )
+			),
+			sprintf(
+				/* translators: %s: comma-separated list of ignored values and tokens. */
+				wp_kses_post( __( 'The gallery works, but these values or tokens are not valid where they are written and did nothing: %s.', 'janzeman-shared-albums-for-google-photos' ) ),
+				implode( ', ', $quoted )
+			),
+			esc_url( $playground_url ),
+			esc_html__( 'Fix the shortcode in the Playground on the Guide page.', 'janzeman-shared-albums-for-google-photos' ),
+			esc_html__( 'It explains every problem while you type.', 'janzeman-shared-albums-for-google-photos' )
 		);
 	}
 

@@ -15,38 +15,56 @@ const bad = (name, value) => expect(validate(name, value), `${name}="${value}"`)
 
 describe('open / download / activity token validation', () => {
     test('bare words stay valid', () => {
-        ['none', 'album', 'item', 'photo', 'true', 'false', ' Item '].forEach((v) => ok('open', v));
-        ['none', 'item', 'photo', 'true', 'false'].forEach((v) => ok('download', v));
+        ['none', 'album', 'this', 'true', 'false', ' This '].forEach((v) => ok('open', v));
+        ['none', 'this', 'true', 'false'].forEach((v) => ok('download', v));
         ['true', 'none', 'false'].forEach((v) => ok('activity', v));
-        ok('viewer-open', 'item');
+        ok('viewer-open', 'this');
         ok('fullscreen-activity', 'none');
     });
 
+    test('any single activity word works without braces', () => {
+        ['caption-start', 'caption-end', 'top-right', 'bottom', 'icon', 'counts', 'active', 'all', 'hover', 'always', ' Caption-Start ']
+            .forEach((v) => ok('activity', v));
+        ok('viewer-activity', 'top-left');
+    });
+
+    test('item and photo are no targets any more', () => {
+        bad('open', 'item');
+        bad('open', '{item}');
+        bad('open', 'photo');
+        bad('download', 'item');
+        bad('download', 'photo');
+    });
+
     test('tokens with tooltip text are valid', () => {
-        ok('open', '{item}{always}View comments in {source}');
+        ok('open', '{this}{always}View comments in {source}');
+        ok('open', '{this}Photo {item} of {items} in {source}');
         ok('open', 'Whole album {album}');
-        ok('lightbox-download', '{item}{hover}Save');
+        ok('lightbox-download', '{this}{hover}Save');
         ok('activity', '{caption-start}{active}Join the discussion');
         ok('activity', '{hover}');
         ok('viewer-activity', '{top-left}{icon}');
     });
 
-    test('old words-before-colon syntax is reported', () => {
-        bad('open', 'item always');
-        bad('open', 'item: View comments');
-        bad('download', 'item always: Save');
+    test('old words-before-colon syntax and several bare words are reported', () => {
+        bad('open', 'this always');
+        bad('open', 'this: View comments');
+        bad('download', 'this always: Save');
         bad('activity', 'caption-start active');
+        bad('activity', 'caption-start Join in');
         bad('activity', 'top: Join in');
     });
 
     test('missing target, duplicates and unknown values are reported', () => {
         bad('open', '{always}View');
-        bad('open', '{item}{album}');
-        bad('open', '{item}{always}{hover}');
+        bad('open', 'always');
+        bad('open', '{this}{album}');
+        bad('open', '{this}{always}{hover}');
         bad('download', '{album}');
         bad('open', 'View comments');
         bad('activity', '{top}{bottom}');
         bad('activity', '{icon}{counts}');
+        bad('activity', '{none}{top}');
         bad('activity', 'Just text');
     });
 });

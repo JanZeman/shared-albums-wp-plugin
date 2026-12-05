@@ -69,10 +69,27 @@ class BoxTokensTest extends TestCase {
 		$this->assertSame( '{open-item}{open-icon} {item} / {items} {total-items} {album-title}', $parsed['text'] );
 	}
 
-	public function test_tokens_of_other_texts_stay_as_text(): void {
+	public function test_tokens_of_other_texts_are_dropped_and_listed(): void {
 		$parsed = $this->parse( '{top}{gap-8}{date}', array( 'align', 'halo', 'wrap' ) );
 		$this->assertSame( array(), $parsed['settings'] );
-		$this->assertSame( '{top}{gap-8}{date}', $parsed['text'] );
+		$this->assertSame( '{date}', $parsed['text'] );
+		$this->assertSame( array( '{top}', '{gap-8}' ), $parsed['ignored'] );
+
+		$caption = $this->parse( '{left}{indent-4}{bottom}{description}', array( 'align', 'gap' ) );
+		$this->assertSame( array( 'text-align' => 'left' ), $caption['settings'] );
+		$this->assertSame( '{description}', $caption['text'] );
+		$this->assertSame( array( '{indent-4}', '{bottom}' ), $caption['ignored'] );
+
+		$more = $this->parse( '{left}{no-halo}Showing {items}', array( 'more-place' ) );
+		$this->assertSame( 'Showing {items}', $more['text'] );
+		$this->assertSame( array( '{left}', '{no-halo}' ), $more['ignored'] );
+	}
+
+	public function test_activity_and_open_words_are_no_box_tokens(): void {
+		// Only box setting words are dropped; anything else stays text.
+		$parsed = $this->parse( '{caption-start}{this}{always}{date}', array( 'align', 'halo', 'wrap' ) );
+		$this->assertSame( array(), $parsed['ignored'] );
+		$this->assertSame( '{caption-start}{this}{always}{date}', $parsed['text'] );
 	}
 
 	public function test_numbers_for_gap_and_indent(): void {
@@ -233,6 +250,27 @@ class BoxTokensTest extends TestCase {
 			'album-heading'   => '{bottom}{album-title}',
 		) );
 		$this->assertSame( array(), $config['unknown-attributes'] );
+		$this->assertSame( array(), $config['ignored-settings'] );
+	}
+
+	public function test_tokens_in_the_wrong_text_never_reach_visitors(): void {
+		$config = $this->config( array(
+			'info-top'        => '{gap-8}{date}',
+			'viewer-info-top' => '{indent-3}{left}{camera}',
+			'info-bottom'     => '{top}{item} / {items}',
+			'album-more-link' => '{left}{bottom}',
+		) );
+		$this->assertSame( '{date}', $config['info-top'] );
+		$this->assertSame( '{camera}', $config['lightbox-info-top'] );
+		$this->assertSame( 'left', $config['box-style-attributes']['data-lightbox-info-top-text-align'] );
+		$this->assertSame( '{item} / {items}', $config['info-bottom'] );
+		$this->assertSame( 'bottom', $config['album-more-link-position'] );
+		$this->assertSame(
+			array( 'info-top: {gap-8}', 'viewer-info-top: {indent-3}', 'info-bottom: {top}', 'album-more-link: {left}' ),
+			$config['ignored-settings']
+		);
+		$html = $this->render( array( 'mode' => 'slider', 'info-top' => '{gap-8}{date}' ) );
+		$this->assertStringNotContainsString( '{gap-8}', $html );
 	}
 
 	// -------------------------------------------------------------------------

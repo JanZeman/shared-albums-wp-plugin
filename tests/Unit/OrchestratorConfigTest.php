@@ -367,41 +367,50 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertSame( 'album', $config['open-target'] );
         $this->assertFalse( $config['show-link-button'] );
 
-        $item = $this->config( array( 'open' => '{item}View comments in {source}' ) );
+        $item = $this->config( array( 'open' => '{this}View comments in {source}' ) );
         $this->assertTrue( $item['show-link-button'] );
         $this->assertSame( 'item', $item['open-target'] );
         $this->assertSame( 'View comments in {source}', $item['open-tooltip'] );
         $this->assertSame( 'item', $item['lightbox-open-target'] );
         $this->assertTrue( $item['lightbox-show-link-button'] );
 
-        $this->assertSame( 'item', $this->config( array( 'open' => 'photo' ) )['open-target'] );
+        $this->assertSame( 'item', $this->config( array( 'open' => 'this' ) )['open-target'] );
         $this->assertSame( 'album', $this->config( array( 'open' => 'true' ) )['open-target'] );
         $this->assertFalse( $this->config( array( 'open' => 'none', 'show-link-button' => 'true' ) )['show-link-button'] );
 
-        $viewer = $this->config( array( 'viewer-open' => 'item', 'open' => 'album' ) );
+        $viewer = $this->config( array( 'viewer-open' => 'this', 'open' => 'album' ) );
         $this->assertSame( 'album', $viewer['open-target'] );
         $this->assertSame( 'item', $viewer['lightbox-open-target'] );
         $this->assertSame( 'item', $viewer['fullscreen-open-target'] );
 
-        $download = $this->config( array( 'download' => '{item}Save', 'lightbox-download' => 'none' ) );
+        $download = $this->config( array( 'download' => '{this}Save', 'lightbox-download' => 'none' ) );
         $this->assertTrue( $download['show-download-button'] );
         $this->assertSame( 'Save', $download['download-tooltip'] );
         $this->assertFalse( $download['lightbox-show-download-button'] );
-        $this->assertTrue( $this->config( array( 'download' => 'photo' ) )['show-download-button'] );
+        $this->assertTrue( $this->config( array( 'download' => 'this' ) )['show-download-button'] );
         $this->assertFalse( $this->config( array( 'download' => 'album' ) )['show-download-button'] );
-        $this->assertSame( array(), $this->config( array( 'open' => 'item', 'viewer-download' => 'item' ) )['unknown-attributes'] );
+        $this->assertSame( array(), $this->config( array( 'open' => 'this', 'viewer-download' => 'this' ) )['unknown-attributes'] );
 
         $this->assertSame( 'hover', $config['open-visibility'] );
         $this->assertSame( 'hover', $config['lightbox-download-visibility'] );
-        $always = $this->config( array( 'open' => '{item}{always}View comments', 'viewer-download' => '{item}{always}' ) );
+        $always = $this->config( array( 'open' => '{this}{always}View comments', 'viewer-download' => '{this}{always}' ) );
         $this->assertSame( 'item', $always['open-target'] );
         $this->assertSame( 'always', $always['open-visibility'] );
         $this->assertSame( 'always', $always['lightbox-open-visibility'] );
         $this->assertSame( 'View comments', $always['open-tooltip'] );
         $this->assertSame( 'hover', $always['download-visibility'] );
         $this->assertSame( 'always', $always['fullscreen-download-visibility'] );
-        $this->assertSame( 'hover', $this->config( array( 'open' => '{item}{always}', 'viewer-open' => '{item}{hover}' ) )['lightbox-open-visibility'] );
+        $this->assertSame( 'hover', $this->config( array( 'open' => '{this}{always}', 'viewer-open' => '{this}{hover}' ) )['lightbox-open-visibility'] );
         $this->assertFalse( $this->config( array( 'open' => 'item always' ) )['show-link-button'] );
+
+        // Invalid values do nothing on the page and are listed for the admin notice.
+        $this->assertSame( array(), $config['ignored-settings'] );
+        $bad = $this->config( array( 'open' => 'item', 'viewer-download' => '{this}{none}', 'activity' => 'caption-start active', 'lightbox-activity' => 'none' ) );
+        $this->assertFalse( $bad['show-link-button'] );
+        $this->assertNull( $bad['activity'] );
+        $this->assertSame( array( 'open="item"', 'viewer-download="{this}{none}"', 'activity="caption-start active"' ), $bad['ignored-settings'] );
+        $this->assertSame( 'caption-start', $this->config( array( 'activity' => 'caption-start' ) )['activity']['place'] );
+        $this->assertSame( array(), $this->config( array( 'activity' => 'caption-start', 'open' => 'this', 'download' => 'none' ) )['ignored-settings'] );
 
         $this->assertNull( $config['activity'] );
         $this->assertNull( $config['lightbox-activity'] );
