@@ -876,4 +876,35 @@ class OrchestratorMediaAjaxTest extends TestCase {
 	        $this->assertSame( 'Empty media data', $response->data['message'] );
 	        $this->assertSame( $media_url, $GLOBALS['jzsa_test_http_requests'][0]['url'] );
 	    }
+
+    private const META_ALBUM = 'https://photos.google.com/share/AF1QipAlbum?key=k1';
+
+    private function photoMetaKey( string $id ): string {
+        return $this->invoke( 'get_photo_meta_cache_key', $this->invoke( 'build_photo_page_url', self::META_ALBUM, $id ) );
+    }
+
+    public function test_loading_the_album_again_forgets_its_cached_photo_details(): void {
+        foreach ( array( 'ONE', 'OTHER' ) as $id ) {
+            $GLOBALS['jzsa_test_transients'][ $this->photoMetaKey( $id ) ] = array( 'description' => 'Old caption', '_fetched_description' => true );
+        }
+
+        $result = $this->invoke( 'get_cached_or_fresh_album_data', self::META_ALBUM );
+
+        $this->assertTrue( $result['success'] );
+        $this->assertSame( 1, $this->provider->fetch_calls );
+        // An edited caption is never older than the album list.
+        $this->assertArrayNotHasKey( $this->photoMetaKey( 'ONE' ), $GLOBALS['jzsa_test_transients'] );
+        // Photos of other albums keep theirs.
+        $this->assertArrayHasKey( $this->photoMetaKey( 'OTHER' ), $GLOBALS['jzsa_test_transients'] );
+    }
+
+    public function test_a_cached_album_keeps_its_cached_photo_details(): void {
+        $GLOBALS['jzsa_test_transients'][ $this->invoke( 'get_cache_key', self::META_ALBUM ) ] = $this->provider->album_result['data'];
+        $GLOBALS['jzsa_test_transients'][ $this->photoMetaKey( 'ONE' ) ]                       = array( 'description' => 'Caption' );
+
+        $this->invoke( 'get_cached_or_fresh_album_data', self::META_ALBUM );
+
+        $this->assertSame( 0, $this->provider->fetch_calls );
+        $this->assertArrayHasKey( $this->photoMetaKey( 'ONE' ), $GLOBALS['jzsa_test_transients'] );
+    }
 }

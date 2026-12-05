@@ -584,6 +584,7 @@ class JZSA_Shared_Albums {
 		// This allows re-rendering with different sizes without re-fetching.
 		list( $fresh_cache_data, $fresh_cache_ttl ) = $this->album_cache_entry( $album_url, $fresh_cache_data, $cache_duration );
 		set_transient( $cache_key, $fresh_cache_data, $fresh_cache_ttl );
+		$this->forget_photo_meta( $album_url, $fresh_cache_data['photos'] );
 
 		// Keep a long-lived backup so a temporary future failure can still serve data.
 		set_transient( $this->get_backup_cache_key( $album_url ), $fresh_cache_data, self::BACKUP_CACHE_TTL );
@@ -3805,6 +3806,7 @@ class JZSA_Shared_Albums {
 
 		list( $cached_data, $cache_ttl ) = $this->album_cache_entry( $album_url, $cached_data, $cache_duration );
 		set_transient( $cache_key, $cached_data, $cache_ttl );
+		$this->forget_photo_meta( $album_url, $cached_data['photos'] );
 		set_transient( $this->get_backup_cache_key( $album_url ), $cached_data, self::BACKUP_CACHE_TTL );
 		$this->remember_media_map( $album_url, $result['data']['photos'] );
 
@@ -4110,6 +4112,26 @@ class JZSA_Shared_Albums {
 
 		foreach ( $media_ids as $media_id ) {
 			$photo_url = $this->build_photo_page_url( $album_url, $media_id );
+			if ( '' !== $photo_url ) {
+				delete_transient( $this->get_photo_meta_cache_key( $photo_url ) );
+			}
+		}
+	}
+
+	/**
+	 * Forget the cached details (description, EXIF, filename) of an album's photos.
+	 *
+	 * Called when the album itself is loaded again, so a caption edited in
+	 * Google Photos is never older than album-cache-refresh (the details are
+	 * otherwise kept for PHOTO_META_CACHE_TTL). They load again when a photo
+	 * is shown. iCloud albums keep no such details.
+	 *
+	 * @param string $album_url Album URL.
+	 * @param array  $photos    Album items.
+	 */
+	private function forget_photo_meta( $album_url, $photos ) {
+		foreach ( (array) $photos as $photo ) {
+			$photo_url = is_array( $photo ) && ! empty( $photo['id'] ) ? $this->build_photo_page_url( $album_url, $photo['id'] ) : '';
 			if ( '' !== $photo_url ) {
 				delete_transient( $this->get_photo_meta_cache_key( $photo_url ) );
 			}
@@ -4851,6 +4873,7 @@ class JZSA_Shared_Albums {
 			$cache_duration
 		);
 		set_transient( $cache_key, $refreshed_data, $refreshed_ttl );
+		$this->forget_photo_meta( $album_url, $refreshed_data['photos'] );
 
 		// Keep the long-lived backup in sync so future fallbacks stay fresh.
 		set_transient( $this->get_backup_cache_key( $album_url ), $refreshed_data, self::BACKUP_CACHE_TTL );
