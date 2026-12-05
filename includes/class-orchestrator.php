@@ -584,6 +584,7 @@ class JZSA_Shared_Albums {
 		// This allows re-rendering with different sizes without re-fetching.
 		list( $fresh_cache_data, $fresh_cache_ttl ) = $this->album_cache_entry( $album_url, $fresh_cache_data, $cache_duration );
 		set_transient( $cache_key, $fresh_cache_data, $fresh_cache_ttl );
+		$this->forget_photo_meta( $album_url, $fresh_cache_data['photos'] );
 
 		// Keep a long-lived backup so a temporary future failure can still serve data.
 		set_transient( $this->get_backup_cache_key( $album_url ), $fresh_cache_data, self::BACKUP_CACHE_TTL );
@@ -3251,14 +3252,15 @@ class JZSA_Shared_Albums {
 	 * @return array|false Stored map: urls, fresh_until; false when the fetch failed.
 	 */
 	private function refresh_media_map( $album_url, $map_key ) {
-		$result = $this->icloud_provider->fetch_album( $album_url, false );
+		// With captions, so edited captions and album titles are noticed too.
+		$result = $this->icloud_provider->fetch_album( $album_url, true );
 		if ( empty( $result['success'] ) ) {
 			return false;
 		}
 
 		$stored = $this->build_media_map( $result['data']['photos'] );
-		if ( $this->drop_album_cache_if_changed( $album_url, array_keys( $stored['urls'] ) ) && JZSA_Thumbnail_Files::is_enabled() ) {
-			// Photos were removed or added: bring the stored thumbnails in line too,
+		if ( $this->drop_album_cache_if_changed( $album_url, $result['data'] ) && JZSA_Thumbnail_Files::is_enabled() ) {
+			// Photos, captions or the title changed: bring the stored thumbnails in line too,
 			// and clear the cached pages now, so a page cache does not keep showing
 			// the old album (a new photo alone stores nothing until the page is shown).
 			JZSA_Thumbnail_Files::schedule( $album_url );
@@ -3343,40 +3345,59 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
-	 * Drop the album cache when the album's items changed in iCloud.
+	 * Drop the album cache when the album changed in iCloud.
 	 *
 	 * The media map is fetched fresh every few minutes, while the album cache
 	 * lasts days. When items were deleted, added or replaced (for example a
 	 * video converted to MP4 has a new ID), the cached gallery would keep
-	 * pointing at items that no longer exist. The next page view then fetches
-	 * the album again. The long-lived backup is kept for outages.
+	 * pointing at items that no longer exist; when a caption or the album
+	 * title was edited, it would keep showing the old text. The next page
+	 * view then fetches the album again. The long-lived backup is kept for
+	 * outages.
 	 *
-	 * @param string $album_url Album URL.
-	 * @param array  $fresh_ids Item IDs iCloud returned just now.
+	 * @param string $album_url  Album URL.
+	 * @param array  $fresh_data Album data iCloud returned just now (photos, title, has_captions).
 	 * @return bool Whether the cache was dropped.
 	 */
-	private function drop_album_cache_if_changed( $album_url, $fresh_ids ) {
+	private function drop_album_cache_if_changed( $album_url, $fresh_data ) {
 		$cached = get_transient( $this->get_cache_key( $album_url ) );
 		if ( ! is_array( $cached ) || empty( $cached['photos'] ) || ! is_array( $cached['photos'] ) ) {
 			return false;
 		}
 
-		$cached_ids = array();
-		foreach ( $cached['photos'] as $item ) {
-			if ( is_array( $item ) && ! empty( $item['id'] ) ) {
-				$cached_ids[] = (string) $item['id'];
-			}
-		}
-
-		$fresh_ids = array_map( 'strval', $fresh_ids );
-		sort( $cached_ids );
-		sort( $fresh_ids );
-		if ( $cached_ids === $fresh_ids ) {
+		// Texts are compared only when Apple returned the captions this time,
+		// so a failed caption request never empties the cache.
+		$with_texts    = ! empty( $fresh_data['has_captions'] );
+		$title_changed = $with_texts
+			&& array_key_exists( 'title', $cached )
+			&& (string) $cached['title'] !== (string) ( $fresh_data['title'] ?? '' );
+		$items_changed = $this->album_item_signature( $cached['photos'], $with_texts )
+			!== $this->album_item_signature( $fresh_data['photos'] ?? array(), $with_texts );
+		if ( ! $title_changed && ! $items_changed ) {
 			return false;
 		}
 
 		delete_transient( $this->get_cache_key( $album_url ) );
 		return true;
+	}
+
+	/**
+	 * Item IDs of an album, optionally with their captions, in a stable order.
+	 *
+	 * @param array $photos     Album items.
+	 * @param bool  $with_texts Include each item's caption.
+	 * @return array ID => caption ('' when texts are left out or the item has none).
+	 */
+	private function album_item_signature( $photos, $with_texts ) {
+		$signature = array();
+		foreach ( (array) $photos as $item ) {
+			if ( is_array( $item ) && ! empty( $item['id'] ) ) {
+				$signature[ (string) $item['id'] ] = $with_texts ? (string) ( $item['description'] ?? '' ) : '';
+			}
+		}
+		ksort( $signature, SORT_STRING );
+
+		return $signature;
 	}
 
 	/**
@@ -3862,6 +3883,7 @@ class JZSA_Shared_Albums {
 
 		list( $cached_data, $cache_ttl ) = $this->album_cache_entry( $album_url, $cached_data, $cache_duration );
 		set_transient( $cache_key, $cached_data, $cache_ttl );
+		$this->forget_photo_meta( $album_url, $cached_data['photos'] );
 		set_transient( $this->get_backup_cache_key( $album_url ), $cached_data, self::BACKUP_CACHE_TTL );
 		$this->remember_media_map( $album_url, $result['data']['photos'] );
 
@@ -4167,6 +4189,26 @@ class JZSA_Shared_Albums {
 
 		foreach ( $media_ids as $media_id ) {
 			$photo_url = $this->build_photo_page_url( $album_url, $media_id );
+			if ( '' !== $photo_url ) {
+				delete_transient( $this->get_photo_meta_cache_key( $photo_url ) );
+			}
+		}
+	}
+
+	/**
+	 * Forget the cached details (description, EXIF, filename) of an album's photos.
+	 *
+	 * Called when the album itself is loaded again, so a caption edited in
+	 * Google Photos is never older than album-cache-refresh (the details are
+	 * otherwise kept for PHOTO_META_CACHE_TTL). They load again when a photo
+	 * is shown. iCloud albums keep no such details.
+	 *
+	 * @param string $album_url Album URL.
+	 * @param array  $photos    Album items.
+	 */
+	private function forget_photo_meta( $album_url, $photos ) {
+		foreach ( (array) $photos as $photo ) {
+			$photo_url = is_array( $photo ) && ! empty( $photo['id'] ) ? $this->build_photo_page_url( $album_url, $photo['id'] ) : '';
 			if ( '' !== $photo_url ) {
 				delete_transient( $this->get_photo_meta_cache_key( $photo_url ) );
 			}
@@ -4908,6 +4950,7 @@ class JZSA_Shared_Albums {
 			$cache_duration
 		);
 		set_transient( $cache_key, $refreshed_data, $refreshed_ttl );
+		$this->forget_photo_meta( $album_url, $refreshed_data['photos'] );
 
 		// Keep the long-lived backup in sync so future fallbacks stay fresh.
 		set_transient( $this->get_backup_cache_key( $album_url ), $refreshed_data, self::BACKUP_CACHE_TTL );

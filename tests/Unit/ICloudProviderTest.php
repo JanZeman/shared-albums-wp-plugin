@@ -445,7 +445,8 @@ class ICloudProviderTest extends TestCase {
 		$cache_key = 'jzsa_album_' . md5( self::CLOUDKIT_ALBUM_URL );
 		$this->stubCloudKitAlbum();
 
-		$GLOBALS['jzsa_test_transients'][ $cache_key ] = array( 'photos' => array( array( 'id' => 'A3' ), array( 'id' => 'A2' ), array( 'id' => 'A1' ) ) );
+		// Same items and captions as iCloud, in another order.
+		$GLOBALS['jzsa_test_transients'][ $cache_key ] = array( 'photos' => array_reverse( $this->provider->fetch_album( self::CLOUDKIT_ALBUM_URL )['data']['photos'] ) );
 		( new JZSA_Shared_Albums( JZSA_PLUGIN_FILE ) )->resolve_media_url( self::CLOUDKIT_ALBUM_URL, 'A1', 'JPEGThumb' );
 		$this->assertArrayHasKey( $cache_key, $GLOBALS['jzsa_test_transients'] );
 	}
@@ -771,7 +772,7 @@ class ICloudProviderTest extends TestCase {
 		delete_option( $map_key . '_lock' );
 	}
 
-	public function test_stale_media_map_refresh_skips_captions_and_reuses_the_resolved_token(): void {
+	public function test_stale_media_map_refresh_loads_captions_and_reuses_the_resolved_token(): void {
 		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
 		$this->stubCloudKitAlbum();
 		$this->cacheCloudKitAlbum();
@@ -785,8 +786,7 @@ class ICloudProviderTest extends TestCase {
 		$url = $orchestrator->resolve_media_url( self::CLOUDKIT_ALBUM_URL, 'A1', 'JPEGThumb' );
 
 		$this->assertSame( 'https://cvws.icloud-content.com/B/thumb1/IMG%201.jpg?o=1', $url );
-		// One asset query: no resolve (token reused), no caption query.
-		$this->assertCount( 1, $GLOBALS['jzsa_test_http_requests'] );
-		$this->assertSame( self::CLOUDKIT_QUERY, $GLOBALS['jzsa_test_http_requests'][0]['url'] );
+		// Asset and caption queries (captions show edits); no resolve (token reused).
+		$this->assertSame( array( self::CLOUDKIT_QUERY, self::CLOUDKIT_QUERY ), array_column( $GLOBALS['jzsa_test_http_requests'], 'url' ) );
 	}
 }

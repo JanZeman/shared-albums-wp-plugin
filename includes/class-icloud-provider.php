@@ -187,7 +187,7 @@ class JZSA_ICloud_Provider {
 	 * Fetch album data from iCloud
 	 *
 	 * @param string $url           Album URL
-	 * @param bool   $with_captions Also load captions; media URL refreshes skip them to save a request.
+	 * @param bool   $with_captions Also load captions (one more request to Apple).
 	 * @return array Result [success, data, error]
 	 */
 	public function fetch_album( $url, $with_captions = true ) {
@@ -445,6 +445,8 @@ class JZSA_ICloud_Provider {
 				'photos'      => $photos,
 				'count'       => count( $photos ),
 				'total_count' => count( $photos ),
+				// Whether captions were loaded, so a missing caption really means none.
+				'has_captions' => $with_captions && is_array( $posts ),
 			),
 			'error'         => null,
 		);
