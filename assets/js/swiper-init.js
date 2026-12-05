@@ -4286,6 +4286,9 @@
                     $caption.append(html);
                 }
             });
+            if (!isGallery) {
+                realignActivity($container);
+            }
         }
 
         function schedule() {
@@ -4299,6 +4302,9 @@
             counts = result || {};
             decorate();
         });
+        if (!isGallery) {
+            watchActivityLayout($container);
+        }
         if (typeof MutationObserver !== 'undefined') {
             new MutationObserver(function(mutations) {
                 for (var i = 0; i < mutations.length; i++) {
@@ -4342,6 +4348,7 @@
             var html = activityControlHtml($container, settings, photo, counts, 'jzsa-activity-container');
             if (html) {
                 $container.append(html);
+                realignActivity($container);
             }
         }
 
@@ -4352,6 +4359,128 @@
         swiper.on('slideChange', refresh);
         swiper.on('slideChangeTransitionEnd', refresh);
         $container.on('jzsa:fullscreen-state', refresh);
+        watchActivityLayout($container);
+    }
+
+    /**
+     * Slider, carousel and viewer: a bottom-left or bottom-right pill sits on the
+     * row of the counter (the bottom info box), whatever the shape of the photo or
+     * video. When the two would touch, the pill drops its numbers; when even the
+     * icons do not fit, it moves above the counter. Without a visible counter, or
+     * while a video shows its control bar, the stylesheet places the pill.
+     *
+     * @param {Element} pill The .jzsa-activity element.
+     */
+    function alignActivityToCounter(pill) {
+        var GAP = 6;
+        pill.style.bottom = '';
+        pill.classList.remove('jzsa-activity-compact');
+        if (!/\bjzsa-activity-at-bottom-(left|right)\b/.test(pill.className)) {
+            return;
+        }
+        var host = pill.parentElement;
+        if (!host || !pill.getBoundingClientRect().height) {
+            return;
+        }
+        var hostRect = host.getBoundingClientRect();
+        var candidates = [];
+        if (pill.classList.contains('jzsa-activity-container')) {
+            if (host.classList.contains('jzsa-video-playing')) {
+                return;
+            }
+            candidates = $(host).children('.swiper-pagination').get();
+        } else if (host.classList.contains('swiper-slide')) {
+            if (host.querySelector('.plyr:not(.plyr--stopped)')) {
+                return;
+            }
+            candidates = $(host).find('.jzsa-carousel-tile-info-box').get();
+        }
+        var counter = null;
+        var counterRect = null;
+        for (var i = 0; i < candidates.length; i++) {
+            var rect = candidates[i].getBoundingClientRect();
+            var style = window.getComputedStyle(candidates[i]);
+            if (!rect.height || style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+                continue;
+            }
+            // The lowest box in the bottom half is the counter's row.
+            if (rect.top < hostRect.top + hostRect.height / 2) {
+                continue;
+            }
+            if (!counterRect || rect.bottom > counterRect.bottom) {
+                counter = candidates[i];
+                counterRect = rect;
+            }
+        }
+        if (!counter) {
+            return;
+        }
+
+        function placeOnRow() {
+            var pillHeight = pill.getBoundingClientRect().height;
+            pill.style.bottom = (hostRect.bottom - counterRect.bottom + (counterRect.height - pillHeight) / 2) + 'px';
+        }
+        function clearOfCounter() {
+            var pillRect = pill.getBoundingClientRect();
+            return pillRect.right + GAP <= counterRect.left || pillRect.left >= counterRect.right + GAP;
+        }
+
+        placeOnRow();
+        if (clearOfCounter()) {
+            return;
+        }
+        pill.classList.add('jzsa-activity-compact');
+        placeOnRow();
+        if (clearOfCounter()) {
+            return;
+        }
+        pill.classList.remove('jzsa-activity-compact');
+        pill.style.bottom = (hostRect.bottom - counterRect.top + GAP) + 'px';
+    }
+
+    function realignActivity($container) {
+        $container.find('.jzsa-activity-container, .swiper-slide > .jzsa-activity-tile').each(function() {
+            alignActivityToCounter(this);
+        });
+    }
+
+    /**
+     * Re-align the pills when the layout or the counter changes: resize, slide
+     * change, viewer and fullscreen switches, video play and stop.
+     */
+    function watchActivityLayout($container) {
+        if ($container.data('jzsaActivityLayout')) {
+            return;
+        }
+        $container.data('jzsaActivityLayout', true);
+        var pending = false;
+        function schedule() {
+            if (pending) {
+                return;
+            }
+            pending = true;
+            (window.requestAnimationFrame || setTimeout)(function() {
+                pending = false;
+                realignActivity($container);
+            });
+        }
+        $(window).on('resize', schedule);
+        $container.on('jzsa:fullscreen-state jzsa:video-stopped', schedule);
+        if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(schedule).observe($container[0]);
+        }
+        if (typeof MutationObserver !== 'undefined') {
+            new MutationObserver(function(mutations) {
+                for (var i = 0; i < mutations.length; i++) {
+                    var target = mutations[i].target;
+                    var element = target.nodeType === 1 ? target : target.parentElement;
+                    if (!element || !element.closest || !element.closest('.jzsa-activity')) {
+                        schedule();
+                        return;
+                    }
+                }
+            }).observe($container[0], { attributes: true, attributeFilter: ['class'], childList: true, characterData: true, subtree: true });
+        }
     }
 
     /**

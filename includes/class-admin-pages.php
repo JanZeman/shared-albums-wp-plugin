@@ -2316,10 +2316,10 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="gallery-activity-comments-and-reactions-icloud"><?php echo 'Sample 49: ' . esc_html__( 'Gallery - Comments and Reactions (iCloud)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-						<p><?php esc_html_e( 'activity="true" marks every photo with its number of comments and reactions in the shared album. Clicking the icon opens the photo in Google Photos or iCloud Photos in a new tab, where visitors can read and add comments.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+						<h3 data-jzsa-anchor="slider-activity-comments-and-reactions-icloud"><?php echo 'Sample 49: ' . esc_html__( 'Slider - Comments and Reactions (iCloud)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<p><?php esc_html_e( 'In a slider, the icons sit on the row of the counter, at the bottom left ({bottom-right} for the other side). The lightbox shows them too.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
-						$sample_shortcode = '[jzsa-album link="' . $icloud_info_sample_link . '" mode="gallery" viewer="lightbox" width="800" activity="true" corner-radius="16"]';
+						$sample_shortcode = '[jzsa-album link="' . $icloud_info_sample_link . '" mode="slider" viewer="lightbox" activity="true" corner-radius="16"]';
 					?>
 					<div class="jzsa-code-block">
 						<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2352,10 +2352,10 @@ class JZSA_Admin_Pages {
 					</div>
 
 					<div class="jzsa-sample-card">
-						<h3 data-jzsa-anchor="gallery-activity-next-to-caption-icloud"><?php echo 'Sample 51: ' . esc_html__( 'Gallery - Activity Next to the Caption (iCloud)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-						<p><?php esc_html_e( '{caption-start} places the icons before the caption text ({caption-end} after it), and {active} shows them only on photos that have comments or reactions.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+						<h3 data-jzsa-anchor="carousel-activity-comments-and-reactions-icloud"><?php echo 'Sample 51: ' . esc_html__( 'Carousel - Comments and Reactions (iCloud)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+						<p><?php esc_html_e( 'Every carousel tile shows its own icons next to its counter. When a tile is too narrow, the numbers are left out, and if even the icons do not fit, they move above the counter.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<?php
-						$sample_shortcode = '[jzsa-album link="' . $icloud_info_sample_link . '" mode="gallery" viewer="lightbox" width="800" gallery-caption="{description}" activity="{caption-start}{active}" corner-radius="16"]';
+						$sample_shortcode = '[jzsa-album link="' . $icloud_info_sample_link . '" mode="carousel" viewer="lightbox" activity="true" corner-radius="16"]';
 					?>
 					<div class="jzsa-code-block">
 						<code><?php echo esc_html( $sample_shortcode ); ?></code>

@@ -4245,8 +4245,11 @@ html.jzsa-lightbox-open body {
 .jzsa-album[data-has-active-bottom-center="true"] > .jzsa-activity-at-bottom,
 .jzsa-info-stack-bottom ~ .jzsa-activity-container.jzsa-activity-at-bottom { bottom: 52px; }
 .jzsa-info-stack-top ~ .jzsa-activity-container.jzsa-activity-at-top { top: 52px; }
-/* A video in a viewer or slider has its control bar at the bottom: sit above it. */
-.jzsa-album.jzsa-video-active > .jzsa-activity-container[class*="jzsa-activity-at-bottom"] { bottom: 64px; }
+/* A playing video in a viewer or slider has its control bar at the bottom: sit above it.
+   (Otherwise bottom-left and bottom-right sit on the counter's row, placed by the script.) */
+.jzsa-album.jzsa-video-playing > .jzsa-activity-container[class*="jzsa-activity-at-bottom"] { bottom: 64px; }
+/* Too little room next to the counter: icons only. */
+.jzsa-activity-compact .jzsa-activity-count { display: none; }
 .jzsa-gallery-item:has(.plyr:not(.plyr--stopped)) > .jzsa-activity-tile[class*="jzsa-activity-at-bottom"],
 .swiper-slide:has(.plyr:not(.plyr--stopped)) > .jzsa-activity-tile[class*="jzsa-activity-at-bottom"] { bottom: 48px; }
 .jzsa-gallery-item:has(.jzsa-gallery-video-duration:not(:empty)) > .jzsa-activity-at-bottom-right { bottom: 42px; }
