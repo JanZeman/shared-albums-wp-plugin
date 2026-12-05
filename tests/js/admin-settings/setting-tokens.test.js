@@ -9,6 +9,7 @@ const source = readFileSync(resolve(__dirname, '../../../assets/js/admin-setting
 // Only the pure validator is needed: the page setup at the end of the file is cut off.
 const pure = source.slice(0, source.lastIndexOf("if ( 'loading' === document.readyState )"));
 const validate = new Function(pure + '\nreturn jzsaValidateValue;')();
+const validateShortcode = new Function(pure + '\nreturn jzsaValidateShortcode;')();
 
 const ok = (name, value) => expect(validate(name, value), `${name}="${value}"`).toBeNull();
 const bad = (name, value) => expect(validate(name, value), `${name}="${value}"`).toBeTruthy();
@@ -66,5 +67,20 @@ describe('open / download / activity token validation', () => {
         bad('activity', '{icon}{counts}');
         bad('activity', '{none}{top}');
         bad('activity', 'Just text');
+    });
+});
+
+describe('tooltip placeholders', () => {
+    const LINK = 'https://photos.google.com/share/AF1QipTest?key=abc';
+    const warnings = (attrs) => validateShortcode(`[jzsa-album link="${LINK}" ${attrs}]`).warnings;
+
+    test('photo placeholders in a tooltip are reported', () => {
+        expect(warnings('open="{this}Photo {item} of {items}"').some((w) => /"open" tooltip, \{item\} will show as written/.test(w))).toBe(true);
+        expect(warnings('viewer-activity="{top}{date}"').some((w) => /\{date\} will show as written/.test(w))).toBe(true);
+        expect(warnings('download="{this}{description}"').some((w) => /\{description\}/.test(w))).toBe(true);
+    });
+
+    test('album placeholders and setting tokens pass', () => {
+        expect(warnings('open="{this}{always}View in {source}" activity="{caption-start}{active}Talk about {album-title}" download="{this}{download-icon} {items}"')).toEqual([]);
     });
 });

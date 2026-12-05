@@ -719,6 +719,36 @@ var JZSA_BOX_TOKEN_WORDS = {
  * @param {string} value Raw value.
  * @return {string|null} Problem description, or null.
  */
+/**
+ * The tooltip of open, download and activity is the same for every photo, so
+ * it understands only the album placeholders. Photo placeholders such as
+ * {item} or {date} would show as they are written.
+ *
+ * @param {string} name  Parameter name.
+ * @param {string} value Raw value.
+ * @return {string|null} Warning, or null.
+ */
+function jzsaValidateTooltipPlaceholders( name, value ) {
+	if ( ! /^(viewer-|lightbox-|fullscreen-)?(open|download|activity)$/.test( name ) || ( value || '' ).indexOf( '{' ) === -1 ) {
+		return null;
+	}
+	var album = [ 'source', 'album-title', 'items', 'total-items', 'open-icon', 'download-icon' ];
+	var rule = JZSA_VALUE_RULES[ name ];
+	var settings = rule && rule.groups ? [].concat.apply( [], rule.groups ) : [];
+	var unsupported = [];
+	( value.match( /\{\s*[A-Za-z0-9-]+\s*\}/g ) || [] ).forEach( function ( token ) {
+		var inner = token.replace( /[{}\s]/g, '' ).toLowerCase();
+		if ( album.indexOf( inner ) === -1 && settings.indexOf( inner ) === -1 && unsupported.indexOf( token ) === -1 ) {
+			unsupported.push( token );
+		}
+	} );
+	if ( ! unsupported.length ) {
+		return null;
+	}
+	return 'In the "' + name + '" tooltip, ' + unsupported.join( ', ' ) +
+		' will show as written: the tooltip is the same for every photo and understands only {source}, {album-title} and {items}.';
+}
+
 function jzsaBoxTokenHint( name ) {
 	var labels = {
 		align: '{left} {center} {right}',
@@ -1308,6 +1338,11 @@ function jzsaValidateShortcode( raw ) {
 			var boxTokenIssue = jzsaValidateBoxTokens( name, rawValue );
 			if ( boxTokenIssue ) {
 				warnings.push( boxTokenIssue );
+			}
+
+			var tooltipIssue = jzsaValidateTooltipPlaceholders( name, rawValue );
+			if ( tooltipIssue ) {
+				warnings.push( tooltipIssue );
 			}
 
 			if ( JZSA_OBSOLETE_PARAM_REPLACEMENTS[ name ] ) {

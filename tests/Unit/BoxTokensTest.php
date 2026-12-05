@@ -253,6 +253,36 @@ class BoxTokensTest extends TestCase {
 		$this->assertSame( array(), $config['ignored-settings'] );
 	}
 
+	public function test_album_heading_and_link_true_or_only_tokens_give_the_default_text(): void {
+		$true = $this->config( array( 'album-heading' => 'true', 'album-link' => 'TRUE' ) );
+		$this->assertSame( '{album-title}', $true['album-heading'] );
+		$this->assertSame( 'Open album in {source}', $true['album-link'] );
+
+		$tokens = $this->config( array( 'album-heading' => '{bottom}{center}', 'album-link' => '{top}{right}' ) );
+		$this->assertSame( '{album-title}', $tokens['album-heading'] );
+		$this->assertSame( 'bottom', $tokens['album-heading-position'] );
+		$this->assertSame( 'center', $tokens['album-heading-text-align'] );
+		$this->assertSame( 'Open album in {source}', $tokens['album-link'] );
+		$this->assertSame( 'top', $tokens['album-link-position'] );
+		$this->assertSame( 'right', $tokens['album-link-text-align'] );
+
+		$off = $this->config( array( 'album-heading' => 'false', 'album-link' => 'none' ) );
+		$this->assertSame( '', $off['album-heading'] );
+		$this->assertSame( '', $off['album-link'] );
+
+		$unset = $this->config( array() );
+		$this->assertSame( '', $unset['album-heading'] );
+		$this->assertSame( '', $unset['album-link'] );
+
+		$custom = $this->config( array( 'album-link' => '{right}See all in {source}', 'album-heading' => 'Our trip' ) );
+		$this->assertSame( 'See all in {source}', $custom['album-link'] );
+		$this->assertSame( 'Our trip', $custom['album-heading'] );
+
+		$html = $this->render( array( 'mode' => 'gallery', 'album-link' => 'true' ) );
+		$this->assertStringContainsString( 'Open album in Google Photos', $html );
+		$this->assertStringNotContainsString( '>true<', $html );
+	}
+
 	public function test_tokens_in_the_wrong_text_never_reach_visitors(): void {
 		$config = $this->config( array(
 			'info-top'        => '{gap-8}{date}',

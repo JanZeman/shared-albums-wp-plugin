@@ -154,6 +154,7 @@ Contact: support@janzeman.com
 * Fixed: edited Google Photos descriptions could take up to 30 days to appear; they now refresh with the album (album-cache-refresh).
 * Changed: iCloud videos can now be moved forward and back on the progress bar. Google Photos does not allow this, so there the bar only shows the position, with a tooltip saying so.
 * Changed: the video length in the corner of a gallery tile (gallery-video-inline="false") now sits in the same pill as the info boxes and follows info-background-color and info-font-color, instead of plain white text.
+* Fixed: album-heading="true" and album-link="true" showed the word "true"; they now show the album title and "Open album in {source}".
 
 = 3.0.26 =
 * Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).

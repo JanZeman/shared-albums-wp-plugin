@@ -1457,14 +1457,15 @@ class JZSA_Shared_Albums {
 			'lightbox-info-top-secondary'    => $this->parse_info_box( $atts, 'lightbox-info-top-secondary', $t2 ),
 			'gallery-info-bottom'             => $gpb,
 			'gallery-caption'                 => $this->parse_info_box( $atts, 'gallery-caption', '' ),
-			'album-heading'                   => $this->parse_info_box( $atts, 'album-heading', '' ),
+			'album-heading'                   => $this->parse_album_text( $atts, 'album-heading', '{album-title}' ),
 			'album-heading-text-align'        => ( isset( $atts['album-heading-text-align'] ) && in_array( $atts['album-heading-text-align'], array( 'left', 'center', 'right' ), true ) )
 				? $atts['album-heading-text-align']
 				: 'left',
 			'album-heading-indent'            => $this->parse_album_text_indent( $atts, 'album-heading-indent' ),
 			'album-heading-position'          => $this->parse_album_text_position( $atts, 'album-heading-position', 'top' ),
 			'album-heading-gap'               => $this->parse_album_text_gap( $atts, 'album-heading-gap' ),
-			'album-link'                      => $this->parse_info_box( $atts, 'album-link', '' ),
+			/* translators: {source} is a placeholder, keep it as it is. */
+			'album-link'                      => $this->parse_album_text( $atts, 'album-link', __( 'Open album in {source}', 'janzeman-shared-albums-for-google-photos' ) ),
 			'album-more-link'                 => $this->parse_album_more_link( $atts ),
 			'album-more-link-position'        => ( isset( $atts['album-more-link-position'] ) && in_array( $atts['album-more-link-position'], array( 'top', 'bottom', 'both' ), true ) )
 				? $atts['album-more-link-position']
@@ -1740,7 +1741,10 @@ class JZSA_Shared_Albums {
 			foreach ( $parsed['settings'] as $suffix => $value ) {
 				$atts[ $key . '-' . $suffix ] = (string) $value;
 			}
-			if ( '' === $parsed['text'] ) {
+			if ( '' === $parsed['text'] && in_array( $key, array( 'album-heading', 'album-link' ), true ) ) {
+				// Off by default, so only tokens means: on, with the default text.
+				$atts[ $key ] = 'true';
+			} elseif ( '' === $parsed['text'] ) {
 				unset( $atts[ $key ] );
 			} else {
 				$atts[ $key ] = $parsed['text'];
@@ -2777,11 +2781,36 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
-	 * Parse album-more-link: the notice shown when the album has more items than
-	 * the plugin can display. On by default; "false" or an empty value turns it off.
+	 * Parse album-heading or album-link: off unless set. "true", or a text
+	 * of only tokens such as "{right}", gives the default text.
 	 *
-	 * @param array $atts Attributes.
-	 * @return string Text format, or '' when off.
+	 * @param array  $atts         Shortcode attributes.
+	 * @param string $key          Parameter name.
+	 * @param string $default_text Text used for "true".
+	 * @return string
+	 */
+	private function parse_album_text( $atts, $key, $default_text ) {
+		if ( ! isset( $atts[ $key ] ) ) {
+			return '';
+		}
+
+		$value = sanitize_text_field( $atts[ $key ] );
+		$lower = strtolower( trim( $value ) );
+		if ( 'true' === $lower ) {
+			return $default_text;
+		}
+		if ( in_array( $lower, array( '', 'false', 'none' ), true ) ) {
+			return '';
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Parse album-more-link: its text, the default notice, or '' when turned off.
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string
 	 */
 	private function parse_album_more_link( $atts ) {
 		if ( ! isset( $atts['album-more-link'] ) ) {
