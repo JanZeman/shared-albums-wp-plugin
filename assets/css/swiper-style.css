@@ -3412,9 +3412,20 @@ html.jzsa-lightbox-open body {
 .jzsa-video-wrapper .plyr__controls .plyr__progress__container {
     flex: 1 1 0;
     min-width: 0;
-    pointer-events: none;
     opacity: 0.4;
     cursor: default;
+}
+
+/* Google Photos video servers cannot seek, so the bar only shows the
+   position there; the container keeps its hover for the tooltip. */
+.jzsa-video-wrapper:not(.jzsa-video-seekable) .plyr__progress {
+    pointer-events: none;
+}
+
+/* iCloud videos can seek: a normal progress bar. */
+.jzsa-video-wrapper.jzsa-video-seekable .plyr__controls .plyr__progress__container {
+    opacity: 1;
+    cursor: pointer;
 }
 
 /* Progress is intentionally non-seekable, but volume must remain interactive. */

@@ -4,7 +4,7 @@ Tags: google-photos, icloud, gallery, album, embed
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 3.0.28
+Stable tag: 3.0.29
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,7 +138,7 @@ Contact: support@janzeman.com
 
 == Changelog ==
 
-= 3.0.28 =
+= 3.0.29 =
 * Added: open="album" or open="this" and download="this" (with viewer-, lightbox- and fullscreen- variants and an optional tooltip, for example open="{this}View comments in {source}"). "this" opens the shown photo or video in Google Photos or iCloud, where visitors can see comments and likes. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
 * Added: the {always} token keeps the open or download button visible all the time instead of only on hover or tap, for example open="{this}{always}".
 * Added: activity="true" shows the number of comments and reactions on each photo, with a link to the photo in Google Photos or iCloud. It can sit in a corner of the photo or next to the gallery caption, for example activity="{caption-start}{active}". Off by default.
@@ -152,6 +152,7 @@ Contact: support@janzeman.com
 * Changed: the dark halo around info text (info-halo-effect) is now off by default, because the darker background makes it unnecessary; it stays on when info-background-color is transparent. Set info-halo-effect="true" to keep it.
 * Changed: edited iCloud captions and album titles now appear within about 15 minutes, like added or removed photos, instead of after album-cache-refresh.
 * Fixed: edited Google Photos descriptions could take up to 30 days to appear; they now refresh with the album (album-cache-refresh).
+* Changed: iCloud videos can now be moved forward and back on the progress bar. Google Photos does not allow this, so there the bar only shows the position, with a tooltip saying why.
 
 = 3.0.26 =
 * Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
@@ -418,7 +419,7 @@ Contact: support@janzeman.com
 
 == Upgrade Notice ==
 
-= 3.0.28 =
+= 3.0.29 =
 New open and download buttons can link to the shown photo, photos can show their comments and reactions, info boxes can become links, and box settings can be written as tokens in the text. Info boxes now have a darker background for readability.
 
 = 3.0.26 =

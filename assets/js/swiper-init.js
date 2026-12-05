@@ -516,7 +516,11 @@
 	 * @param {boolean} isVideo Whether the item is a video.
 	 * @return {string}
 	 */
-	function itemLinkLabel(albumUrl, isVideo) {
+	function isICloudAlbumUrl(albumUrl) {
+		return /^https?:\/\/(?:www\.|photos\.)?icloud\.com\//i.test(albumUrl || '');
+	}
+
+		function itemLinkLabel(albumUrl, isVideo) {
 		var isICloud = /^https?:\/\/(?:www\.|photos\.)?icloud\.com\//i.test(albumUrl || '');
 		var key = (isVideo ? 'openVideo' : 'openPhoto') + (isICloud ? 'ICloudPhotos' : 'GooglePhotos');
 		return jzsaI18n(key);
@@ -2650,6 +2654,19 @@
             var $albumContainer = $wrapper.closest('.jzsa-album, .jzsa-gallery-album');
             var $playLarge = $wrapper.find('.plyr__control--overlaid');
 
+            // Seeking needs range requests: Apple's video servers answer them,
+            // Google's do not. iCloud videos get a working progress bar; on
+            // Google Photos it only shows the position, with a tooltip why.
+            var $sourceEl = $wrapper.closest('[data-album-url]');
+            if (!$sourceEl.length) {
+                $sourceEl = $albumContainer.siblings('[data-album-url]');
+            }
+            if (isICloudAlbumUrl($sourceEl.attr('data-album-url'))) {
+                $wrapper.addClass('jzsa-video-seekable');
+            } else {
+                $wrapper.find('.plyr__progress__container').attr('title', jzsaI18n('videoNoSeekGooglePhotos'));
+            }
+
             // When the video is playing, intercept clicks on the overlaid
             // button to pause instead of plyr's default (re-play).
             // Capture phase ensures this fires before plyr's own handler.
@@ -3065,6 +3082,15 @@
             });
 
             this._jzsaPlyr.on('pause', function() {
+                // Dragging the progress bar pauses the video until the drag
+                // ends (Plyr marks the bar with play-on-seeked). Keep the
+                // controls, or the drag would end on the video and count as
+                // a click on it.
+                var seekInput = $wrapper.find('.plyr__progress input[type="range"]')[0];
+                if (seekInput && seekInput.hasAttribute('play-on-seeked')) {
+                    trace('plyr-pause-for-seek');
+                    return;
+                }
                 healRunToken++;
                 setPlaybackState(VIDEO_STATE_IDLE);
                 autoHealAttempts = 0;
