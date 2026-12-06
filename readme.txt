@@ -474,7 +474,11 @@ This plugin has been shaped not only by code, but also by people willing to test
 
 * **[Naveen Bachwani](https://profiles.wordpress.org/naveenbachwani/) (`@naveenbachwani`)** - An early adopter with a sharp eye and analytical mind. His feedback often improved usability while new features were still being designed, before they reached a public release. His many feature ideas, extensive testing, UX feedback, and detailed design discussions have helped shape photo information and descriptions, mobile and Fullscreen behavior, the Community Directory, and the current Lightbox and Fullscreen experience.
 
-Personal note: It has been a genuine pleasure working with you, Naveen!
+* **[Peter Lauritzen](https://profiles.wordpress.org/plauritz/) (`@plauritz`)** - His request for Apple iCloud support turned a Google Photos plugin into one for both Google Photos and iCloud. Since then he has tested every step on real sites with real visitors, and his ideas and precise reports brought photo comments and reactions, the iCloud album order, much faster iCloud galleries, and compatibility with caching plugins.
+
+* **[Peter Berger](https://profiles.wordpress.org/peterpolow/) (`@peterpolow`)** - His detailed requests and testing are behind Gallery mode, video support and video downloads, separate inline and Fullscreen controls, the notice for very large albums, and the Access setting. His careful reports from a site with well over a hundred albums also fixed the justified layout and several iPhone issues.
+
+Personal note: It has been a genuine pleasure working with all of you. Thank you, Naveen, Peter and Peter!
 
 Everyone else who helped shape a feature is thanked in the Changelog, next to the version they contributed to.
 
