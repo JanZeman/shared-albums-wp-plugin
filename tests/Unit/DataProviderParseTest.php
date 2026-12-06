@@ -68,6 +68,23 @@ class DataProviderParseTest extends TestCase {
 		}
 	}
 
+	public function test_fetch_activity_is_false_when_google_does_not_answer_with_the_album(): void {
+		$url = 'https://photos.google.com/share/AF1QipOg3EA51ATc_YWHyfcffDCzNZFsVTU_uBqSEKFix7LY80DIgH3lMkLwt4QDTHd8EQ?key=RGwySFNhbmhqMFBDbnZNUUtwY0stNy1XV1JRbE9R';
+		$saved = $GLOBALS['jzsa_test_http_responses'] ?? array();
+		try {
+			$GLOBALS['jzsa_test_http_responses'] = array();
+			$this->assertFalse( $this->provider->fetch_activity( $url ), 'network error' );
+
+			$GLOBALS['jzsa_test_http_responses'] = array( $url => array( 'response' => array( 'code' => 429 ), 'body' => 'Too many requests' ) );
+			$this->assertFalse( $this->provider->fetch_activity( $url ), 'HTTP error' );
+
+			$GLOBALS['jzsa_test_http_responses'] = array( $url => array( 'response' => array( 'code' => 200 ), 'body' => '<html>consent</html>' ) );
+			$this->assertFalse( $this->provider->fetch_activity( $url ), 'page without album items' );
+		} finally {
+			$GLOBALS['jzsa_test_http_responses'] = $saved;
+		}
+	}
+
 	public function test_validate_url_accepts_valid_full_link(): void {
 		$result = $this->provider->validate_url(
 			'https://photos.google.com/share/AF1QipOg3EA51ATc_YWHyfcffDCzNZFsVTU_uBqSEKFix7LY80DIgH3lMkLwt4QDTHd8EQ?key=RGwySFNhbmhqMFBDbnZNUUtwY0stNy1XV1JRbE9R'

@@ -313,6 +313,7 @@ if ( ! function_exists( 'wp_cache_delete' ) ) {
 if ( ! function_exists( 'set_transient' ) ) {
     function set_transient( $transient, $value, $expiration = 0 ) {
         $GLOBALS['jzsa_test_transients'][ $transient ] = $value;
+        $GLOBALS['jzsa_test_transient_expirations'][ $transient ] = $expiration;
         return true;
     }
 }

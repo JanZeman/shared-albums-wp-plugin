@@ -584,11 +584,44 @@ class ICloudProviderTest extends TestCase {
 		$requests = count( $GLOBALS['jzsa_test_http_requests'] );
 		$this->assertGreaterThan( 0, $requests );
 		$this->assertSame( array( 'a1' => array( 3, 0 ) ), $GLOBALS['jzsa_test_transients'][ 'jzsa_activity_' . md5( self::CLOUDKIT_ALBUM_URL ) ] );
+		$this->assertSame( 12 * MINUTE_IN_SECONDS, $GLOBALS['jzsa_test_transient_expirations'][ 'jzsa_activity_' . md5( self::CLOUDKIT_ALBUM_URL ) ] );
 
 		// The second visitor gets the kept counts, with no request to Apple.
 		$second = $this->callActivity( $orchestrator, array( 'album' => self::CLOUDKIT_ALBUM_URL ) );
 		$this->assertEquals( $first->data['counts'], $second->data['counts'] );
 		$this->assertCount( $requests, $GLOBALS['jzsa_test_http_requests'] );
+	}
+
+	public function test_activity_failure_shows_no_counts_and_is_retried_soon(): void {
+		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
+		$key          = 'jzsa_activity_' . md5( self::CLOUDKIT_ALBUM_URL );
+		$GLOBALS['jzsa_test_transients'][ 'jzsa_album_' . md5( self::CLOUDKIT_ALBUM_URL ) ] = array( 'photos' => array( array( 'id' => 'a1' ) ) );
+		// Apple does not answer: no test responses configured.
+
+		$response = $this->callActivity( $orchestrator, array( 'album' => self::CLOUDKIT_ALBUM_URL ) );
+
+		$this->assertTrue( $response->success );
+		$this->assertEquals( (object) array(), $response->data['counts'] );
+		$this->assertSame( array(), $GLOBALS['jzsa_test_transients'][ $key ] );
+		$this->assertSame( MINUTE_IN_SECONDS, $GLOBALS['jzsa_test_transient_expirations'][ $key ] );
+	}
+
+	public function test_fetch_activity_is_false_when_a_query_fails(): void {
+		$GLOBALS['jzsa_test_http_responses'] = array(
+			self::CLOUDKIT_RESOLVE => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( array( 'results' => array( array(
+					'zoneID'                => array( 'zoneName' => 'z' ),
+					'anonymousPublicAccess' => array( 'token' => 'anon+token/1', 'databasePartition' => 'https://p65-ckdatabasews.icloud.com:443' ),
+				) ) ) ),
+			),
+			self::CLOUDKIT_QUERY => array( 'response' => array( 'code' => 503 ), 'body' => '' ),
+		);
+		$this->assertFalse( $this->provider->fetch_activity( self::CLOUDKIT_ALBUM_URL, array( 'a1' ) ) );
+
+		// An answer without records is a real "no activity".
+		$GLOBALS['jzsa_test_http_responses'][ self::CLOUDKIT_QUERY ] = array( 'response' => array( 'code' => 200 ), 'body' => '{"records":[]}' );
+		$this->assertSame( array(), $this->provider->fetch_activity( self::CLOUDKIT_ALBUM_URL, array( 'a1' ) ) );
 	}
 
 	public function test_media_urls_refuse_albums_the_plugin_has_not_rendered(): void {

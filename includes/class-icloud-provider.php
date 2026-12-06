@@ -461,7 +461,7 @@ class JZSA_ICloud_Provider {
 	 *
 	 * @param string $url Album URL.
 	 * @param array  $ids Asset record names (the items' ids).
-	 * @return array Asset id => array( comments, reactions ).
+	 * @return array|false Asset id => array( comments, reactions ), false when Apple did not answer.
 	 */
 	public function fetch_activity( $url, $ids ) {
 		$short_guid = $this->extract_short_guid( $url );
@@ -479,7 +479,7 @@ class JZSA_ICloud_Provider {
 			);
 			$album = is_array( $resolved ) && isset( $resolved['results'][0] ) && is_array( $resolved['results'][0] ) ? $resolved['results'][0] : array();
 			if ( empty( $album['zoneID'] ) || empty( $album['anonymousPublicAccess']['token'] ) || empty( $album['anonymousPublicAccess']['databasePartition'] ) ) {
-				return array();
+				return false;
 			}
 		}
 
@@ -517,7 +517,11 @@ class JZSA_ICloud_Provider {
 				),
 				'https://photos.icloud.com'
 			);
-			if ( ! is_array( $response ) || empty( $response['records'] ) ) {
+			if ( ! is_array( $response ) ) {
+				// All or nothing: a partial answer would show "no comments" for the rest.
+				return false;
+			}
+			if ( empty( $response['records'] ) ) {
 				continue;
 			}
 			foreach ( $response['records'] as $record ) {

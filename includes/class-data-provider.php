@@ -152,7 +152,8 @@ class JZSA_Data_Provider {
 	 * these counts change often).
 	 *
 	 * @param string $url Album URL.
-	 * @return array Media ID => array( comments, reactions ); see extract_activity().
+	 * @return array|false Media ID => array( comments, reactions ); see extract_activity().
+	 *                     False when the page could not be read.
 	 */
 	public function fetch_activity( $url ) {
 		$validation = $this->validate_url( $url );
@@ -166,15 +167,18 @@ class JZSA_Data_Provider {
 				'user-agent' => 'WordPress/' . get_bloginfo( 'version' ) . '; ' . get_bloginfo( 'url' ),
 			)
 		);
-		if ( is_wp_error( $response ) ) {
-			return array();
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return false;
 		}
 		$html = wp_remote_retrieve_body( $response );
 		if ( '' === $html ) {
-			return array();
+			return false;
 		}
 
-		return $this->extract_activity( $html . $this->fetch_more_pages( $html ) );
+		// Every item of a readable album page is listed (with or without
+		// activity), so no items means Google answered with some other page.
+		$activity = $this->extract_activity( $html . $this->fetch_more_pages( $html ) );
+		return empty( $activity ) ? false : $activity;
 	}
 
 	/**

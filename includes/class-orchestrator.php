@@ -70,6 +70,13 @@ class JZSA_Shared_Albums {
 	const ACTIVITY_CACHE_TTL = 12 * MINUTE_IN_SECONDS;
 
 	/**
+	 * Seconds a failed activity fetch is remembered (as "no counts"), so the
+	 * next visitor after it tries again but a broken source is not asked on
+	 * every page view.
+	 */
+	const ACTIVITY_FAILURE_TTL = MINUTE_IN_SECONDS;
+
+	/**
 	 * Seconds before an iCloud media URL's own expiry (its "e" parameter, about
 	 * 15 minutes after the album was fetched) at which the plugin stops using it.
 	 * Covers clock skew and slow page loads.
@@ -3579,7 +3586,13 @@ class JZSA_Shared_Albums {
 			} else {
 				$counts = $this->provider->fetch_activity( $album_url );
 			}
-			set_transient( $key, $counts, self::ACTIVITY_CACHE_TTL );
+			if ( is_array( $counts ) ) {
+				set_transient( $key, $counts, self::ACTIVITY_CACHE_TTL );
+			} else {
+				// The photos then show plain activity icons (still links), as if
+				// nobody had commented, but only for a short while.
+				set_transient( $key, array(), self::ACTIVITY_FAILURE_TTL );
+			}
 		}
 
 		return is_array( $counts ) ? $counts : array();
