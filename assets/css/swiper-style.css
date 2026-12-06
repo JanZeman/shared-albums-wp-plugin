@@ -4300,3 +4300,29 @@ html.jzsa-lightbox-open body {
 .jzsa-activity-caption.jzsa-activity-at-caption-start { margin-right: 0.85em; }
 .jzsa-activity-caption.jzsa-activity-at-caption-end { margin-left: 0.85em; }
 .jzsa-activity-caption.jzsa-activity-hover { opacity: 1; }
+
+/* Transparent info background (info-background-color="transparent"): the pills of
+   the activity counts, the video length and the counter are invisible, so their
+   padding would only push the text away from the edges. Drop it and sit close to
+   the edges: 4px on gallery tiles; 8px from the side and 4px from the bottom on
+   the larger slider, carousel and viewer. Set by the script (jzsa-info-bg-clear). */
+.jzsa-info-bg-clear .jzsa-activity-tile,
+.jzsa-info-bg-clear .jzsa-activity-container,
+.jzsa-info-bg-clear .jzsa-gallery-video-duration,
+.jzsa-album.jzsa-info-bg-clear > .swiper-pagination,
+.jzsa-album.jzsa-info-bg-clear .swiper-slide .jzsa-carousel-tile-info-box.jzsa-info-bottom,
+.jzsa-album.jzsa-info-bg-clear .swiper-slide .jzsa-info-stack-bottom > .jzsa-carousel-tile-info-box {
+    padding: 0;
+    min-height: 0;
+}
+.jzsa-info-bg-clear .jzsa-gallery-item > .jzsa-activity-tile { --jzsa-activity-inset: 4px; }
+.jzsa-info-bg-clear .jzsa-gallery-video-duration { right: 4px; bottom: 4px; }
+.jzsa-info-bg-clear .jzsa-gallery-item:has(.jzsa-gallery-video-duration:not(:empty)) > .jzsa-activity-at-bottom-right { bottom: calc(1.5em + 8px); }
+.jzsa-info-bg-clear .swiper-slide > .jzsa-activity-tile,
+.jzsa-info-bg-clear > .jzsa-activity-container { --jzsa-activity-inset: 8px; }
+/* (While a video plays, the rules above that keep clear of its control bar still apply.) */
+.jzsa-info-bg-clear .swiper-slide:not(:has(.plyr:not(.plyr--stopped))) > .jzsa-activity-tile:is(.jzsa-activity-at-bottom-left, .jzsa-activity-at-bottom-right),
+.jzsa-info-bg-clear > .jzsa-activity-container:is(.jzsa-activity-at-bottom-left, .jzsa-activity-at-bottom-right) { bottom: 4px; }
+.jzsa-album.jzsa-info-bg-clear:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen):not(.jzsa-inline-slideshow-controls) > .swiper-pagination { bottom: 4px; }
+.jzsa-album.jzsa-info-bg-clear[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-box.jzsa-info-bottom,
+.jzsa-album.jzsa-info-bg-clear[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-bottom { bottom: 4px; }

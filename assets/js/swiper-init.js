@@ -4362,6 +4362,55 @@
         watchActivityLayout($container);
     }
 
+    var _clearColorCache = {};
+
+    /**
+     * Whether a CSS color is fully transparent ("transparent", rgba(…, 0), #0000…).
+     *
+     * @param {string} value CSS color.
+     * @return {boolean}
+     */
+    function isClearColor(value) {
+        value = $.trim(value || '');
+        if (!value) {
+            return false;
+        }
+        if (Object.prototype.hasOwnProperty.call(_clearColorCache, value)) {
+            return _clearColorCache[value];
+        }
+        var clear = false;
+        if (/^(transparent|none)$/i.test(value)) {
+            clear = true;
+        } else if (document.body) {
+            var probe = document.createElement('span');
+            probe.style.color = value;
+            if (probe.style.color) {
+                document.body.appendChild(probe);
+                var match = window.getComputedStyle(probe).color.match(/rgba?\(([^)]+)\)/);
+                document.body.removeChild(probe);
+                var parts = match ? match[1].split(/[\s,\/]+/).filter(Boolean) : [];
+                clear = parts.length === 4 && parseFloat(parts[3]) === 0;
+            }
+        }
+        _clearColorCache[value] = clear;
+        return clear;
+    }
+
+    /**
+     * Mark an album whose info background is transparent: its pills (activity,
+     * video length, counter) are then invisible, so their padding is dropped and
+     * they move close to the edges (see "Transparent info background" in the CSS).
+     *
+     * @param {Element} element Album container.
+     */
+    function syncInfoBackgroundClear(element) {
+        if (!element || !element.classList) {
+            return;
+        }
+        var value = window.getComputedStyle(element).getPropertyValue('--jzsa-info-background-color');
+        element.classList.toggle('jzsa-info-bg-clear', isClearColor(value));
+    }
+
     /**
      * Slider, carousel and viewer: a bottom-left or bottom-right pill sits on the
      * row of the counter (the bottom info box), whatever the shape of the photo or
@@ -4400,7 +4449,8 @@
         for (var i = 0; i < candidates.length; i++) {
             var rect = candidates[i].getBoundingClientRect();
             var style = window.getComputedStyle(candidates[i]);
-            if (!rect.height || style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+            // A counter that only faded out with the controls still holds the row.
+            if (!rect.height || style.display === 'none' || style.visibility === 'hidden') {
                 continue;
             }
             // The lowest box in the bottom half is the counter's row.
@@ -5342,6 +5392,7 @@
         } else {
             containerElement.style.removeProperty('--jzsa-info-background-color');
         }
+        syncInfoBackgroundClear(containerElement);
 
         if (hasFullscreenDisplayLimits && typeof fullscreenDisplayMaxWidth === 'number' && fullscreenDisplayMaxWidth > 0) {
             containerElement.style.setProperty('--jzsa-fullscreen-display-max-width', fullscreenDisplayMaxWidth + 'px');
@@ -8478,6 +8529,7 @@
                 updateAllInfoBoxes();
             }
 
+            syncInfoBackgroundClear($container[0]);
             setupContainerActivity($container, swiper, mode);
             if (mode === 'carousel') {
                 setupTileActivity($container);
@@ -10643,6 +10695,7 @@
         }
         markGalleryInitialized($container);
         applyShuffleOrder($container);
+        syncInfoBackgroundClear($container[0]);
         setupTileActivity($container);
         var $shell = ensureGalleryShell($container);
         var layout     = readGalleryAttr($container, 'layout') || 'grid';
