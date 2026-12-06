@@ -4,7 +4,7 @@ Tags: google-photos, icloud, gallery, album, embed
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 3.0.29
+Stable tag: 3.0.30
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,7 +138,7 @@ Contact: support@janzeman.com
 
 == Changelog ==
 
-= 3.0.29 =
+= 3.0.30 =
 * New: activity="true" shows the number of comments and reactions on each photo, linking to the photo in Google Photos or iCloud. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
 * New: open and download buttons can link to the shown photo (open="this"), and info boxes can become links ({open-item}).
 * New: settings of a text can be written into the text, for example info-bottom="{left}{date}". The old per-box parameters keep working.
@@ -412,7 +412,7 @@ Contact: support@janzeman.com
 
 == Upgrade Notice ==
 
-= 3.0.29 =
+= 3.0.30 =
 Photos can show their comments and reactions, buttons and info boxes can link to the shown photo. Info boxes and the video length on tiles get a darker background.
 
 = 3.0.26 =

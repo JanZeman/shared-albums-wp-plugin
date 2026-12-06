@@ -646,21 +646,31 @@ class AdminPagesTest extends TestCase {
 		);
 	}
 
-	public function test_dashboard_announcement_promotes_the_community_on_every_site(): void {
+	public function test_dashboard_announcement_promotes_activity_on_every_site(): void {
 		$GLOBALS['jzsa_test_current_screen_id'] = 'dashboard';
 
 		ob_start();
 		$this->admin_pages->render_dashboard_announcement();
 		$output = ob_get_clean();
 
-		// Deliberately not gated on JZSA_VIEWER_MIGRATION_NOTICE_OPTION: unlike the Lightbox
-		// announcement it replaced, the Community teaser is for every site, fresh installs too.
-		$this->assertStringContainsString( 'Shared Albums now has a Community', $output );
-		$this->assertStringContainsString( 'Start quickly by getting inspired by what others built.', $output );
-		$this->assertStringContainsString( 'Share your solution to help someone else start just as fast.', $output );
-		$this->assertStringContainsString( 'Open Community', $output );
-		$this->assertStringNotContainsString( 'Lightbox is now the recommended default viewer', $output );
-		$this->assertStringNotContainsString( 'Open Viewer Guide', $output );
+		// Deliberately not gated on JZSA_VIEWER_MIGRATION_NOTICE_OPTION: the announcement
+		// is for every site, fresh installs too.
+		$this->assertStringContainsString( 'New: show comments and likes on your photos', $output );
+		$this->assertStringContainsString( 'activity=&quot;true&quot;', $output );
+		$this->assertStringContainsString( 'See Samples', $output );
+		$this->assertStringContainsString( '#jzsa-sample-gallery-activity-comments-and-reactions-google', $output );
+		$this->assertStringNotContainsString( 'Shared Albums now has a Community', $output );
+	}
+
+	public function test_dashboard_announcement_shows_again_after_an_older_one_was_dismissed(): void {
+		$GLOBALS['jzsa_test_current_screen_id'] = 'dashboard';
+		update_user_meta( 1, JZSA_Admin_Pages::DASHBOARD_ANNOUNCEMENT_META, 'community-2' );
+
+		ob_start();
+		$this->admin_pages->render_dashboard_announcement();
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( 'New: show comments and likes on your photos', $output );
 	}
 
 	public function test_dashboard_announcement_can_be_dismissed_per_user(): void {

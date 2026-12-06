@@ -4288,11 +4288,20 @@ html.jzsa-lightbox-open body {
     font-size: 1em !important;
     font-weight: inherit !important;
     line-height: inherit !important;
-    vertical-align: -0.1em;
+    vertical-align: baseline;
+}
+/* The count sits on the caption's baseline like the text; the icon is centred on it. */
+.jzsa-activity-caption,
+.jzsa-activity-caption > span {
+    align-items: baseline;
 }
 .jzsa-activity-caption svg {
     width: 1.1em;
     height: 1.1em;
+    position: relative;
+    top: 0.2em;
+    /* Does not make the caption line taller than its text. */
+    margin-top: -0.4em;
 }
 .jzsa-activity-caption .jzsa-activity-reactions {
     color: #e0245e;

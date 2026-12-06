@@ -24,7 +24,7 @@ class JZSA_Admin_Pages {
 	const SETTINGS_SLUG             = 'janzeman-shared-albums-for-google-photos-settings';
 	const GOOGLE_SOURCE_SLUG        = 'janzeman-shared-albums-for-google-photos-source-google';
 	const ICLOUD_SOURCE_SLUG        = 'janzeman-shared-albums-for-google-photos-source-icloud';
-	const ANNOUNCEMENT_VERSION      = 'community-2';
+	const ANNOUNCEMENT_VERSION      = 'activity-1';
 	const DASHBOARD_ANNOUNCEMENT_META = 'jzsa_viewer_migration_dashboard_dismissed';
 
 	/**
@@ -3340,13 +3340,14 @@ class JZSA_Admin_Pages {
 		if ( ! $screen || 'dashboard' !== $screen->id ) {
 			return;
 		}
-		// Not gated on the viewer-migration option: the Community teaser is for every site,
-		// including fresh installs, unlike the Lightbox announcement it replaced.
+		// Not gated on the viewer-migration option: the announcement is for every site,
+		// including fresh installs. A new ANNOUNCEMENT_VERSION shows it again to users who
+		// dismissed an earlier one.
 		if ( self::ANNOUNCEMENT_VERSION === get_user_meta( get_current_user_id(), self::DASHBOARD_ANNOUNCEMENT_META, true ) ) {
 			return;
 		}
 		$dismiss_nonce  = wp_create_nonce( 'jzsa_dismiss_announcement' );
-		$community_url  = self::get_community_page_url();
+		$samples_url    = self::get_guide_page_url() . '#jzsa-sample-gallery-activity-comments-and-reactions-google';
 		$logo_url       = JZSA_PLUGIN_URL . 'assets/icon-256x256.gif';
 		?>
 		<style>
@@ -3431,9 +3432,9 @@ class JZSA_Admin_Pages {
 					<img src="<?php echo esc_url( $logo_url ); ?>" alt="" width="56" height="56">
 				</div>
 				<div class="jzsa-dash-promo-body">
-					<h3><?php esc_html_e( 'Shared Albums now has a Community', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-					<p><?php esc_html_e( 'Start quickly by getting inspired by what others built. Share your solution to help someone else start just as fast.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-					<a href="<?php echo esc_url( $community_url ); ?>" class="button button-primary"><?php esc_html_e( 'Open Community', 'janzeman-shared-albums-for-google-photos' ); ?></a>
+					<h3><?php esc_html_e( 'New: show comments and likes on your photos', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+					<p><?php esc_html_e( 'Visitors now see right on the photo how many comments and likes it has in Google Photos or iCloud, and can open it there with one click. Add activity="true" to your shortcode.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<a href="<?php echo esc_url( $samples_url ); ?>" class="button button-primary"><?php esc_html_e( 'See Samples', 'janzeman-shared-albums-for-google-photos' ); ?></a>
 				</div>
 			</div>
 			<button type="button" class="jzsa-dash-promo-dismiss" aria-label="<?php esc_attr_e( 'Dismiss this notice', 'janzeman-shared-albums-for-google-photos' ); ?>">&times;</button>
