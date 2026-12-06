@@ -3589,10 +3589,16 @@
         }
     }, true);
 
+    // Started only on pages that show an album (the script loads on every page of
+    // the site), at page load or when an album is initialized later.
+    var infoLinkObserverStarted = false;
+
     function startInfoLinkObserver() {
-        if (typeof MutationObserver === 'undefined' || !document.body) {
+        if (infoLinkObserverStarted || typeof MutationObserver === 'undefined' || !document.body ||
+            !document.querySelector('.jzsa-album, .jzsa-gallery-album')) {
             return;
         }
+        infoLinkObserverStarted = true;
         linkifyInfoNode(document.body);
         new MutationObserver(function(mutations) {
             for (var i = 0; i < mutations.length; i++) {
@@ -7548,6 +7554,7 @@
     // ============================================================================
 
     function initializeSwiper(container, mode) {
+        startInfoLinkObserver();
         // Swiper configuration constants
         var SWIPER_SPEED = 600; // ms - transition speed between slides
         var ZOOM_MAX_RATIO = 3; // Maximum zoom level
@@ -10747,6 +10754,7 @@
      * @param {Element} container The .jzsa-gallery-album DOM element.
      */
     function initializeGallery(container) {
+        startInfoLinkObserver();
         var $container = $(container);
         ensureGalleryId($container);
         if (isGalleryInitialized($container)) {
@@ -12090,6 +12098,7 @@
     }
 
     function initializeAllGalleries() {
+        startInfoLinkObserver();
         var $galleries = $('.jzsa-album')
             .not('.jzsa-gallery-slideshow, .jzsa-gallery-controls')
             .filter(function() {

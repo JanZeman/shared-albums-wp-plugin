@@ -538,6 +538,59 @@ class ICloudProviderTest extends TestCase {
 		$this->assertEquals( (object) array( 'A1' => array( 2, 1 ) ), $response->data['activity'] );
 	}
 
+	private function callActivity( JZSA_Shared_Albums $orchestrator, array $get ): \JZSA_Test_JSON_Response {
+		$_GET = $get;
+		try {
+			$orchestrator->handle_activity();
+		} catch ( \JZSA_Test_JSON_Response $response ) {
+			return $response;
+		} finally {
+			$_GET = array();
+		}
+		$this->fail( 'Expected handle_activity to send a JSON response.' );
+	}
+
+	public function test_activity_refuses_albums_the_plugin_has_not_rendered(): void {
+		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
+
+		$this->assertFalse( $this->callActivity( $orchestrator, array( 'album' => self::CLOUDKIT_ALBUM_URL ) )->success );
+		$this->assertFalse( $this->callActivity( $orchestrator, array( 'album' => 'https://photos.google.com/share/AF1Qip?key=abc' ) )->success );
+		$this->assertFalse( $this->callActivity( $orchestrator, array() )->success );
+		$this->assertSame( array(), $GLOBALS['jzsa_test_http_requests'] );
+	}
+
+	public function test_activity_fetches_counts_once_and_keeps_them(): void {
+		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
+		$GLOBALS['jzsa_test_transients'][ 'jzsa_album_' . md5( self::CLOUDKIT_ALBUM_URL ) ] = array( 'photos' => array( array( 'id' => 'a1' ), array( 'id' => 'b2' ) ) );
+		$GLOBALS['jzsa_test_http_responses'] = array(
+			self::CLOUDKIT_RESOLVE => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( array( 'results' => array( array(
+					'zoneID'                => array( 'zoneName' => 'z' ),
+					'anonymousPublicAccess' => array( 'token' => 'anon+token/1', 'databasePartition' => 'https://p65-ckdatabasews.icloud.com:443' ),
+				) ) ) ),
+			),
+			self::CLOUDKIT_QUERY => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( array( 'records' => array(
+					array( 'recordName' => 'CPLTextCommentForAsset:a1', 'fields' => array( 'itemCount' => array( 'value' => 3 ) ) ),
+				) ) ),
+			),
+		);
+
+		$first = $this->callActivity( $orchestrator, array( 'album' => self::CLOUDKIT_ALBUM_URL ) );
+		$this->assertTrue( $first->success );
+		$this->assertEquals( (object) array( 'a1' => array( 3, 0 ) ), $first->data['counts'] );
+		$requests = count( $GLOBALS['jzsa_test_http_requests'] );
+		$this->assertGreaterThan( 0, $requests );
+		$this->assertSame( array( 'a1' => array( 3, 0 ) ), $GLOBALS['jzsa_test_transients'][ 'jzsa_activity_' . md5( self::CLOUDKIT_ALBUM_URL ) ] );
+
+		// The second visitor gets the kept counts, with no request to Apple.
+		$second = $this->callActivity( $orchestrator, array( 'album' => self::CLOUDKIT_ALBUM_URL ) );
+		$this->assertEquals( $first->data['counts'], $second->data['counts'] );
+		$this->assertCount( $requests, $GLOBALS['jzsa_test_http_requests'] );
+	}
+
 	public function test_media_urls_refuse_albums_the_plugin_has_not_rendered(): void {
 		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
 		$this->stubCloudKitAlbum();
