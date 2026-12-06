@@ -1909,7 +1909,10 @@
         var poster = opts.poster || '';
         var extraClass = opts.extraClass ? ' ' + opts.extraClass : '';
         var styleAttr = opts.style ? ' style="' + opts.style + '"' : '';
-        var posterAttr = poster ? ' poster="' + poster + '"' : '';
+        // lazyPoster: set as the poster only when the slide is about to show (setNearbyVideoPosters).
+        var posterAttr = opts.lazyPoster
+            ? ' data-jzsa-poster="' + opts.lazyPoster + '"'
+            : (poster ? ' poster="' + poster + '"' : '');
         var mediaIndexAttr = (typeof opts.mediaIndex === 'number' && opts.mediaIndex >= 0)
             ? ' data-jzsa-media-index="' + opts.mediaIndex + '"'
             : '';
@@ -1923,6 +1926,26 @@
             styleAttr +
             '></video>' +
             '</div>';
+    }
+
+    /**
+     * Give the videos of a slide their posters (buildVideoHtml lazyPoster), from
+     * Apple directly when the URL is known.
+     *
+     * @param {Element} slide Slide element.
+     */
+    function setVideoPosters(slide) {
+        var videos = slide.querySelectorAll('video[data-jzsa-poster]');
+        for (var i = 0; i < videos.length; i++) {
+            var video = videos[i];
+            var poster = directMediaUrl(video.getAttribute('data-jzsa-poster'));
+            video.removeAttribute('data-jzsa-poster');
+            if (video._jzsaPlyr) {
+                video._jzsaPlyr.poster = poster;
+            } else {
+                video.setAttribute('poster', poster);
+            }
+        }
     }
 
     /**
@@ -4156,17 +4179,43 @@
             deferred.resolve({});
             return _activityRequests[albumUrl];
         }
-        $.ajax({
-            url: jzsaAjax.ajaxUrl,
-            type: 'GET',
-            dataType: 'json',
-            timeout: 20000,
-            data: { action: 'jzsa_activity', album: albumUrl }
-        }).done(function(response) {
-            deferred.resolve(response && response.success && response.data && response.data.counts ? response.data.counts : {});
-        }).fail(function() {
-            deferred.resolve({});
+
+        function ask() {
+            $.ajax({
+                url: jzsaAjax.ajaxUrl,
+                type: 'GET',
+                dataType: 'json',
+                timeout: 20000,
+                data: { action: 'jzsa_activity', album: albumUrl }
+            }).done(function(response) {
+                deferred.resolve(response && response.success && response.data && response.data.counts ? response.data.counts : {});
+            }).fail(function() {
+                deferred.resolve({});
+            });
+        }
+
+        // An iCloud album's early request for its photo URLs (render_media_prefetch_script)
+        // brings cached counts along; ask separately only when it did not.
+        var prefetched = window.jzsaMediaPrefetch || {};
+        var early = null;
+        Object.keys(prefetched).forEach(function(key) {
+            var entry = prefetched[key];
+            if (!early && key.indexOf(albumUrl + '|') === 0 && entry && entry.a && entry.p && typeof entry.p.then === 'function') {
+                early = entry;
+            }
         });
+        if (!early) {
+            ask();
+            return _activityRequests[albumUrl];
+        }
+        early.p.then(function(response) {
+            var counts = response && response.success && response.data ? response.data.activity : null;
+            if (counts && typeof counts === 'object') {
+                deferred.resolve(counts);
+            } else {
+                ask();
+            }
+        }).then(null, ask);
         return _activityRequests[albumUrl];
     }
 
@@ -4983,8 +5032,17 @@
                 : 'Photo';
             if (isVideo) {
                 var posterUrl = photo.preview || photo.full || '';
+                // Like the photos' loading="lazy": a poster loads only near the shown slide,
+                // so a viewer that is never opened loads none.
+                var lazyPoster = useLazyHints || deferSrc;
                 html += '<div class="swiper-slide jzsa-slide-video" data-media-type="video" data-carousel-photo-index="' + globalIndex + '" data-jzsa-global-index="' + globalIndex + '">' +
-                    buildVideoHtml({ src: photo.video, poster: posterUrl, mediaIndex: globalIndex, duration: photo.duration }) +
+                    buildVideoHtml({
+                        src: photo.video,
+                        poster: lazyPoster ? '' : directMediaUrl(posterUrl),
+                        lazyPoster: lazyPoster ? posterUrl : '',
+                        mediaIndex: globalIndex,
+                        duration: photo.duration
+                    }) +
                     tileInfoHtml +
                     tileOverlayButtons +
                     '</div>';
@@ -7197,6 +7255,7 @@
                 for (var i = 0; i < imgs.length; i++) {
                     imgs[i].setAttribute('loading', 'eager');
                 }
+                setVideoPosters(slide);
             }
         }
 

@@ -145,6 +145,7 @@ Contact: support@janzeman.com
 * New: info-background-color. iCloud videos can now be moved forward and back on the progress bar.
 * Changed: info boxes, the counter and the video length on gallery tiles now share one look with a darker background (50% black); the text halo is off by default. Set info-background-color="rgba(0, 0, 0, 0.35)" or info-halo-effect="true" for the old look.
 * Fixed: edited captions and album titles now show up much sooner (iCloud within about 15 minutes, Google with the album refresh).
+* Fixed: iCloud galleries with videos load faster: the lightbox no longer loads video previews before it is opened.
 
 = 3.0.26 =
 * Changed: iCloud galleries now show photos in the same order as the iCloud album, most recently added first (was: newest taken first). Use order="newest" or order="oldest" to sort by the date taken. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).

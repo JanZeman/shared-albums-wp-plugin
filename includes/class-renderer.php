@@ -94,13 +94,19 @@ class JZSA_Renderer {
 
 		$key = $request['album'] . '|' . implode( ',', $request['renditions'] );
 		$url = admin_url( 'admin-ajax.php' ) . '?action=jzsa_media_urls&album=' . rawurlencode( $request['album'] ) . '&r=' . rawurlencode( implode( ',', $request['renditions'] ) );
+		// The activity counts come with the same answer (one request to the site instead of two).
+		$activity = ! empty( $config['activity'] ) || ! empty( $config['lightbox-activity'] ) || ! empty( $config['fullscreen-activity'] );
+		if ( $activity ) {
+			$url .= '&a=1';
+		}
 		$flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES;
 
 		return sprintf(
-			'<script id="jzsa-media-prefetch-%1$s">(function(w){var s=w.jzsaMediaPrefetch=w.jzsaMediaPrefetch||{},k=%2$s;if(s[k]||!w.fetch){return;}s[k]={at:Date.now(),p:w.fetch(%3$s,{credentials:"same-origin"}).then(function(r){return r.json();})};})(window);</script>',
+			'<script id="jzsa-media-prefetch-%1$s">(function(w){var s=w.jzsaMediaPrefetch=w.jzsaMediaPrefetch||{},k=%2$s;if(s[k]||!w.fetch){return;}s[k]={at:Date.now(),a:%4$s,p:w.fetch(%3$s,{credentials:"same-origin"}).then(function(r){return r.json();})};})(window);</script>',
 			esc_attr( substr( md5( $key ), 0, 8 ) ),
 			wp_json_encode( $key, $flags ),
-			wp_json_encode( $url, $flags )
+			wp_json_encode( $url, $flags ),
+			$activity ? '1' : '0'
 		);
 	}
 

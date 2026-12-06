@@ -515,6 +515,29 @@ class ICloudProviderTest extends TestCase {
 		$this->assertEqualsWithDelta( 900 - JZSA_Shared_Albums::MEDIA_URL_EXPIRY_BUFFER, $response->data['ttl'], 2 );
 	}
 
+	public function test_media_urls_bring_cached_activity_counts_when_asked(): void {
+		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
+		$GLOBALS['jzsa_test_transients'][ 'jzsa_album_' . md5( self::CLOUDKIT_ALBUM_URL ) ] = array( 'photos' => array( array( 'id' => 'A1' ) ) );
+		$expiry = time() + 900;
+		$GLOBALS['jzsa_test_transients'][ 'jzsa_media_' . md5( self::CLOUDKIT_ALBUM_URL ) ] = array(
+			'urls'        => array( 'A1' => array( 'JPEGMed' => 'https://cvws.icloud-content.com/B/m1/a.jpg?o=1&e=' . $expiry ) ),
+			'fresh_until' => time() + 600,
+		);
+		$request = array( 'album' => self::CLOUDKIT_ALBUM_URL, 'r' => 'JPEGMed' );
+
+		// Not asked: no counts.
+		$this->assertArrayNotHasKey( 'activity', $this->callMediaUrls( $orchestrator, $request )->data );
+		// Asked, but not cached yet: left out (the page asks jzsa_activity), nothing fetched.
+		$this->assertArrayNotHasKey( 'activity', $this->callMediaUrls( $orchestrator, $request + array( 'a' => '1' ) )->data );
+		$this->assertArrayNotHasKey( 'jzsa_activity_' . md5( self::CLOUDKIT_ALBUM_URL ), $GLOBALS['jzsa_test_transients'] );
+
+		// Asked and cached: they come along.
+		$GLOBALS['jzsa_test_transients'][ 'jzsa_activity_' . md5( self::CLOUDKIT_ALBUM_URL ) ] = array( 'A1' => array( 2, 1 ) );
+		$response = $this->callMediaUrls( $orchestrator, $request + array( 'a' => '1' ) );
+		$this->assertTrue( $response->success );
+		$this->assertEquals( (object) array( 'A1' => array( 2, 1 ) ), $response->data['activity'] );
+	}
+
 	public function test_media_urls_refuse_albums_the_plugin_has_not_rendered(): void {
 		$orchestrator = new JZSA_Shared_Albums( JZSA_PLUGIN_FILE );
 		$this->stubCloudKitAlbum();

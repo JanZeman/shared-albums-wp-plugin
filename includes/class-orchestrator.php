@@ -62,11 +62,12 @@ class JZSA_Shared_Albums {
 	const BACKUP_CACHE_TTL = 7 * DAY_IN_SECONDS;
 
 	/**
-	 * Seconds the comment and reaction counts of an album are kept.
+	 * Seconds the comment and reaction counts of an album are kept: about as
+	 * long as the iCloud media URLs are used (15 minutes minus the buffer below).
 	 *
 	 * @var int
 	 */
-	const ACTIVITY_CACHE_TTL = 10 * MINUTE_IN_SECONDS;
+	const ACTIVITY_CACHE_TTL = 12 * MINUTE_IN_SECONDS;
 
 	/**
 	 * Seconds before an iCloud media URL's own expiry (its "e" parameter, about
@@ -3537,16 +3538,35 @@ class JZSA_Shared_Albums {
 		$album_url = isset( $_GET['album'] ) ? esc_url_raw( wp_unslash( $_GET['album'] ) ) : '';
 		nocache_headers();
 
+		$counts = $this->get_activity_counts( $album_url );
+		if ( false === $counts ) {
+			wp_send_json_error( null, 404 );
+		}
+
+		wp_send_json_success( array( 'counts' => (object) $counts ) );
+	}
+
+	/**
+	 * Comment and reaction counts of an album the plugin has rendered.
+	 *
+	 * @param string $album_url   Album URL.
+	 * @param bool   $cached_only Only counts that are already cached; false when they would need a fetch.
+	 * @return array|false Item ID => array( comments, reactions ), or false for an unknown album.
+	 */
+	private function get_activity_counts( $album_url, $cached_only = false ) {
 		$cached = '' === $album_url ? false : get_transient( $this->get_cache_key( $album_url ) );
 		if ( ! is_array( $cached ) && '' !== $album_url ) {
 			$cached = get_transient( $this->get_backup_cache_key( $album_url ) );
 		}
 		if ( ! is_array( $cached ) || empty( $cached['photos'] ) ) {
-			wp_send_json_error( null, 404 );
+			return false;
 		}
 
 		$key    = 'jzsa_activity_' . md5( $album_url );
 		$counts = get_transient( $key );
+		if ( ! is_array( $counts ) && $cached_only ) {
+			return false;
+		}
 		if ( ! is_array( $counts ) ) {
 			if ( JZSA_ICloud_Provider::is_icloud_url( $album_url ) ) {
 				$ids = array();
@@ -3562,7 +3582,7 @@ class JZSA_Shared_Albums {
 			set_transient( $key, $counts, self::ACTIVITY_CACHE_TTL );
 		}
 
-		wp_send_json_success( array( 'counts' => (object) $counts ) );
+		return is_array( $counts ) ? $counts : array();
 	}
 
 	/**
@@ -3574,7 +3594,7 @@ class JZSA_Shared_Albums {
 	 * albums the plugin has rendered, only iCloud media hosts.
 	 *
 	 * Response: urls (item ID => rendition => URL) and ttl, the seconds the
-	 * URLs may still be used.
+	 * URLs may still be used; with a=1 also activity (see handle_activity()).
 	 *
 	 * @return void
 	 */
@@ -3582,6 +3602,7 @@ class JZSA_Shared_Albums {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- public, read-only; same data as the media redirect. Pages may be cached for longer than a nonce lives.
 		$album_url  = isset( $_GET['album'] ) ? esc_url_raw( wp_unslash( $_GET['album'] ) ) : '';
 		$renditions = isset( $_GET['r'] ) ? explode( ',', sanitize_text_field( wp_unslash( $_GET['r'] ) ) ) : array();
+		$activity   = isset( $_GET['a'] ) && '1' === $_GET['a'];
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$wanted = array();
@@ -3609,12 +3630,22 @@ class JZSA_Shared_Albums {
 			}
 		}
 
-		wp_send_json_success(
-			array(
-				'urls' => (object) $urls,
-				'ttl'  => empty( $urls ) ? 0 : $ttl,
-			)
+		$data = array(
+			'urls' => (object) $urls,
+			'ttl'  => empty( $urls ) ? 0 : $ttl,
 		);
+		// a=1: the album shows activity, so its counts come along and the page
+		// needs one request to the site instead of two (each one boots WordPress).
+		// Only cached counts: fetching them would hold back the photos; without
+		// them the page asks for the counts separately (jzsa_activity).
+		if ( $activity ) {
+			$counts = $this->get_activity_counts( $album_url, true );
+			if ( false !== $counts ) {
+				$data['activity'] = (object) $counts;
+			}
+		}
+
+		wp_send_json_success( $data );
 	}
 
 	/**
