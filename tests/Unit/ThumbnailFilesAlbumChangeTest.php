@@ -249,7 +249,7 @@ class ThumbnailFilesAlbumChangeTest extends TestCase {
 	}
 
 	/** Cache the album as iCloud has it now, optionally changed first, and renew its Apple links. */
-	private function renew_links_with_cached( callable $change = null ): void {
+	private function renew_links_with_cached( ?callable $change = null ): void {
 		$items  = $this->icloud_items();
 		$cached = array(
 			'title'  => ( new JZSA_ICloud_Provider() )->fetch_album( self::ALBUM )['data']['title'],
