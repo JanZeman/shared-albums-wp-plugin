@@ -93,12 +93,22 @@ test.describe('Admin - Guide page', () => {
         );
         await page.waitForTimeout(2_000);
 
-        // A handful of samples legitimately document large source sizes, so this is a bound
-        // rather than zero. It still sits far below the ~71 seen before the fix.
+        // Sample 19 (High-Resolution Inline Photos) shows its photos at 1920px on purpose, and
+        // its slideshow loads one more of them every few seconds, so how many it has requested
+        // depends on how long the page took. Those are what it shows, not a preload: leave out
+        // every URL that one of its slides displays.
+        const shownBySample19 = new Set(await page.evaluate(() =>
+            Array.from(document.querySelectorAll('.jzsa-preview-container-hires-inline img'))
+                .map((img) => img.getAttribute('src') || img.getAttribute('data-jzsa-src') || '')
+                .filter(Boolean)
+        ));
+        const preloaded = largeImageUrls.filter((url) => !shownBySample19.has(url));
+
+        // Bound rather than zero, as a margin; far below the ~71 seen before the fix.
         expect(
-            largeImageUrls.length,
-            `Guide page requested ${largeImageUrls.length} image(s) at 1920px or wider`
-        ).toBeLessThanOrEqual(5);
+            preloaded.length,
+            `Guide page requested ${preloaded.length} image(s) at 1920px or wider outside Sample 19:\n${preloaded.join('\n')}`
+        ).toBeLessThanOrEqual(1);
     });
 });
 
