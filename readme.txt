@@ -4,7 +4,7 @@ Tags: google-photos, icloud, gallery, album, embed
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 3.0.30
+Stable tag: 3.0.31
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -137,6 +137,9 @@ Optional. Used only when a WordPress administrator opens the Community page or c
 Contact: support@janzeman.com
 
 == Changelog ==
+
+= 3.0.31 =
+* Fixed: gallery tile info boxes no longer widen and jump when the mouse moves over a tile.
 
 = 3.0.30 =
 * New: activity="true" shows the number of comments and reactions on each photo, linking to the photo in Google Photos or iCloud. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
@@ -411,6 +414,9 @@ Contact: support@janzeman.com
 * Responsive design with touch gestures
 
 == Upgrade Notice ==
+
+= 3.0.31 =
+Gallery tile info boxes no longer jump when the mouse moves over a tile.
 
 = 3.0.30 =
 Photos can show their comments and reactions, buttons and info boxes can link to the shown photo. Info boxes and the video length on tiles get a darker background.

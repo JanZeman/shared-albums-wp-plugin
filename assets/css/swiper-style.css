@@ -2552,7 +2552,6 @@ html.jzsa-lightbox-open body {
         bottom: auto;
         left: auto;
         transform: none;
-        max-width: calc(100% - 8px);
     }
 }
 
@@ -2586,7 +2585,6 @@ html.jzsa-lightbox-open body {
     bottom: auto;
     left: auto;
     transform: none;
-    max-width: calc(100% - 8px);
 }
 
 /* Touch reveal via JS (used by gallery-buttons-on-mobile="on-interaction"). */
@@ -2628,7 +2626,6 @@ html.jzsa-lightbox-open body {
     bottom: auto;
     left: auto;
     transform: none;
-    max-width: calc(100% - 8px);
 }
 
 .jzsa-gallery-album.jzsa-gallery-draggable {
