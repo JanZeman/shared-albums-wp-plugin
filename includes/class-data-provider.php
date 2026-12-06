@@ -486,6 +486,7 @@ class JZSA_Data_Provider {
 				$url    = $matches[1][ $i ][0];
 				$offset = $matches[1][ $i ][1];
 
+				// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- not loading anything: recognizes photo URLs in the album page.
 				if ( false === strpos( $url, 'googleusercontent.com' ) ) {
 					continue;
 				}
@@ -529,6 +530,7 @@ class JZSA_Data_Provider {
 		// Fallback: Extract URLs in array format if primary strategy fails
 		if ( ! $is_primary && preg_match_all( '/\[\"(https?:\/\/[^\"]+)\"\]/i', $html, $matches ) ) {
 			foreach ( $matches[1] as $url ) {
+				// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- not loading anything: recognizes photo URLs in the album page.
 				if ( false === strpos( $url, 'googleusercontent.com' ) ) {
 					continue;
 				}

@@ -966,6 +966,7 @@ class JZSA_Admin_Pages {
 				__( 'Click Share, then Create link, and confirm.', 'janzeman-shared-albums-for-google-photos' ),
 				__( 'Copy the full album link from the browser address bar and use it in the shortcode.', 'janzeman-shared-albums-for-google-photos' ),
 			),
+			// phpcs:ignore PluginCheck.CodeAnalysis.ShortURL.Found -- not a link: documents the short album link format users may paste.
 			'links'    => array( 'https://photos.google.com/share/AF1QipN...?key=...', 'https://photos.app.goo.gl/... (works, full link recommended)' ),
 			'features' => array(
 				__( 'Photos', 'janzeman-shared-albums-for-google-photos' )            => __( 'Yes, resized by Google to the requested size.', 'janzeman-shared-albums-for-google-photos' ),

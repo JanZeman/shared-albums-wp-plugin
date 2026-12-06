@@ -3486,6 +3486,7 @@ class JZSA_Shared_Albums {
 	 * @return bool
 	 */
 	private function is_downloadable_media_host( $host ) {
+		// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- not loading anything: allowlist of the album media hosts the download proxy may fetch from.
 		foreach ( array( 'googleusercontent.com', 'icloud-content.com' ) as $domain ) {
 			if ( $domain === $host || substr( $host, -strlen( '.' . $domain ) ) === '.' . $domain ) {
 				return true;
@@ -4380,6 +4381,7 @@ class JZSA_Shared_Albums {
 		}
 
 		$host = strtolower( $parsed_url['host'] );
+		// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- not loading anything: the download proxy only fetches from Google Photos media hosts (allowlist).
 		if ( 'googleusercontent.com' !== $host && substr( $host, -strlen( '.googleusercontent.com' ) ) !== '.googleusercontent.com' ) {
 			return '';
 		}
