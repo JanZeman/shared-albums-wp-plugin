@@ -4299,7 +4299,7 @@ html.jzsa-lightbox-open body {
     width: 1.1em;
     height: 1.1em;
     position: relative;
-    top: 0.2em;
+    top: 0.14em; /* icon bottom on the text's baseline */
     /* Does not make the caption line taller than its text. */
     margin-top: -0.4em;
 }
