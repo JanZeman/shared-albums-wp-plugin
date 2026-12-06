@@ -376,6 +376,12 @@ class ICloudProviderTest extends TestCase {
 		$this->assertNull( JZSA_ICloud_Provider::parse_binary_plist( str_repeat( 'x', 64 ) ) );
 	}
 
+	public function test_binary_plist_parser_reads_signed_64_bit_integers(): void {
+		$data = 'bplist00' . "\x13" . str_repeat( "\xFF", 8 ) . "\x08" . str_repeat( "\x00", 6 ) . "\x01\x01" . str_repeat( "\x00", 7 ) . "\x01" . str_repeat( "\x00", 8 ) . str_repeat( "\x00", 7 ) . "\x11";
+
+		$this->assertSame( -1, JZSA_ICloud_Provider::parse_binary_plist( $data ) );
+	}
+
 	public function test_cloudkit_album_without_anonymous_access_fails(): void {
 		$GLOBALS['jzsa_test_http_responses'][ self::CLOUDKIT_RESOLVE ] = array(
 			'response' => array( 'code' => 200 ),

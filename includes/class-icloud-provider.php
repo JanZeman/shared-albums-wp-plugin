@@ -935,13 +935,17 @@ class JZSA_ICloud_Provider {
 		$count       = self::read_plist_int( substr( $trailer, 8, 8 ) );
 		$top         = self::read_plist_int( substr( $trailer, 16, 8 ) );
 		$table       = self::read_plist_int( substr( $trailer, 24, 8 ) );
-		if ( $offset_size < 1 || $ref_size < 1 || $count < 1 || $top >= $count || $table + $count * $offset_size > $length - 32 ) {
+		if ( null === $count || null === $top || null === $table || $offset_size < 1 || $ref_size < 1 || $count < 1 || $top >= $count || $table > $length - 32 || $count > intdiv( $length - 32 - $table, $offset_size ) ) {
 			return null;
 		}
 
 		$offsets = array();
 		for ( $i = 0; $i < $count; $i++ ) {
-			$offsets[] = self::read_plist_int( substr( $data, $table + $i * $offset_size, $offset_size ) );
+			$offset = self::read_plist_int( substr( $data, $table + $i * $offset_size, $offset_size ) );
+			if ( null === $offset ) {
+				return null;
+			}
+			$offsets[] = $offset;
 		}
 
 		return self::read_plist_object( $data, $offsets, $ref_size, $top, 0 );
@@ -972,9 +976,8 @@ class JZSA_ICloud_Provider {
 		}
 		if ( 0x1 === $type ) {
 			$bytes = 1 << $info;
-			$value = self::read_plist_int( substr( $data, $pos + 1, $bytes ) );
-			// 8-byte integers are signed.
-			return ( 8 === $bytes && $value > PHP_INT_MAX ) ? null : $value;
+			$value = self::read_plist_signed_int( substr( $data, $pos + 1, $bytes ) );
+			return $value;
 		}
 		if ( 0x2 === $type ) {
 			$bytes = 1 << $info;
@@ -999,6 +1002,9 @@ class JZSA_ICloud_Provider {
 			}
 			$bytes = 1 << ( $size_marker & 0x0F );
 			$size  = self::read_plist_int( substr( $data, $start + 1, $bytes ) );
+			if ( null === $size ) {
+				return null;
+			}
 			$start = $start + 1 + $bytes;
 		}
 
@@ -1013,15 +1019,21 @@ class JZSA_ICloud_Provider {
 			case 0xA:
 				$list = array();
 				for ( $i = 0; $i < $size; $i++ ) {
-					$ref    = self::read_plist_int( substr( $data, $start + $i * $ref_size, $ref_size ) );
+					$ref = self::read_plist_int( substr( $data, $start + $i * $ref_size, $ref_size ) );
+					if ( null === $ref ) {
+						return null;
+					}
 					$list[] = self::read_plist_object( $data, $offsets, $ref_size, $ref, $depth + 1 );
 				}
 				return $list;
 			case 0xD:
 				$dict = array();
 				for ( $i = 0; $i < $size; $i++ ) {
-					$key_ref   = self::read_plist_int( substr( $data, $start + $i * $ref_size, $ref_size ) );
+					$key_ref = self::read_plist_int( substr( $data, $start + $i * $ref_size, $ref_size ) );
 					$value_ref = self::read_plist_int( substr( $data, $start + ( $size + $i ) * $ref_size, $ref_size ) );
+					if ( null === $key_ref || null === $value_ref ) {
+						return null;
+					}
 					$key       = self::read_plist_object( $data, $offsets, $ref_size, $key_ref, $depth + 1 );
 					if ( is_string( $key ) ) {
 						$dict[ $key ] = self::read_plist_object( $data, $offsets, $ref_size, $value_ref, $depth + 1 );
@@ -1037,16 +1049,42 @@ class JZSA_ICloud_Provider {
 	 * Read a big-endian unsigned integer.
 	 *
 	 * @param string $bytes Raw bytes.
-	 * @return int
+ * @return int|null
 	 */
 	private static function read_plist_int( $bytes ) {
 		$value = 0;
 		$len   = strlen( $bytes );
 		for ( $i = 0; $i < $len; $i++ ) {
-			$value = $value * 256 + ord( $bytes[ $i ] );
+			$byte = ord( $bytes[ $i ] );
+			if ( $value > intdiv( PHP_INT_MAX - $byte, 256 ) ) {
+				return null;
+			}
+			$value = $value * 256 + $byte;
 		}
 
-		return (int) $value;
+		return $value;
+	}
+
+	/**
+	 * Read a big-endian signed 8-byte integer, or an unsigned shorter integer.
+	 *
+	 * @param string $bytes Raw bytes.
+	 * @return int|null
+	 */
+	private static function read_plist_signed_int( $bytes ) {
+		if ( 8 !== strlen( $bytes ) || ord( $bytes[0] ) < 0x80 ) {
+			return self::read_plist_int( $bytes );
+		}
+
+		$inverted = self::read_plist_int( ~$bytes );
+		if ( null === $inverted ) {
+			return null;
+		}
+		if ( PHP_INT_MAX === $inverted ) {
+			return PHP_INT_MIN;
+		}
+
+		return -( $inverted + 1 );
 	}
 
 	/**
