@@ -140,6 +140,7 @@ Contact: support@janzeman.com
 
 = 3.0.31 =
 * Fixed: gallery tile info boxes no longer widen and jump when the mouse moves over a tile.
+* Fixed: with a transparent info background, the comment and reaction icons and the video length now get the same dark halo as the info boxes, so they stay readable on light photos. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).
 
 = 3.0.30 =
 * New: activity="true" shows the number of comments and reactions on each photo, linking to the photo in Google Photos or iCloud. Thanks to [@plauritz](https://profiles.wordpress.org/plauritz/).

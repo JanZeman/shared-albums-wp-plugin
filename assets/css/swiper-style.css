@@ -4332,3 +4332,18 @@ html.jzsa-lightbox-open body {
 .jzsa-album.jzsa-info-bg-clear:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen):not(.jzsa-inline-slideshow-controls) > .swiper-pagination { bottom: 4px; }
 .jzsa-album.jzsa-info-bg-clear[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-box.jzsa-info-bottom,
 .jzsa-album.jzsa-info-bg-clear[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-bottom { bottom: 4px; }
+
+/* Halo on the activity pill and a tile's video length, like the info boxes: on by default
+   with a transparent info-background-color, off with info-halo-effect="false". Only over
+   the photo; the caption icons sit on the page. */
+[data-info-halo-effect="true"] .jzsa-activity-tile,
+[data-info-halo-effect="true"] .jzsa-activity-container,
+[data-info-halo-effect="true"] .jzsa-gallery-video-duration {
+    text-shadow: var(--jzsa-halo-shadow-value);
+}
+[data-info-halo-effect="true"] .jzsa-activity-tile svg,
+[data-info-halo-effect="true"] .jzsa-activity-container svg {
+    filter: drop-shadow(0.75px 0 0 rgba(0, 0, 0, 0.95)) drop-shadow(-0.75px 0 0 rgba(0, 0, 0, 0.95))
+        drop-shadow(0 0.75px 0 rgba(0, 0, 0, 0.95)) drop-shadow(0 -0.75px 0 rgba(0, 0, 0, 0.95))
+        drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
