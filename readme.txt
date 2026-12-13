@@ -4,7 +4,7 @@ Tags: google-photos, icloud, gallery, album, embed
 Requires at least: 5.5
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 3.0.32
+Stable tag: 3.0.33
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -137,6 +137,9 @@ Optional. Used only when a WordPress administrator opens the Community page or c
 Contact: support@janzeman.com
 
 == Changelog ==
+
+= 3.0.33 =
+* Changed: the Guide now starts with a short "Start here" box for your first gallery, and Quick Onboarding begins with your own album.
 
 = 3.0.32 =
 * Fixed: with a transparent info background, the comment and reaction icons and the video length now get the same dark halo as the info boxes, so they stay readable on light photos.
@@ -417,6 +420,9 @@ Contact: support@janzeman.com
 * Responsive design with touch gestures
 
 == Upgrade Notice ==
+
+= 3.0.33 =
+The Guide page now opens with a short "Start here" box. Nothing changes on your public pages.
 
 = 3.0.32 =
 Comment and reaction icons stay readable on light photos with a transparent info background.
