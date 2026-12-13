@@ -223,7 +223,7 @@ class LegacyViewerCompatibilityTest extends TestCase {
 		}
 
 		$start = strpos( $source, 'Sample 1:' );
-		$end   = strpos( $source, '<!-- Start Tutorial -->', $start );
+		$end   = strpos( $source, 'Photo info and text formatting (Samples', $start );
 		if ( false === $start || false === $end ) {
 			throw new \RuntimeException( 'Unable to locate production sample section.' );
 		}

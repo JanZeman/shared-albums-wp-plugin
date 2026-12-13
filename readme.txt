@@ -139,7 +139,7 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.0.33 =
-* Changed: the Guide now opens with a short Quick Onboarding in 3 steps for your first gallery.
+* Changed: the Guide now opens with a short Quick Onboarding in 3 steps for your first gallery, and its samples are grouped in one clear order.
 * Hardened: the public album requests of the plugin only answer for albums your site already shows.
 
 = 3.0.32 =
