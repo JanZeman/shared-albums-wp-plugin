@@ -3094,9 +3094,7 @@ class JZSA_Admin_Pages {
 						</div>
 					</div>
 
-					</div>
-
-				</details>
+					</details>
 
 						<details class="jzsa-sample-group jzsa-collapsible-section" open>
 							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Info box links (Samples 88-93)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
