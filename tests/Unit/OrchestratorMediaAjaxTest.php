@@ -99,6 +99,13 @@ class OrchestratorMediaAjaxTest extends TestCase {
         );
     }
 
+    /**
+     * Mark an album as rendered by this site: its long-lived backup is cached.
+     */
+    private function rememberAlbum( string $album_url ): void {
+        $GLOBALS['jzsa_test_transients'][ $this->invoke( 'get_backup_cache_key', $album_url ) ] = array( 'photos' => array() );
+    }
+
     public function test_build_photo_page_url_requires_share_key_and_encodes_media_id(): void {
         $url = $this->invoke(
             'build_photo_page_url',
@@ -564,6 +571,7 @@ class OrchestratorMediaAjaxTest extends TestCase {
 
 	    public function test_fetch_album_chunk_fetches_cache_miss_and_clamps_negative_offset(): void {
 	        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $this->rememberAlbum( $album_url );
 	        $_POST = array(
 	            'nonce' => 'ok',
 	            'album_url' => $album_url,
@@ -585,6 +593,7 @@ class OrchestratorMediaAjaxTest extends TestCase {
 
 	    public function test_fetch_album_chunk_returns_unable_to_load_when_success_but_empty_photos(): void {
         $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $this->rememberAlbum( $album_url );
         $this->provider->album_result = array(
             'success'       => true,
             'is_deprecated' => false,
@@ -606,6 +615,7 @@ class OrchestratorMediaAjaxTest extends TestCase {
 
     public function test_fetch_album_chunk_returns_provider_error_without_cache(): void {
 	        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $this->rememberAlbum( $album_url );
 	        $this->provider->album_result = array(
 	            'success' => false,
 	            'error' => 'Album unavailable',
@@ -622,6 +632,50 @@ class OrchestratorMediaAjaxTest extends TestCase {
 	        $this->assertSame( 1, $this->provider->fetch_calls );
 	        $this->assertArrayNotHasKey( $this->invoke( 'get_cache_key', $album_url ), $GLOBALS['jzsa_test_transients'] );
 	    }
+
+    public function test_fetch_album_chunk_rejects_an_album_the_site_never_rendered(): void {
+        $_POST = array(
+            'nonce'     => 'ok',
+            'album_url' => 'https://photos.google.com/share/AF1QipStranger?key=abc',
+        );
+
+        $response = $this->callAjax( 'handle_fetch_album_chunk' );
+
+        $this->assertFalse( $response->success );
+        $this->assertSame( 404, $response->status_code );
+        $this->assertSame( 'Unknown album', $response->data );
+        $this->assertSame( 0, $this->provider->fetch_calls );
+        $this->assertSame( array(), $GLOBALS['jzsa_test_http_requests'] );
+    }
+
+    public function test_fetch_album_chunk_accepts_an_album_known_only_from_its_backup(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $this->rememberAlbum( $album_url );
+        $this->assertArrayNotHasKey( $this->invoke( 'get_cache_key', $album_url ), $GLOBALS['jzsa_test_transients'] );
+        $_POST = array(
+            'nonce'     => 'ok',
+            'album_url' => $album_url,
+        );
+
+        $response = $this->callAjax( 'handle_fetch_album_chunk' );
+
+        $this->assertNotSame( 'Unknown album', $response->data );
+        $this->assertSame( 1, $this->provider->fetch_calls );
+    }
+
+    public function test_refresh_urls_rejects_an_album_the_site_never_rendered(): void {
+        $_POST = array(
+            'nonce'     => 'ok',
+            'album_url' => 'https://photos.icloud.com/shared/album/0strangerstranger000000000',
+        );
+
+        $response = $this->callAjax( 'handle_refresh_urls' );
+
+        $this->assertFalse( $response->success );
+        $this->assertSame( 404, $response->status_code );
+        $this->assertSame( 'Unknown album', $response->data );
+        $this->assertSame( 0, $this->provider->fetch_calls );
+    }
 
     public function test_refresh_urls_rejects_invalid_nonce(): void {
         $GLOBALS['jzsa_test_nonce_valid'] = false;
@@ -646,6 +700,7 @@ class OrchestratorMediaAjaxTest extends TestCase {
 
     public function test_refresh_urls_updates_primary_and_backup_caches(): void {
         $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $this->rememberAlbum( $album_url );
         $expiry_key = $this->invoke( 'get_expiration_key', $album_url );
         $GLOBALS['jzsa_test_options'][ $expiry_key ] = 3600;
         $_POST = array(
@@ -875,6 +930,8 @@ class OrchestratorMediaAjaxTest extends TestCase {
 	        $this->assertSame( 502, $response->status_code );
 	        $this->assertSame( 'Empty media data', $response->data['message'] );
 	        $this->assertSame( $media_url, $GLOBALS['jzsa_test_http_requests'][0]['url'] );
+	        // Fetched through wp_safe_remote_get(), which refuses local and private addresses.
+	        $this->assertTrue( $GLOBALS['jzsa_test_http_requests'][0]['args']['reject_unsafe_urls'] );
 	    }
 
     private const META_ALBUM = 'https://photos.google.com/share/AF1QipAlbum?key=k1';

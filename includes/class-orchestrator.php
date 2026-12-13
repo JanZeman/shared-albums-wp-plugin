@@ -3919,6 +3919,25 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
+	 * Whether this site has rendered the album, so its data is cached.
+	 *
+	 * The public AJAX endpoints use this so a visitor cannot make the site fetch
+	 * albums it never shows. The long-lived backup counts too: the page cache of
+	 * an album may expire between the page render and the visitor's next request.
+	 *
+	 * @param string $album_url Album URL.
+	 * @return bool
+	 */
+	private function is_known_album( $album_url ) {
+		if ( '' === $album_url ) {
+			return false;
+		}
+
+		return is_array( get_transient( $this->get_cache_key( $album_url ) ) )
+			|| is_array( get_transient( $this->get_backup_cache_key( $album_url ) ) );
+	}
+
+	/**
 	 * Fetch cached album base items or prime the cache on demand.
 	 *
 	 * @param string $album_url Album URL.
@@ -4934,6 +4953,11 @@ class JZSA_Shared_Albums {
 			return;
 		}
 
+		if ( ! $this->is_known_album( $album_url ) ) {
+			wp_send_json_error( 'Unknown album', 404 );
+			return;
+		}
+
 		$offset                     = isset( $_POST['offset'] ) ? intval( wp_unslash( $_POST['offset'] ) ) : 0;
 		$count                      = isset( $_POST['count'] ) ? intval( wp_unslash( $_POST['count'] ) ) : self::PROGRESSIVE_SLIDER_CHUNK_SIZE;
 		$limit                      = isset( $_POST['limit'] ) ? intval( wp_unslash( $_POST['limit'] ) ) : self::DEFAULT_MAX_PHOTOS_PER_ALBUM;
@@ -4998,6 +5022,11 @@ class JZSA_Shared_Albums {
 		$album_url = isset( $_POST['album_url'] ) ? esc_url_raw( wp_unslash( $_POST['album_url'] ) ) : '';
 		if ( empty( $album_url ) ) {
 			wp_send_json_error( 'Missing album URL' );
+			return;
+		}
+
+		if ( ! $this->is_known_album( $album_url ) ) {
+			wp_send_json_error( 'Unknown album', 404 );
 			return;
 		}
 
@@ -5110,8 +5139,8 @@ class JZSA_Shared_Albums {
 			return;
 		}
 
-		// Fetch the media file.
-		$response = wp_remote_get(
+		// Fetch the media file. wp_safe_remote_get() also refuses redirects to local or private addresses.
+		$response = wp_safe_remote_get(
 			$media_url,
 			array(
 				'timeout' => 30,

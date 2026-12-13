@@ -140,6 +140,7 @@ Contact: support@janzeman.com
 
 = 3.0.33 =
 * Changed: the Guide now starts with a short "Start here" box for your first gallery, and Quick Onboarding begins with your own album.
+* Hardened: the public album requests of the plugin only answer for albums your site already shows.
 
 = 3.0.32 =
 * Fixed: with a transparent info background, the comment and reaction icons and the video length now get the same dark halo as the info boxes, so they stay readable on light photos.
