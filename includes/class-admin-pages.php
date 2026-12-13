@@ -1144,9 +1144,11 @@ class JZSA_Admin_Pages {
 						<div class="jzsa-step-number">3</div>
 						<div class="jzsa-step-content">
 							<h3><?php esc_html_e( 'Want a different look?', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php echo wp_kses_post( sprintf( /* translators: 1: URL of the Playground section on this page, 2: URL of the Community page */ __( 'Dozens of samples further down are ready to pick and adapt, and the <a href="%2$s" target="_blank" rel="noopener">Community</a> page (opens in a new tab) has more inspiration. Try the options in the <a href="%1$s">Playground</a>, then copy the result.', 'janzeman-shared-albums-for-google-photos' ), esc_url( '#jzsa-playground' ), esc_url( self::get_community_page_url() ) ) ); ?></p>
+							<p><?php echo wp_kses_post( sprintf( /* translators: 1: URL of the Playground section on this page, 2: URL of the Community page */ __( 'Try the options in the <a href="%1$s">Playground</a>, or pick one of the dozens of samples further down and adapt it, then copy the result. The <a href="%2$s" target="_blank" rel="noopener">Community</a> page (opens in a new tab) may bring more inspiration.', 'janzeman-shared-albums-for-google-photos' ), esc_url( '#jzsa-playground' ), esc_url( self::get_community_page_url() ) ) ); ?></p>
 						</div>
 					</div>
+
+					<p class="jzsa-start-here-note"><strong><?php esc_html_e( 'Anything missing?', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php echo wp_kses_post( sprintf( /* translators: %s: URL of the plugin support forum */ __( 'The samples cover a lot of features, so look through them once more. If you still can\'t find what you need, tell us on the <a href="%s" target="_blank" rel="noopener">support forum</a> (opens in a new tab).', 'janzeman-shared-albums-for-google-photos' ), esc_url( 'https://wordpress.org/support/plugin/janzeman-shared-albums-for-google-photos/' ) ) ); ?></p>
 				</div>
 
 				<!-- Purpose / Scope Section -->
