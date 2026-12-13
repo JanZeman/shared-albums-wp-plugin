@@ -966,7 +966,7 @@ class JZSA_Renderer {
 		}
 
 		$html .= sprintf(
-			'<div id="%s" class="%s" %s style="%s">',
+			'<div id="%s" class="%s" data-jzsa-component="album" %s style="%s">',
 			esc_attr( $gallery_id ),
 			esc_attr( $album_classes ),
 			$attrs,
@@ -1819,7 +1819,7 @@ class JZSA_Renderer {
 		$style_attr = ! empty( $styles ) ? sprintf( ' style="%s"', esc_attr( implode( '; ', $styles ) ) ) : '';
 
 		return sprintf(
-			'<div id="%s" class="jzsa-album jzsa-gallery-album jzsa-loader-pending jzsa-gallery-loading" %s%s></div>',
+			'<div id="%s" class="jzsa-album jzsa-gallery-album jzsa-loader-pending jzsa-gallery-loading" data-jzsa-component="album" %s%s></div>',
 			esc_attr( $gallery_id ),
 			implode( ' ', $attrs ),
 			$style_attr
