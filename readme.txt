@@ -139,7 +139,7 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.0.33 =
-* Changed: the Guide now starts with a short "Start here" box for your first gallery, and Quick Onboarding begins with your own album.
+* Changed: the Guide now opens with a short Quick Onboarding in 3 steps for your first gallery.
 * Hardened: the public album requests of the plugin only answer for albums your site already shows.
 
 = 3.0.32 =
@@ -423,7 +423,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.0.33 =
-The Guide page now opens with a short "Start here" box. Nothing changes on your public pages.
+The Guide page now opens with a short Quick Onboarding. Nothing changes on your public pages.
 
 = 3.0.32 =
 Comment and reaction icons stay readable on light photos with a transparent info background.

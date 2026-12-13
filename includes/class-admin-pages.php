@@ -1120,9 +1120,12 @@ class JZSA_Admin_Pages {
 
 			<div class="jzsa-settings-container">
 
-				<!-- Start Here Section -->
+				<!-- Quick Onboarding Section -->
 				<div class="jzsa-section jzsa-start-here-section">
-					<h2><?php esc_html_e( 'Start here: your first gallery in 3 steps', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
+					<h2><?php esc_html_e( 'Quick Onboarding', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
+					<p class="jzsa-intro">
+						<?php esc_html_e( 'Your first gallery in 3 steps:', 'janzeman-shared-albums-for-google-photos' ); ?>
+					</p>
 
 					<div class="jzsa-step">
 						<div class="jzsa-step-number">1</div>
@@ -1210,54 +1213,6 @@ class JZSA_Admin_Pages {
 									<?php esc_html_e( 'experience.', 'janzeman-shared-albums-for-google-photos' ); ?>
 								</text>
 							</svg>
-						</div>
-					</div>
-				</div>
-
-				<!-- Quick Onboarding Section -->
-				<div class="jzsa-section">
-					<h2><?php esc_html_e( 'Quick Onboarding', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
-					<p class="jzsa-intro">
-						<?php esc_html_e( 'What you see here on the Settings page is what you and your visitors will get later on. Follow these five quick steps:', 'janzeman-shared-albums-for-google-photos' ); ?>
-					</p>
-
-					<div class="jzsa-step">
-						<div class="jzsa-step-number">1</div>
-						<div class="jzsa-step-content">
-							<h3><?php esc_html_e( 'Start With Your Own Album', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'Copy the share link of your Google Photos or iCloud album, paste it into a shortcode and add it to a page or post, as described under Start here above.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-						</div>
-					</div>
-
-					<div class="jzsa-step">
-						<div class="jzsa-step-number">2</div>
-						<div class="jzsa-step-content">
-							<h3><?php esc_html_e( 'Understand What Your Visitors Will See', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'Use the Playground below to explore the sample album: try the main controls, enter and exit fullscreen, understand what your visitors will experience.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-						</div>
-					</div>
-
-					<div class="jzsa-step">
-						<div class="jzsa-step-number">3</div>
-						<div class="jzsa-step-content">
-							<h3><?php esc_html_e( 'Browse the Samples Further Below', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'Scroll down to the Samples section to see different shortcode configurations with descriptions, ready to copy and adapt.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-						</div>
-					</div>
-
-					<div class="jzsa-step">
-						<div class="jzsa-step-number">4</div>
-						<div class="jzsa-step-content">
-							<h3><?php esc_html_e( 'Try the Samples in the Playground', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'Copy some of the sample shortcodes, paste them into the Playground textarea on this page and experiment with shortcode modifications.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-						</div>
-					</div>
-
-					<div class="jzsa-step">
-						<div class="jzsa-step-number">5</div>
-						<div class="jzsa-step-content">
-							<h3><?php esc_html_e( 'Use Your Favorite Configuration', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'When you are happy with a configuration, copy that shortcode into one of your own pages or posts and replace the sample link with the share link of your own album.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						</div>
 					</div>
 				</div>
