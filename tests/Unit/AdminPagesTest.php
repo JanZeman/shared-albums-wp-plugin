@@ -316,13 +316,13 @@ class AdminPagesTest extends TestCase {
 		);
 	}
 
-	public function test_add_admin_pages_registers_main_menu_and_seven_submenus(): void {
+	public function test_add_admin_pages_registers_main_menu_and_eight_submenus(): void {
 		$this->admin_pages->add_admin_pages();
 
 		$this->assertCount( 1, $GLOBALS['jzsa_test_admin_menu_pages'] );
 		$this->assertSame( JZSA_Admin_Pages::MENU_SLUG, $GLOBALS['jzsa_test_admin_menu_pages'][0]['menu_slug'] );
 		$this->assertSame( 'edit_pages', $GLOBALS['jzsa_test_admin_menu_pages'][0]['capability'] );
-		$this->assertCount( 7, $GLOBALS['jzsa_test_admin_submenu_pages'] );
+		$this->assertCount( 8, $GLOBALS['jzsa_test_admin_submenu_pages'] );
 		$this->assertSame(
 			array(
 				JZSA_Admin_Pages::MENU_SLUG,
@@ -330,6 +330,7 @@ class AdminPagesTest extends TestCase {
 				JZSA_Admin_Pages::ICLOUD_SOURCE_SLUG,
 				JZSA_Admin_Pages::SHORTCODE_PARAMETERS_SLUG,
 				JZSA_Admin_Pages::PLACEHOLDERS_SLUG,
+				JZSA_Admin_Pages::TROUBLESHOOTING_SLUG,
 				JZSA_Admin_Pages::COMMUNITY_SLUG,
 				JZSA_Admin_Pages::SETTINGS_SLUG,
 			),
