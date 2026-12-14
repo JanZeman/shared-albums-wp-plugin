@@ -7,13 +7,11 @@
 
 ![Shared Albums banner](screenshots/banner-1544x500.jpg)
 
-Your existing albums. No extra uploads. More sharing. Less clutter. Beautiful galleries.
-
 Embed shared Google Photos and Apple iCloud albums in WordPress. Update your album, not your website.
 
 ## Why Shared Albums?
 
-- Keep photos in albums you already share. No duplicate uploads to WordPress.
+- **Save hosting space.** Keep your photos where they already are, without uploading another copy to WordPress.
 - Update the original album, not your website. There is no repeated uploading or gallery rebuilding.
 - Let anyone who can add photos to a shared album contribute to your site without a WordPress account.
 - Use one shortcode, layouts, and options for both Google Photos and Apple iCloud.
@@ -21,10 +19,10 @@ Embed shared Google Photos and Apple iCloud albums in WordPress. Update your alb
 
 ## See It in Action
 
-| 01: Justified Gallery | 04: Carousel with Photos and Videos |
+| Justified Gallery | Carousel with Photos and Videos |
 | --- | --- |
 | ![Justified Gallery](screenshots/screenshot-1.jpg) | ![Carousel with Photos and Videos](screenshots/screenshot-4.jpg) |
-| 05: Mobile Galleries | 07: Interactive Shortcode Playground |
+| Mobile Galleries | Interactive Shortcode Playground |
 | ![Mobile Galleries](screenshots/screenshot-5.jpg) | ![Interactive Shortcode Playground](screenshots/screenshot-7.jpg) |
 
 ## Key Features
