@@ -37,11 +37,12 @@ test.describe('Admin - Guide structure', () => {
         expect(onboarding.map((h) => h.trim())).toEqual(['Quick Onboarding']);
     });
 
-    test('product logo precedes the title at 32 by 32 pixels', async ({ page }) => {
+    test('product logo precedes the title at 48 by 48 pixels', async ({ page }) => {
         const logo = page.locator('.jzsa-admin-page-logo');
         await expect(logo).toBeVisible();
-        await expect(logo).toHaveAttribute('width', '32');
-        await expect(logo).toHaveAttribute('height', '32');
+        await expect(logo).toHaveAttribute('width', '48');
+        await expect(logo).toHaveAttribute('height', '48');
+        await expect(logo).toHaveAttribute('src', /icon-256x256-gray\.gif/);
 
         const logoBox = await logo.boundingBox();
         const titleBox = await page.locator('.jzsa-admin-page-title').boundingBox();

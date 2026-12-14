@@ -64,10 +64,10 @@
 }
 
 .jzsa-admin-page-logo {
-    width: 32px;
-    height: 32px;
+	width: 48px;
+	height: 48px;
     object-fit: contain;
-    flex: 0 0 32px;
+	flex: 0 0 48px;
 }
 
 .jzsa-admin-page-title {
