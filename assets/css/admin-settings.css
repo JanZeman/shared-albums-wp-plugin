@@ -59,7 +59,21 @@
     font-weight: 600;
     display: flex;
     align-items: center;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.jzsa-admin-page-logo {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    flex: 0 0 32px;
+}
+
+.jzsa-admin-page-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .jzsa-version {
@@ -857,61 +871,65 @@
     font-style: italic;
 }
 
-/* Purpose diagram */
-.jzsa-purpose-subheading {
-    display: block;
-    margin-top: 4px;
-    font-weight: 600;
+/* Guide purpose and scope panels */
+.jzsa-section-purpose > h2 {
+    margin-bottom: 8px;
+    font-size: 18px;
+}
+
+.jzsa-section-purpose > p {
+    margin: 0 0 16px;
+}
+
+.jzsa-purpose-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.jzsa-purpose-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding: 13px 15px;
+    background: var(--jzsa-admin-soft, #f5f5f6);
+    border: 1px solid var(--jzsa-admin-border, #dedfe2);
+    border-radius: 10px;
+}
+
+.jzsa-purpose-item > svg {
+    width: 90px;
+    height: 65px;
+    flex: 0 0 90px;
+}
+
+.jzsa-purpose-item h3 {
+    margin: 0 0 3px;
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+.jzsa-purpose-item p {
+    margin: 0;
     color: var(--jzsa-admin-muted, #64676b);
+    font-size: 12px;
 }
 
-.jzsa-section-purpose {
-    padding-top: 12px;
-    padding-bottom: 12px;
+@media screen and (max-width: 782px) {
+    .jzsa-admin-page-title {
+        flex: 1 1 0;
+    }
+
+    .jzsa-purpose-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jzsa-purpose-item > svg {
+        width: 70px;
+        flex-basis: 70px;
+    }
 }
-
-
-.jzsa-purpose-diagram-wrapper {
-    margin: 0 0 0 0;
-}
-
-.jzsa-purpose-diagram {
-    width: 80%; /* adjust this percentage if you want the diagram larger or smaller */
-    max-width: 80%;
-    height: auto;
-    display: block;
-}
-
-.jzsa-purpose-panel {
-    fill: none;
-    /* match main heading/body text color for the positive box */
-    stroke: #1d2327;
-    stroke-width: 1.2;
-}
-
-.jzsa-purpose-panel-single {
-    stroke-width: 1.2;
-}
-
-.jzsa-purpose-panel-negative {
-    /* One calm neutral for all eight "your task" boxes (border and text). */
-    stroke: var(--jzsa-admin-graphite, #181a1d);
-}
-
-.jzsa-purpose-label {
-    font-size: 7.5px;
-    font-weight: 600; /* slightly bolder */
-    /* same dark color as the "What This Plugin Does" heading text */
-    fill: #1d2327;
-}
-
-.jzsa-purpose-label-negative {
-    font-size: 7.5px;
-    font-weight: 600; /* slightly bolder */
-    fill: var(--jzsa-admin-graphite, #181a1d);
-}
-
-/* Heading suffix is now rendered in the default heading color only. */
 
 /* Sample cards */
 .jzsa-sample-card {

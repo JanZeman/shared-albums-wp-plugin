@@ -810,10 +810,10 @@ class JZSA_Community {
 						<span id="jzsa-display-name-result" class="jzsa-community-result" aria-live="polite"></span>
 					</span>
 				</div>
-				<!-- Your authorized sites -->
+				<!-- Your Authorized Sites -->
 				<details class="jzsa-community-installs-section jzsa-collapsible-section" style="margin-top:20px;">
 					<summary class="jzsa-collapsible-summary">
-						<?php esc_html_e( 'Your authorized sites', 'janzeman-shared-albums-for-google-photos' ); ?>
+						<?php esc_html_e( 'Your Authorized Sites', 'janzeman-shared-albums-for-google-photos' ); ?>
 					</summary>
 					<p class="jzsa-help-text" style="margin-top:6px;">
 						<?php esc_html_e( 'WordPress sites you have signed in from. Removing a site revokes its access; signing in again from that site will require a fresh email confirmation. To leave the account from this site, use Sign out (keeps it authorized) or Delete account (permanent).', 'janzeman-shared-albums-for-google-photos' ); ?>
@@ -828,7 +828,7 @@ class JZSA_Community {
 				<!-- Destructive panel: delete the whole community account -->
 				<details class="jzsa-community-danger-zone" style="margin-top:24px; border-top:1px solid #dcdcde; padding-top:12px;">
 					<summary style="cursor:pointer; color:#d63638; font-weight:600;">
-						<?php esc_html_e( 'Delete community account', 'janzeman-shared-albums-for-google-photos' ); ?>
+						<?php esc_html_e( 'Delete Community Account', 'janzeman-shared-albums-for-google-photos' ); ?>
 					</summary>
 					<p class="jzsa-help-text" style="margin-top:8px;">
 						<?php esc_html_e( 'Permanently removes your account and email from our database, all shortcodes you have shared in the community, all ratings you have given to other community shortcodes, and access from any other WordPress sites you have signed in from. This cannot be undone.', 'janzeman-shared-albums-for-google-photos' ); ?>
@@ -914,7 +914,7 @@ class JZSA_Community {
 				</div>
 				<details class="jzsa-community-signin-recovery" style="margin-top:18px; font-size:13px;">
 					<summary style="cursor:pointer; color:#50575e;">
-						<?php esc_html_e( 'Trouble signing in?', 'janzeman-shared-albums-for-google-photos' ); ?>
+						<?php esc_html_e( 'Trouble Signing In?', 'janzeman-shared-albums-for-google-photos' ); ?>
 					</summary>
 					<p class="jzsa-help-text" style="margin:8px 0;">
 						<?php esc_html_e( 'If signing in keeps failing for an unclear reason, you can reset this WordPress site\'s community state and start over. This does NOT delete any community account; it only forgets this site\'s local credential and identifier so the next sign-in starts fresh. Any sample you have already published stays on your community account and remains visible to others.', 'janzeman-shared-albums-for-google-photos' ); ?>
@@ -1286,7 +1286,7 @@ class JZSA_Community {
 			case 'site_verification_failed':
 				return __( 'We could not verify that this site is running the plugin. Make sure the plugin is active and reachable, then try again.', 'janzeman-shared-albums-for-google-photos' );
 			case 'too_many_installs':
-				return __( 'You have reached the maximum number of authorized sites on this account. Remove an old one from "Your authorized sites" before adding another.', 'janzeman-shared-albums-for-google-photos' );
+				return __( 'You have reached the maximum number of authorized sites on this account. Remove an old one from "Your Authorized Sites" before adding another.', 'janzeman-shared-albums-for-google-photos' );
 			case 'account_banned':
 				return __( 'This community account has been suspended. Please contact support@janzeman.com.', 'janzeman-shared-albums-for-google-photos' );
 		}
@@ -1524,7 +1524,7 @@ class JZSA_Community {
 
 	/**
 	 * List authorized installs for the current account (proxy to
-	 * GET /v1/me/installs). Used by the "Your authorized sites" panel.
+	 * GET /v1/me/installs). Used by the "Your Authorized Sites" panel.
 	 */
 	public function ajax_list_installs() {
 		check_ajax_referer( 'jzsa_community', 'nonce' );
