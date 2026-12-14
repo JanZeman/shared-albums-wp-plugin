@@ -72,7 +72,7 @@
 }
 
 .jzsa-settings-container {
-    background: #fff;
+    background: transparent;
     margin-top: 20px;
 }
 
@@ -894,21 +894,9 @@
 }
 
 .jzsa-purpose-panel-negative {
-    /* base color if no specific variant is applied */
-    stroke: #e45757;
+    /* One calm neutral for all eight "your task" boxes (border and text). */
+    stroke: var(--jzsa-admin-graphite, #181a1d);
 }
-
-/* Individual colors for the eight "your task" boxes on the right side.
- * Palette sampled from the logo aperture wedges, clockwise from blue.
- * Each box border and text share the same color. */
-.jzsa-purpose-panel-negative.jzsa-purpose-panel-neg-1 { stroke: #3d8bd5; }
-.jzsa-purpose-panel-negative.jzsa-purpose-panel-neg-2 { stroke: #4a4494; }
-.jzsa-purpose-panel-negative.jzsa-purpose-panel-neg-3 { stroke: #8b3a7e; }
-.jzsa-purpose-panel-negative.jzsa-purpose-panel-neg-4 { stroke: #c92558; }
-.jzsa-purpose-panel-negative.jzsa-purpose-panel-neg-5 { stroke: #d93025; }
-.jzsa-purpose-panel-negative.jzsa-purpose-panel-neg-6 { stroke: #e8702a; }
-.jzsa-purpose-panel-negative.jzsa-purpose-panel-neg-7 { stroke: #f0a818; }
-.jzsa-purpose-panel-negative.jzsa-purpose-panel-neg-8 { stroke: #f4c724; }
 
 .jzsa-purpose-label {
     font-size: 7.5px;
@@ -920,18 +908,8 @@
 .jzsa-purpose-label-negative {
     font-size: 7.5px;
     font-weight: 600; /* slightly bolder */
-    fill: #e45757; /* fallback */
+    fill: var(--jzsa-admin-graphite, #181a1d);
 }
-
-/* Label colors shifted left: each box's text uses the next box's border color */
-.jzsa-purpose-label-negative.jzsa-purpose-label-neg-1 { fill: #4a4494; }
-.jzsa-purpose-label-negative.jzsa-purpose-label-neg-2 { fill: #8b3a7e; }
-.jzsa-purpose-label-negative.jzsa-purpose-label-neg-3 { fill: #c92558; }
-.jzsa-purpose-label-negative.jzsa-purpose-label-neg-4 { fill: #d93025; }
-.jzsa-purpose-label-negative.jzsa-purpose-label-neg-5 { fill: #e8702a; }
-.jzsa-purpose-label-negative.jzsa-purpose-label-neg-6 { fill: #f0a818; }
-.jzsa-purpose-label-negative.jzsa-purpose-label-neg-7 { fill: #f4c724; }
-.jzsa-purpose-label-negative.jzsa-purpose-label-neg-8 { fill: #3d8bd5; }
 
 /* Heading suffix is now rendered in the default heading color only. */
 
