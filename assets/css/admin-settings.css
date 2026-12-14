@@ -1135,6 +1135,27 @@
     text-decoration: underline;
 }
 
+.jzsa-feedback-icon {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    align-items: center;
+    justify-content: center;
+    color: var(--jzsa-admin-graphite, #181a1d);
+}
+
+.jzsa-feedback-icon__svg {
+    display: block;
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 /* Responsive */
 @media (max-width: 782px) {
     .jzsa-step {

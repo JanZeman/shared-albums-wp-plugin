@@ -5,23 +5,41 @@
 [![PHP Version](https://img.shields.io/badge/php-7.0%2B-blue.svg)](https://wordpress.org/plugins/janzeman-shared-albums-for-google-photos/)
 [![License](https://img.shields.io/badge/license-GPL--2.0%2B-blue.svg)](LICENSE)
 
-A WordPress plugin that displays publicly shared Google Photos and Apple iCloud albums with a modern, responsive Swiper-based gallery viewer.
+![Shared Albums banner](screenshots/banner-1544x500.jpg)
 
----
+Your existing albums. No extra uploads. More sharing. Less clutter. Beautiful galleries.
 
-## 📖 Full Documentation
+Embed shared Google Photos and Apple iCloud albums in WordPress. Update your album, not your website.
 
-**→ See [readme.txt](readme.txt) for complete documentation, features, usage examples, and FAQs.**
+## Why Shared Albums?
 
-The `readme.txt` file contains the official WordPress.org plugin documentation with:
+- Keep photos in albums you already share. No duplicate uploads to WordPress.
+- Update the original album, not your website. There is no repeated uploading or gallery rebuilding.
+- Let anyone who can add photos to a shared album contribute to your site without a WordPress account.
+- Use one shortcode, layouts, and options for both Google Photos and Apple iCloud.
+- Show albums of up to 1,000 photos and videos.
 
-- Complete feature list
-- Detailed usage instructions and shortcode parameters
-- Installation guide
-- FAQ section
-- Changelog
+## See It in Action
 
----
+| 01: Justified Gallery | 04: Carousel with Photos and Videos |
+| --- | --- |
+| ![Justified Gallery](screenshots/screenshot-1.jpg) | ![Carousel with Photos and Videos](screenshots/screenshot-4.jpg) |
+| 05: Mobile Galleries | 07: Interactive Shortcode Playground |
+| ![Mobile Galleries](screenshots/screenshot-5.jpg) | ![Interactive Shortcode Playground](screenshots/screenshot-7.jpg) |
+
+## Key Features
+
+- Display Google Photos and Apple iCloud albums in responsive galleries, sliders, carousels, and mosaics.
+- Show photos and videos with Lightbox or Fullscreen viewing, slideshows, touch gestures, zoom, and keyboard navigation.
+- Add captions and photo details such as descriptions, dates, and camera information.
+- Customize layout, spacing, colors, controls, and text with shortcode options or CSS.
+- Start with Quick Onboarding, then try the interactive Shortcode Playground and ready-to-use examples in the Guide.
+- Browse and share examples with the optional Community Directory.
+- Keep pages responsive with caching, lazy loading, and progressive image loading.
+
+## Full Documentation
+
+**See [readme.txt](readme.txt) for the complete WordPress.org documentation, shortcode parameters, installation instructions, and FAQs.**
 
 ## Quick Start
 
@@ -48,58 +66,12 @@ git clone https://github.com/JanZeman/shared-albums-wp-plugin.git
 
 ### Basic Usage
 
-``` shortcode
+```shortcode
 [jzsa-album link="https://photos.google.com/share/YOUR_ALBUM_ID"]
 [jzsa-album link="https://photos.icloud.com/shared/album/YOUR_ALBUM_ID"]
 ```
 
-**For all shortcode parameters and advanced usage**, see [readme.txt](readme.txt).
-
----
-
-## Key Features
-
-- Google Photos and Apple iCloud albums with the same shortcode, layouts, and options
-- Photo order: album order, shuffle, or by date taken (`order="oldest"` / `order="newest"`)
-- Photo descriptions, dates and camera info as overlays, or as captions below gallery tiles (`gallery-caption="{description}"`), plus an optional album heading (`album-heading="{album-title}"`) and a link to the album below it (`album-link="Open album in {source}"`)
-- Multiple display modes - thumbnail gallery mode (default, with optional `gallery-rows` paging/scrolling), single-photo slider, or carousel (multi-photo preview that opens single-photo fullscreen)
-- Touch gestures, zoom support, keyboard navigation
-- Fullscreen image-fit modes with `fit` as the default (no crop, scales to fill one axis)
-- Progressive image loading with lazy loading
-- Responsive design (mobile, tablet, desktop)
-- Customizable via shortcode parameters
-- Shortcode Playground on the Settings page for experimenting with `[jzsa-album]` shortcodes and live previews
-- Modern Swiper 11 gallery with fullscreen mode (bundled locally, no CDN dependencies)
-- WordPress coding standards compliant
-
----
-
-## ⚠️ Important Limitation: Google Photos Description Truncation
-
-**Google Photos limits photo descriptions to 100 characters.** Any description longer than this will be automatically truncated by Google Photos itself, not by this plugin.
-
-### What This Means
-
-- If your photos have long descriptions (captions) in Google Photos
-- Only the first 100 characters will be available when using the `{description}` placeholder
-- **This is a Google Photos limitation**, not a plugin limitation
-- There is no way to retrieve longer descriptions from public shared albums
-
-### Recommended Workaround
-
-If you need to display descriptions longer than 100 characters, you have two options:
-
-1. **Edit your shortcode** to include the full description text directly (bypassing Google Photos):
-
-   ```shortcode
-   [jzsa-album link="..." info-bottom="{date} | Full description text here can be as long as you want"]
-   ```
-
-2. **Use info-wrap="true"** to allow the truncated 100-character description to wrap to multiple lines:
-
-   ```shortcode
-   [jzsa-album link="..." info-bottom="{description} | {date}" info-wrap="true"]
-   ```
+For all shortcode parameters and advanced usage, see [readme.txt](readme.txt).
 
 ---
 
@@ -139,7 +111,7 @@ janzeman-shared-albums-for-google-photos/
 
 - WordPress 5.5 or higher
 - PHP 7.0 or higher
-- Google Photos album shared via link, or iCloud shared album with Public Website turned on
+- A Google Photos shared album, or an Apple iCloud Shared Album with Public Website turned on
 
 ### Contributing
 

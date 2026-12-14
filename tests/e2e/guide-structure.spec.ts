@@ -15,7 +15,6 @@ const EXPECTED_SECTIONS = [
     'Photo Info Overlay',
     'Shortcode Parameters',
     'Samples',
-    'Troubleshooting',
     'This Plugin Has Potential, But...',
     'Enjoying This Plugin?',
 ];
@@ -51,16 +50,14 @@ test.describe('Admin - Guide structure', () => {
         expect(titleBox!.x - logoBox!.x - logoBox!.width).toBeCloseTo(10, 0);
     });
 
-    test('no other section is wedged between the samples', async ({ page }) => {
-        // Every sample card must sit inside the Samples section or the Troubleshooting section.
+    test('all Guide samples stay inside the Samples section', async ({ page }) => {
+        // Troubleshooting examples now live on their own admin page.
         const outside = await page.evaluate(() =>
             Array.from(document.querySelectorAll('h3[data-jzsa-anchor]'))
                 .filter((h) => !h.closest('.jzsa-samples-section'))
                 .map((h) => (h.textContent || '').trim())
         );
-        // Only the two Troubleshooting samples live outside the Samples section.
-        expect(outside.length).toBe(2);
-        expect(outside.every((t) => /^Sample (94|95):/.test(t))).toBe(true);
+        expect(outside).toEqual([]);
     });
 
     test('Sample headings are continuous in page order', async ({ page }) => {

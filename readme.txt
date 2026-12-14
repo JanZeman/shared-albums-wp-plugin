@@ -121,6 +121,10 @@ You can also add your own CSS when you want full visual control.
 
 Yes. The gallery is responsive and supports touch gestures, fullscreen viewing, and mobile-friendly navigation.
 
+= Can I show long photo descriptions? =
+
+Google Photos shared albums provide up to 100 characters of each photo description, so longer text is truncated before the plugin receives it. `info-wrap="true"` can wrap the available text but cannot restore text Google Photos omits. iCloud uses the caption from the shared post where each photo was added.
+
 = Is this an official Google or Apple plugin? =
 
 No. This plugin is not affiliated with or endorsed by Google LLC or Apple Inc. Google Photos™ is a trademark of Google LLC. Apple® and iCloud® are trademarks of Apple Inc.
