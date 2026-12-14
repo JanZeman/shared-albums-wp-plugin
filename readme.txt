@@ -160,7 +160,7 @@ Contact: support@janzeman.com
 
 == Changelog ==
 
-= 3.0.1 =
+= 3.1.0 =
 * Changed: UI redesing - calmer, more consistent look of the admin pages, the Guide banner and the Community page. Galleries, shortcodes and default values stay the same.
 * Changed: the loading spinner and the error and warning boxes are easier to see on light, dark and photo backgrounds.
 * Hardened: the public album requests of the plugin only answer for albums your site already shows.
@@ -445,7 +445,7 @@ Contact: support@janzeman.com
 
 == Upgrade Notice ==
 
-= 3.0.1 =
+= 3.1.0 =
 The Guide page now opens with a short Quick Onboarding and the admin pages get a calmer look. Galleries keep their look; only the loading spinner and error boxes are slightly clearer.
 
 = 3.0.32 =
