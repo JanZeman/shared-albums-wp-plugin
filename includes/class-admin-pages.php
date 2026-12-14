@@ -828,6 +828,8 @@ class JZSA_Admin_Pages {
 			'cabin' => __( 'Northern lights over a cabin', 'janzeman-shared-albums-for-google-photos' ),
 			'horse' => __( 'Horse riding in open countryside', 'janzeman-shared-albums-for-google-photos' ),
 			'dog'   => __( 'Dog by the sea', 'janzeman-shared-albums-for-google-photos' ),
+			'temple' => __( 'Ancient temple under a cloudy sky', 'janzeman-shared-albums-for-google-photos' ),
+			'lake'   => __( 'Green valley with a lake', 'janzeman-shared-albums-for-google-photos' ),
 		);
 		foreach ( array_keys( $photos ) as $name ) {
 			if ( ! is_readable( $base_dir . $name . '.jpg' ) ) {
