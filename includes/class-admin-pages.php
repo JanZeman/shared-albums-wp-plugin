@@ -1166,9 +1166,9 @@ class JZSA_Admin_Pages {
 				<span class="jzsa-version">v<?php echo esc_html( JZSA_VERSION ); ?></span>
 			</h1>
 
-			<div class="jzsa-settings-container">
+			<?php $this->render_guide_banner(); ?>
 
-				<?php $this->render_guide_banner(); ?>
+			<div class="jzsa-settings-container">
 
 				<!-- Purpose / Scope Section -->
 						<div class="jzsa-section jzsa-section-purpose">

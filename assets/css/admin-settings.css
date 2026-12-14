@@ -1231,7 +1231,7 @@
 .jzsa-guide-banner {
     container-type: inline-size;
     width: 100%;
-    margin: 16px 0 24px;
+    margin: 20px 0 0;
 }
 
 .jzsa-guide-banner__frame {
