@@ -4,7 +4,7 @@
  * Plugin URI: https://github.com/JanZeman/shared-albums-wp-plugin
  * Author URI: https://github.com/JanZeman
  * Description: Embed shared Google Photos and Apple iCloud albums in WordPress. No extra uploads. Update your album, not your website.
- * Version: 3.0.33
+ * Version: 3.1.0
  * Requires at least: 5.5
  * Requires PHP: 7.0
  * Author: Jan Zeman
@@ -32,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'JZSA_VERSION', '3.0.33' );
+define( 'JZSA_VERSION', '3.1.0' );
 
 // Community API URL. Local development can override this constant before the plugin loads:
 // define( 'JZSA_COMMUNITY_API_URL', 'http://localhost:3000' );
