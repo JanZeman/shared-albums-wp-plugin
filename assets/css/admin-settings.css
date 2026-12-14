@@ -1225,24 +1225,25 @@
     color: #b32d2e;
 }
 
-/* Compact marketing banner at the top of the Guide (Design System v1.0).
- * Container-query units keep the approved composition at any width; minimum
- * font sizes keep the compact size legible. */
+/* Banner at the top of the Guide (Design System v1.0), light variant: always the
+ * full width of the page content. Wide: text on the left, three photos in a row.
+ * Narrower: the approved two-row photo mosaic. Narrow: text above the photos. */
 .jzsa-guide-banner {
     container-type: inline-size;
     width: 100%;
-    max-width: 520px;
-    margin: 16px auto 24px;
+    margin: 16px 0 24px;
 }
 
 .jzsa-guide-banner__frame {
     box-sizing: border-box;
     display: grid;
-    grid-template-columns: 40% minmax(0, 1fr);
-    aspect-ratio: 772 / 250;
+    grid-template-columns: minmax(280px, 38%) minmax(0, 1fr);
+    height: 170px;
     overflow: hidden;
-    background: var(--jzsa-admin-graphite, #181a1d);
-    color: #fff;
+    background: var(--jzsa-admin-soft, #f5f5f6);
+    border: 1px solid var(--jzsa-admin-border, #dedfe2);
+    border-radius: var(--jzsa-admin-radius-card, 12px);
+    color: var(--jzsa-admin-graphite, #181a1d);
     font-family: Arial, Helvetica, sans-serif;
 }
 
@@ -1257,7 +1258,7 @@
     justify-content: space-between;
     align-items: flex-start;
     min-width: 0;
-    padding: 4.145cqw 2.33cqw 4.145cqw 3.886cqw;
+    padding: 20px 16px 18px 28px;
 }
 
 .jzsa-guide-banner__primary,
@@ -1267,12 +1268,12 @@
 }
 
 .jzsa-guide-banner__primary {
-    font-size: max(2.85cqw, 14px);
+    font-size: 20px;
     line-height: 1.28;
 }
 
 .jzsa-guide-banner__secondary {
-    font-size: max(2.2cqw, 11px);
+    font-size: 15px;
     line-height: 1.35;
 }
 
@@ -1284,21 +1285,21 @@
 
 .jzsa-guide-banner__result,
 .jzsa-guide-banner__provider {
-    color: #d4d4d6;
+    color: var(--jzsa-admin-muted, #64676b);
 }
 
 .jzsa-guide-banner__provider {
-    font-size: max(1.3cqw, 9px);
+    font-size: 12px;
     line-height: 1.3;
     white-space: nowrap;
 }
 
 .jzsa-guide-banner__photos {
     display: grid;
-    grid-template-columns: 1.5fr 1fr;
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-    gap: 1.554cqw;
-    padding: 1.8135cqw 1.8135cqw 1.8135cqw 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px 10px 10px 0;
     min-width: 0;
     min-height: 0;
 }
@@ -1312,19 +1313,47 @@
     object-fit: cover;
 }
 
-.jzsa-guide-banner__photos img:first-child {
-    grid-row: span 2;
-}
-
 .jzsa-guide-banner__photos img:last-child {
     object-position: 30% center;
 }
 
+/* Medium widths: the approved mosaic (cabin large, horse and dog stacked). */
+@container (max-width: 760px) {
+    .jzsa-guide-banner__frame {
+        grid-template-columns: minmax(230px, 40%) minmax(0, 1fr);
+    }
+
+    .jzsa-guide-banner__words {
+        padding: 16px 10px 14px 20px;
+    }
+
+    .jzsa-guide-banner__primary {
+        font-size: 16px;
+    }
+
+    .jzsa-guide-banner__secondary {
+        font-size: 12px;
+    }
+
+    .jzsa-guide-banner__provider {
+        font-size: 11px;
+    }
+
+    .jzsa-guide-banner__photos {
+        grid-template-columns: 1.5fr 1fr;
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+
+    .jzsa-guide-banner__photos img:first-child {
+        grid-row: span 2;
+    }
+}
+
 /* Narrow screens: text above the photos so it stays readable. */
-@container (max-width: 400px) {
+@container (max-width: 520px) {
     .jzsa-guide-banner__frame {
         grid-template-columns: 1fr;
-        aspect-ratio: auto;
+        height: auto;
     }
 
     .jzsa-guide-banner__words {
