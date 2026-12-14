@@ -1610,11 +1610,12 @@ html.jzsa-lightbox-open body {
     width: 42px;
     height: 42px;
     border-radius: 50%;
-    border: 3px solid rgba(128, 128, 128, 0.3);
-    border-top-color: rgba(96, 96, 96, 0.9);
-    /* Thin light edge plus a soft dark halo keep the spinner readable on white,
-       dark and photographic backgrounds alike. Does not change its geometry. */
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45), 0 0 6px rgba(0, 0, 0, 0.3);
+    border: 3px solid rgba(0, 0, 0, 0.3);
+    border-top-color: rgba(255, 255, 255, 0.95);
+    /* A light arc on a dark track, with a thin light edge and a thin dark edge, stays readable
+       on white, dark and photographic backgrounds alike, without knowing the
+       page theme. The edges are shadows, so the geometry does not change. */
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 0 2px rgba(0, 0, 0, 0.3), 0 0 6px rgba(0, 0, 0, 0.25);
     margin: 0 auto;
     animation: jzsa-spin 0.9s linear infinite;
 }
@@ -1626,8 +1627,8 @@ html.jzsa-lightbox-open body {
     overflow: hidden;
     font-size: 14px;
     letter-spacing: 0.02em;
-    color: rgba(96, 96, 96, 0.9);
-    text-shadow: 0 0 3px rgba(255, 255, 255, 0.6);
+    color: rgba(128, 128, 128, 0.95);
+    text-shadow: 0 0 3px rgba(255, 255, 255, 0.6), 0 0 3px rgba(0, 0, 0, 0.5);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     transition: opacity 0.25s ease-in-out, max-height 0.25s ease-in-out, margin-top 0.25s ease-in-out;
 }
