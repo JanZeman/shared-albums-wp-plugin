@@ -1168,46 +1168,13 @@ class JZSA_Admin_Pages {
 
 				<?php $this->render_guide_banner(); ?>
 
-				<!-- Quick Onboarding Section -->
-				<div class="jzsa-section jzsa-start-here-section">
-					<h2><?php esc_html_e( 'Quick Onboarding', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
-					<p class="jzsa-intro">
-						<?php esc_html_e( 'Your first gallery in 3 steps:', 'janzeman-shared-albums-for-google-photos' ); ?>
-					</p>
-
-					<div class="jzsa-step">
-						<div class="jzsa-step-number">1</div>
-						<div class="jzsa-step-content">
-							<h3><?php esc_html_e( 'Copy the share link of your album', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php echo wp_kses_post( sprintf( /* translators: 1: URL of the Google Photos page, 2: URL of the Apple iCloud page */ __( 'Exact steps: <a href="%1$s" target="_blank" rel="noopener">Google Photos</a>, <a href="%2$s" target="_blank" rel="noopener">Apple iCloud</a> (both open in a new tab).', 'janzeman-shared-albums-for-google-photos' ), esc_url( admin_url( 'admin.php?page=' . self::GOOGLE_SOURCE_SLUG ) ), esc_url( admin_url( 'admin.php?page=' . self::ICLOUD_SOURCE_SLUG ) ) ) ); ?></p>
-						</div>
-					</div>
-
-					<div class="jzsa-step">
-						<div class="jzsa-step-number">2</div>
-						<div class="jzsa-step-content">
-							<h3><?php esc_html_e( 'Paste it into a shortcode', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'Add the shortcode to any page or post (Shortcode block):', 'janzeman-shared-albums-for-google-photos' ); ?> <code>[jzsa-album link="YOUR-LINK"]</code></p>
-						</div>
-					</div>
-
-					<div class="jzsa-step">
-						<div class="jzsa-step-number">3</div>
-						<div class="jzsa-step-content">
-							<h3><?php esc_html_e( 'Want a different look?', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php echo wp_kses_post( sprintf( /* translators: 1: URL of the Playground section on this page, 2: URL of the Community page */ __( 'Try the options in the <a href="%1$s">Playground</a>, or pick one of the dozens of samples further down and adapt it, then copy the result. The <a href="%2$s" target="_blank" rel="noopener">Community</a> page (opens in a new tab) may bring more inspiration.', 'janzeman-shared-albums-for-google-photos' ), esc_url( '#jzsa-playground' ), esc_url( self::get_community_page_url() ) ) ); ?></p>
-						</div>
-					</div>
-
-					<p class="jzsa-start-here-note"><strong><?php esc_html_e( 'Anything missing?', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php echo wp_kses_post( sprintf( /* translators: %s: URL of the plugin support forum */ __( 'The samples cover a lot of features, so look through them once more. If you still can\'t find what you need, tell us on the <a href="%s" target="_blank" rel="noopener">support forum</a> (opens in a new tab).', 'janzeman-shared-albums-for-google-photos' ), esc_url( 'https://wordpress.org/support/plugin/janzeman-shared-albums-for-google-photos/' ) ) ); ?></p>
-				</div>
-
 				<!-- Purpose / Scope Section -->
 						<div class="jzsa-section jzsa-section-purpose">
 							<div class="jzsa-attention-box jzsa-attention-purpose">
 								<strong class="jzsa-purpose-heading" style="font-size:18px; margin-bottom:6px;">
-									<?php esc_html_e( 'One album per shortcode', 'janzeman-shared-albums-for-google-photos' ); ?>
+									<?php esc_html_e( "What this plugin does - and what it doesn't", 'janzeman-shared-albums-for-google-photos' ); ?>
 								</strong>
+								<span class="jzsa-purpose-subheading"><?php esc_html_e( 'One album per shortcode', 'janzeman-shared-albums-for-google-photos' ); ?></span>
 						<p style="margin: 16px 0 0 0;">
 							<?php esc_html_e( 'Each [jzsa-album] shortcode shows exactly one album. To show several albums on one page, add one shortcode per album, for example in columns, a Query Loop block or your page builder.', 'janzeman-shared-albums-for-google-photos' ); ?>
 						</p>
@@ -1263,6 +1230,40 @@ class JZSA_Admin_Pages {
 							</svg>
 						</div>
 					</div>
+				</div>
+
+				<!-- Quick Onboarding Section -->
+				<div class="jzsa-section jzsa-start-here-section">
+					<h2><?php esc_html_e( 'Quick Onboarding', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
+					<p class="jzsa-intro">
+						<?php esc_html_e( 'Your first gallery in 3 steps:', 'janzeman-shared-albums-for-google-photos' ); ?>
+					</p>
+
+					<div class="jzsa-step">
+						<div class="jzsa-step-number">1</div>
+						<div class="jzsa-step-content">
+							<h3><?php esc_html_e( 'Copy the share link of your album', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<p><?php echo wp_kses_post( sprintf( /* translators: 1: URL of the Google Photos page, 2: URL of the Apple iCloud page */ __( 'Exact steps: <a href="%1$s" target="_blank" rel="noopener">Google Photos</a>, <a href="%2$s" target="_blank" rel="noopener">Apple iCloud</a> (both open in a new tab).', 'janzeman-shared-albums-for-google-photos' ), esc_url( admin_url( 'admin.php?page=' . self::GOOGLE_SOURCE_SLUG ) ), esc_url( admin_url( 'admin.php?page=' . self::ICLOUD_SOURCE_SLUG ) ) ) ); ?></p>
+						</div>
+					</div>
+
+					<div class="jzsa-step">
+						<div class="jzsa-step-number">2</div>
+						<div class="jzsa-step-content">
+							<h3><?php esc_html_e( 'Paste it into a shortcode', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<p><?php esc_html_e( 'Add the shortcode to any page or post (Shortcode block):', 'janzeman-shared-albums-for-google-photos' ); ?> <code>[jzsa-album link="YOUR-LINK"]</code></p>
+						</div>
+					</div>
+
+					<div class="jzsa-step">
+						<div class="jzsa-step-number">3</div>
+						<div class="jzsa-step-content">
+							<h3><?php esc_html_e( 'Want a different look?', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+							<p><?php echo wp_kses_post( sprintf( /* translators: 1: URL of the Playground section on this page, 2: URL of the Community page */ __( 'Try the options in the <a href="%1$s">Playground</a>, or pick one of the dozens of samples further down and adapt it, then copy the result. The <a href="%2$s" target="_blank" rel="noopener">Community</a> page (opens in a new tab) may bring more inspiration.', 'janzeman-shared-albums-for-google-photos' ), esc_url( '#jzsa-playground' ), esc_url( self::get_community_page_url() ) ) ); ?></p>
+						</div>
+					</div>
+
+					<p class="jzsa-start-here-note"><strong><?php esc_html_e( 'Anything missing?', 'janzeman-shared-albums-for-google-photos' ); ?></strong> <?php echo wp_kses_post( sprintf( /* translators: %s: URL of the plugin support forum */ __( 'The samples cover a lot of features, so look through them once more. If you still can\'t find what you need, tell us on the <a href="%s" target="_blank" rel="noopener">support forum</a> (opens in a new tab).', 'janzeman-shared-albums-for-google-photos' ), esc_url( 'https://wordpress.org/support/plugin/janzeman-shared-albums-for-google-photos/' ) ) ); ?></p>
 				</div>
 
 				<?php $this->render_unhappy_section(); ?>

@@ -858,6 +858,13 @@
 }
 
 /* Purpose diagram */
+.jzsa-purpose-subheading {
+    display: block;
+    margin-top: 4px;
+    font-weight: 600;
+    color: var(--jzsa-admin-muted, #64676b);
+}
+
 .jzsa-section-purpose {
     padding-top: 12px;
     padding-bottom: 12px;

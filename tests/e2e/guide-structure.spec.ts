@@ -6,8 +6,8 @@ const GUIDE_URL = '/wp-admin/admin.php?page=janzeman-shared-albums-for-google-ph
 // The Guide is a very long page, so its structure has to stay obvious.
 // If you add, remove or move a section on purpose, update EXPECTED_SECTIONS.
 const EXPECTED_SECTIONS = [
+    "What this plugin does - and what it doesn't",
     'Quick Onboarding',
-    'One album per shortcode',
     'This Plugin Has Potential, But...',
     'Enjoying This Plugin?',
     'Playground',
