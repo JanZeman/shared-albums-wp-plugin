@@ -6,6 +6,48 @@
 
 .jzsa-settings-wrap {
     max-width: 1200px;
+
+    /* Admin design tokens (Design System v1.0). Scoped to the plugin's own admin
+     * wrapper only, so nothing reaches the WordPress shell or public albums. */
+    --jzsa-admin-graphite: #181a1d;
+    --jzsa-admin-graphite-hover: #36383b;
+    --jzsa-admin-blue: #3267b1;
+    --jzsa-admin-blue-hover: #28548f;
+    --jzsa-admin-surface: #fff;
+    --jzsa-admin-soft: #f5f5f6;
+    --jzsa-admin-border: #dedfe2;
+    --jzsa-admin-muted: #64676b;
+    --jzsa-admin-radius-card: 12px;
+    --jzsa-admin-radius-control: 8px;
+    --jzsa-admin-radius-small: 6px;
+    --jzsa-admin-focus-ring: 0 0 0 2px rgba(50, 103, 177, 0.35);
+}
+
+.jzsa-settings-wrap a:not(:is(.jzsa-album *, .jzsa-preview-container *, .jzsa-lazy-preview *)) {
+    color: var(--jzsa-admin-blue);
+}
+
+.jzsa-settings-wrap a:not(:is(.jzsa-album *, .jzsa-preview-container *, .jzsa-lazy-preview *)):hover {
+    color: var(--jzsa-admin-blue-hover);
+}
+
+.jzsa-settings-wrap a:focus-visible:not(:is(.jzsa-album *, .jzsa-preview-container *, .jzsa-lazy-preview *)),
+.jzsa-settings-wrap button:focus-visible:not(:is(.jzsa-album *, .jzsa-preview-container *, .jzsa-lazy-preview *)),
+.jzsa-settings-wrap summary:focus-visible {
+    outline: none;
+    box-shadow: var(--jzsa-admin-focus-ring);
+}
+
+.jzsa-settings-wrap .button-primary {
+    background: var(--jzsa-admin-blue);
+    border-color: var(--jzsa-admin-blue);
+    border-radius: var(--jzsa-admin-radius-small);
+}
+
+.jzsa-settings-wrap .button-primary:hover,
+.jzsa-settings-wrap .button-primary:focus {
+    background: var(--jzsa-admin-blue-hover);
+    border-color: var(--jzsa-admin-blue-hover);
 }
 
 #wpfooter {
@@ -13,6 +55,8 @@
 }
 
 .jzsa-settings-wrap h1 {
+    color: var(--jzsa-admin-graphite);
+    font-weight: 600;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -21,10 +65,10 @@
 .jzsa-version {
     font-size: 14px;
     font-weight: normal;
-    color: #646970;
-    background: #f0f0f1;
+    color: var(--jzsa-admin-muted);
+    background: var(--jzsa-admin-soft);
     padding: 4px 10px;
-    border-radius: 4px;
+    border-radius: var(--jzsa-admin-radius-small);
 }
 
 .jzsa-settings-container {
@@ -90,7 +134,7 @@
     display: block;
     height: 100%;
     min-width: 2px;
-    background: #2271b1;
+    background: var(--jzsa-admin-blue, #3267b1);
 }
 
 @media (max-width: 600px) {
@@ -130,7 +174,7 @@
     cursor: pointer;
     font-size: 13px;
     font-weight: 600;
-    color: #2271b1;
+    color: var(--jzsa-admin-blue, #3267b1);
     user-select: none;
     display: flex;
     align-items: center;
@@ -184,7 +228,7 @@
     cursor: pointer;
     font-size: 14px;
     font-weight: 600;
-    color: #2271b1;
+    color: var(--jzsa-admin-blue, #3267b1);
     user-select: none;
     display: flex;
     align-items: center;
@@ -225,26 +269,27 @@
 }
 
 .jzsa-section.jzsa-playground-section {
-    background: #f0fcf4;
-    border-color: #1a7a3a;
+    background: var(--jzsa-admin-soft, #f5f5f6);
+    border-color: rgba(50, 103, 177, 0.4);
     margin-bottom: 32px; /* a bit more breathing room below the playground */
 }
 
 .jzsa-section {
-    background: #fff;
-    border: 1px solid #c3c4c7;
-    border-radius: 4px;
+    background: var(--jzsa-admin-surface, #fff);
+    border: 1px solid var(--jzsa-admin-border, #dedfe2);
+    border-radius: var(--jzsa-admin-radius-card, 12px);
     padding: 24px;
     margin-bottom: 20px;
-    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 1px 2px rgba(24, 26, 29, 0.04);
 }
 
 .jzsa-section h2 {
     margin-top: 0;
     padding-bottom: 12px;
-    border-bottom: 2px solid #2271b1;
-    color: #1d2327;
+    border-bottom: 1px solid var(--jzsa-admin-border, #dedfe2);
+    color: var(--jzsa-admin-graphite, #181a1d);
     font-size: 20px;
+    font-weight: 600;
 }
 
 .jzsa-viewer-migration-guide > details > summary {
@@ -291,13 +336,13 @@
 }
 
 .jzsa-migration-tab--active {
-    background: #2271b1;
+    background: var(--jzsa-admin-blue, #3267b1);
     color: #fff;
     font-weight: 600;
 }
 
 .jzsa-migration-tab--active:hover {
-    background: #135e96;
+    background: var(--jzsa-admin-blue-hover, #28548f);
     color: #fff;
 }
 
@@ -311,7 +356,7 @@
     visibility: hidden;
     background: #fff;
     border: 1px solid #c3c4c7;
-    border-top: 3px solid #2271b1;
+    border-top: 3px solid var(--jzsa-admin-blue, #3267b1);
     border-radius: 0 0 4px 4px;
     padding: 16px 18px 6px;
 }
@@ -372,7 +417,7 @@
     margin: 16px 0 18px;
     padding: 16px 18px;
     border: 1px solid #9ec9e8;
-    border-left: 5px solid #2271b1;
+    border-left: 5px solid var(--jzsa-admin-blue, #3267b1);
     border-radius: 4px;
     background: #f0f7fc;
 }
@@ -382,7 +427,7 @@
     height: 36px;
     font-size: 36px;
     line-height: 36px;
-    color: #2271b1;
+    color: var(--jzsa-admin-blue, #3267b1);
     flex-shrink: 0;
 }
 
@@ -559,7 +604,7 @@
 
 /* Tutorial Steps */
 .jzsa-tutorial-section {
-    background: linear-gradient(to bottom, #fff 0%, #f9f9f9 100%);
+    background: var(--jzsa-admin-surface, #fff);
 }
 
 .jzsa-step {
@@ -567,7 +612,7 @@
     gap: 20px;
     margin-bottom: 32px;
     padding-bottom: 32px;
-    border-bottom: 1px solid #dcdcde;
+    border-bottom: 1px solid var(--jzsa-admin-border, #dedfe2);
 }
 
 .jzsa-step:last-child {
@@ -580,7 +625,7 @@
     flex-shrink: 0;
     width: 48px;
     height: 48px;
-    background: #2271b1;
+    background: var(--jzsa-admin-blue, #3267b1);
     color: #fff;
     border-radius: 50%;
     display: flex;
@@ -683,8 +728,8 @@
     margin: 0;
     resize: vertical;
     overflow-y: auto;
-    border: 1px solid #c3c4c7;
-    border-radius: 4px;
+    border: 1px solid var(--jzsa-admin-border, #dedfe2);
+    border-radius: var(--jzsa-admin-radius-control, 8px);
 }
 
 /* Button column - stacked vertically, no background, fixed width */
@@ -700,10 +745,10 @@
     display: block;
     width: 100%;
     box-sizing: border-box;
-    background: #2271b1;
+    background: var(--jzsa-admin-graphite, #181a1d);
     color: #fff;
-    border: none;
-    border-radius: 4px;
+    border: 1px solid var(--jzsa-admin-graphite, #181a1d);
+    border-radius: var(--jzsa-admin-radius-small, 6px);
     min-height: 26px;
     padding: 4px 0;
     font-size: 12px;
@@ -714,7 +759,20 @@
 }
 
 .jzsa-code-block-btns .jzsa-action-btn:hover:not(:disabled) {
-    background: #135e96;
+    background: var(--jzsa-admin-graphite-hover, #36383b);
+    border-color: var(--jzsa-admin-graphite-hover, #36383b);
+}
+
+/* Apply stays the Graphite primary action; the other editor buttons are outlined. */
+.jzsa-code-block-btns .jzsa-action-btn:not([data-jzsa-action="apply"]) {
+    background: var(--jzsa-admin-surface, #fff);
+    color: var(--jzsa-admin-graphite, #181a1d);
+    border-color: var(--jzsa-admin-border, #dedfe2);
+}
+
+.jzsa-code-block-btns .jzsa-action-btn:not([data-jzsa-action="apply"]):hover:not(:disabled) {
+    background: var(--jzsa-admin-soft, #f5f5f6);
+    border-color: var(--jzsa-admin-muted, #64676b);
 }
 
 .jzsa-code-block-btns .jzsa-action-btn:disabled {
@@ -735,7 +793,7 @@
 }
 
 .jzsa-code-block code.jzsa-editable-code:focus {
-    box-shadow: inset 0 0 0 2px rgba(34, 113, 177, 0.3);
+    box-shadow: inset 0 0 0 2px rgba(50, 103, 177, 0.35);
 }
 
 /* Placeholder highlighting inside editable code blocks */
@@ -874,8 +932,9 @@
 .jzsa-sample-card {
     margin-bottom: 24px;
     padding: 16px 18px 24px;
-    border-bottom: none;
-    border-radius: 6px;
+    background: var(--jzsa-admin-soft, #f5f5f6);
+    border: 1px solid var(--jzsa-admin-border, #dedfe2);
+    border-radius: var(--jzsa-admin-radius-card, 12px);
     scroll-margin-top: 96px;
 }
 
@@ -887,13 +946,14 @@
 .jzsa-sample-card h3 {
     margin-top: 4px;
     margin-bottom: 12px;
-    color: #1d2327;
+    color: var(--jzsa-admin-graphite, #181a1d);
     font-size: 16px;
+    font-weight: 600;
 }
 
 .jzsa-sample-card p {
     margin: 4px 0 16px 0;
-    color: #50575e;
+    color: var(--jzsa-admin-muted, #64676b);
 }
 
 .jzsa-sample-card-header {
@@ -925,7 +985,7 @@
     border: 1px solid #c3c4c7;
     border-radius: 3px;
     background: #f6f7f7;
-    color: #2271b1;
+    color: var(--jzsa-admin-blue, #3267b1);
     font-size: 11px;
     line-height: 1.4;
     cursor: pointer;
@@ -934,7 +994,7 @@
 
 .jzsa-sample-anchor-btn:hover {
     background: #fff;
-    border-color: #2271b1;
+    border-color: var(--jzsa-admin-blue, #3267b1);
 }
 
 /* Settings Table */
@@ -985,7 +1045,7 @@
     padding: 16px;
     background: #f9f9f9;
     border-radius: 4px;
-    border-left: 4px solid #2271b1;
+    border-left: 4px solid var(--jzsa-admin-blue, #3267b1);
 }
 
 .jzsa-faq:last-child {
@@ -1020,14 +1080,14 @@
 
 /* Help Section (reddish) */
 .jzsa-help-section {
-    background: #fef0f0;
-    border-color: #b12222;
+    background: var(--jzsa-admin-soft, #f5f5f6);
+    border-color: var(--jzsa-admin-border, #dedfe2);
 }
 
 .jzsa-help-section h2 {
     border-bottom: none;
     padding-bottom: 0;
-    color: #b12222;
+    color: var(--jzsa-admin-graphite, #181a1d);
 }
 
 .jzsa-help-section p {
@@ -1036,7 +1096,7 @@
 }
 
 .jzsa-help-section a {
-    color: #b12222;
+    color: var(--jzsa-admin-blue, #3267b1);
     text-decoration: none;
     font-weight: 500;
 }
@@ -1047,14 +1107,14 @@
 
 /* Happy Section (greenish) */
 .jzsa-happy-section {
-    background: #f0fcf4;
-    border-color: #1a7a3a;
+    background: var(--jzsa-admin-soft, #f5f5f6);
+    border-color: var(--jzsa-admin-border, #dedfe2);
 }
 
 .jzsa-happy-section h2 {
     border-bottom: none;
     padding-bottom: 0;
-    color: #1a7a3a;
+    color: var(--jzsa-admin-graphite, #181a1d);
 }
 
 .jzsa-happy-section p {
@@ -1063,7 +1123,7 @@
 }
 
 .jzsa-happy-section a {
-    color: #1a7a3a;
+    color: var(--jzsa-admin-blue, #3267b1);
     text-decoration: none;
     font-weight: 500;
 }
@@ -1156,4 +1216,130 @@
 
 .jzsa-thumbnail-files-warning {
     color: #b32d2e;
+}
+
+/* Compact marketing banner at the top of the Guide (Design System v1.0).
+ * Container-query units keep the approved composition at any width; minimum
+ * font sizes keep the compact size legible. */
+.jzsa-guide-banner {
+    container-type: inline-size;
+    width: 100%;
+    max-width: 520px;
+    margin: 16px auto 24px;
+}
+
+.jzsa-guide-banner__frame {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    aspect-ratio: 772 / 250;
+    overflow: hidden;
+    background: var(--jzsa-admin-graphite, #181a1d);
+    color: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.jzsa-guide-banner__frame p {
+    margin: 0;
+    color: inherit;
+}
+
+.jzsa-guide-banner__words {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 4.145cqw 2.33cqw 4.145cqw 3.886cqw;
+}
+
+.jzsa-guide-banner__primary,
+.jzsa-guide-banner__secondary {
+    white-space: nowrap;
+    letter-spacing: -0.014em;
+}
+
+.jzsa-guide-banner__primary {
+    font-size: max(2.85cqw, 14px);
+    line-height: 1.28;
+}
+
+.jzsa-guide-banner__secondary {
+    font-size: max(2.2cqw, 11px);
+    line-height: 1.35;
+}
+
+.jzsa-guide-banner__primary span,
+.jzsa-guide-banner__secondary span {
+    display: block;
+    width: max-content;
+}
+
+.jzsa-guide-banner__result,
+.jzsa-guide-banner__provider {
+    color: #d4d4d6;
+}
+
+.jzsa-guide-banner__provider {
+    font-size: max(1.3cqw, 9px);
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.jzsa-guide-banner__photos {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 1.554cqw;
+    padding: 1.8135cqw 1.8135cqw 1.8135cqw 0;
+    min-width: 0;
+    min-height: 0;
+}
+
+.jzsa-guide-banner__photos img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    object-fit: cover;
+}
+
+.jzsa-guide-banner__photos img:first-child {
+    grid-row: span 2;
+}
+
+.jzsa-guide-banner__photos img:last-child {
+    object-position: 30% center;
+}
+
+/* Narrow screens: text above the photos so it stays readable. */
+@container (max-width: 400px) {
+    .jzsa-guide-banner__frame {
+        grid-template-columns: 1fr;
+        aspect-ratio: auto;
+    }
+
+    .jzsa-guide-banner__words {
+        gap: 12px;
+        padding: 20px 20px 8px;
+    }
+
+    .jzsa-guide-banner__primary {
+        font-size: 18px;
+    }
+
+    .jzsa-guide-banner__secondary {
+        font-size: 14px;
+    }
+
+    .jzsa-guide-banner__provider {
+        font-size: 12px;
+    }
+
+    .jzsa-guide-banner__photos {
+        aspect-ratio: 3 / 1.6;
+        padding: 12px;
+        gap: 8px;
+    }
 }

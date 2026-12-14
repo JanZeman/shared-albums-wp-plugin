@@ -1853,11 +1853,6 @@ function jzsaInitAdminSettings() {
 		jzsaSetupCodeBlock( block );
 	} );
 
-	// Apply random pastel backgrounds to guide-page sample blocks.
-	document.querySelectorAll( '.jzsa-sample-card' ).forEach( function ( el ) {
-		el.style.background = 'hsl(' + Math.floor( Math.random() * 360 ) + ', 55%, 95%)';
-	} );
-
 	jzsaEnsureSampleAnchors();
 	jzsaInitSampleAnchorScroll();
 

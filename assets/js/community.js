@@ -408,8 +408,6 @@
 		var wrap = document.createElement( 'div' );
 		wrap.className = 'jzsa-sample-card jzsa-community-entry' + ( isMyEntry ? ' jzsa-community-my-entry' : '' );
 		wrap.setAttribute( 'data-entry-id', String( entry.id ) );
-		var hue = Math.floor( Math.random() * 360 );
-		wrap.style.backgroundColor = 'hsl(' + hue + ', 55%, 95%)';
 		if ( ! isMyEntry ) {
 			// no-op - keep the block for future my-entry-specific styles
 		}

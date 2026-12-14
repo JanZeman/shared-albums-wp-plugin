@@ -702,6 +702,40 @@ class JZSA_Community {
 			<?php endif; ?>
 		</div>
 
+		<!-- Section 2: Community Samples (open by default; shown before the sign-in section) -->
+		<details class="jzsa-section jzsa-community-browse-section jzsa-collapsible-section" open>
+			<summary class="jzsa-collapsible-summary">
+				<?php esc_html_e( 'Community Samples', 'janzeman-shared-albums-for-google-photos' ); ?>
+				<span class="jzsa-summary-badge" id="jzsa-community-entries-count"></span>
+			</summary>
+			<p class="jzsa-help-text" style="margin-top:0;">
+				<?php esc_html_e( 'Browse shortcode samples shared by other plugin users. These samples are intended for people building gallery pages with this plugin. Copy a sample, replace the link parameter with your own album, and use Apply to preview small tweaks until the layout fits your site.', 'janzeman-shared-albums-for-google-photos' ); ?>
+			</p>
+			<div class="jzsa-community-search-row">
+				<input type="search" id="jzsa-community-search" class="regular-text"
+					placeholder="<?php esc_attr_e( 'Search titles, descriptions and tags…', 'janzeman-shared-albums-for-google-photos' ); ?>">
+				<button type="button" class="button" id="jzsa-community-search-btn">
+					<?php esc_html_e( 'Search', 'janzeman-shared-albums-for-google-photos' ); ?>
+				</button>
+			</div>
+			<div class="jzsa-community-sort-row">
+				<span class="jzsa-community-sort-label"><?php esc_html_e( 'Sort:', 'janzeman-shared-albums-for-google-photos' ); ?></span>
+				<button type="button" class="button jzsa-community-sort-btn jzsa-community-sort-btn--active" data-sort="interactions">
+					<?php esc_html_e( 'Most Used', 'janzeman-shared-albums-for-google-photos' ); ?>
+				</button>
+				<button type="button" class="button jzsa-community-sort-btn" data-sort="rating">
+					<?php esc_html_e( 'Top Rated', 'janzeman-shared-albums-for-google-photos' ); ?>
+				</button>
+				<button type="button" class="button jzsa-community-sort-btn" data-sort="newest">
+					<?php esc_html_e( 'Newest', 'janzeman-shared-albums-for-google-photos' ); ?>
+				</button>
+			</div>
+			<div id="jzsa-community-entries" class="jzsa-community-entries" aria-live="polite">
+				<p class="jzsa-community-loading"><?php esc_html_e( 'Loading…', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+			</div>
+			<div id="jzsa-community-pagination" class="jzsa-community-pagination"></div>
+		</details>
+
 		<!-- Section 2: Account -->
 		<?php
 		// Open by default when the visitor isn't signed in - otherwise the
@@ -1049,40 +1083,6 @@ class JZSA_Community {
 			</div>
 		</details>
 		<?php endif; ?>
-
-		<!-- Section 5: Community Samples (open by default) -->
-		<details class="jzsa-section jzsa-community-browse-section jzsa-collapsible-section" open>
-			<summary class="jzsa-collapsible-summary">
-				<?php esc_html_e( 'Community Samples', 'janzeman-shared-albums-for-google-photos' ); ?>
-				<span class="jzsa-summary-badge" id="jzsa-community-entries-count"></span>
-			</summary>
-			<p class="jzsa-help-text" style="margin-top:0;">
-				<?php esc_html_e( 'Browse shortcode samples shared by other plugin users. These samples are intended for people building gallery pages with this plugin. Copy a sample, replace the link parameter with your own album, and use Apply to preview small tweaks until the layout fits your site.', 'janzeman-shared-albums-for-google-photos' ); ?>
-			</p>
-			<div class="jzsa-community-search-row">
-				<input type="search" id="jzsa-community-search" class="regular-text"
-					placeholder="<?php esc_attr_e( 'Search titles, descriptions and tags…', 'janzeman-shared-albums-for-google-photos' ); ?>">
-				<button type="button" class="button" id="jzsa-community-search-btn">
-					<?php esc_html_e( 'Search', 'janzeman-shared-albums-for-google-photos' ); ?>
-				</button>
-			</div>
-			<div class="jzsa-community-sort-row">
-				<span class="jzsa-community-sort-label"><?php esc_html_e( 'Sort:', 'janzeman-shared-albums-for-google-photos' ); ?></span>
-				<button type="button" class="button jzsa-community-sort-btn jzsa-community-sort-btn--active" data-sort="interactions">
-					<?php esc_html_e( 'Most Used', 'janzeman-shared-albums-for-google-photos' ); ?>
-				</button>
-				<button type="button" class="button jzsa-community-sort-btn" data-sort="rating">
-					<?php esc_html_e( 'Top Rated', 'janzeman-shared-albums-for-google-photos' ); ?>
-				</button>
-				<button type="button" class="button jzsa-community-sort-btn" data-sort="newest">
-					<?php esc_html_e( 'Newest', 'janzeman-shared-albums-for-google-photos' ); ?>
-				</button>
-			</div>
-			<div id="jzsa-community-entries" class="jzsa-community-entries" aria-live="polite">
-				<p class="jzsa-community-loading"><?php esc_html_e( 'Loading…', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-			</div>
-			<div id="jzsa-community-pagination" class="jzsa-community-pagination"></div>
-		</details>
 
 		<details class="jzsa-section jzsa-community-grow-section jzsa-collapsible-section" open>
 			<summary class="jzsa-collapsible-summary">

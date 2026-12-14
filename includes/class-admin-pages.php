@@ -813,6 +813,52 @@ class JZSA_Admin_Pages {
 	}
 
 	/**
+	 * Compact marketing banner at the top of the Guide (Design System v1.0).
+	 *
+	 * Text is real, translatable HTML; the three photographs are optimized local
+	 * files. The banner is only shown when all three image files are present, so the
+	 * Guide never renders a broken or text-only banner.
+	 *
+	 * @return void
+	 */
+	private function render_guide_banner() {
+		$base_dir = JZSA_PLUGIN_DIR . 'assets/images/guide-banner/';
+		$base_url = JZSA_PLUGIN_URL . 'assets/images/guide-banner/';
+		$photos   = array(
+			'cabin' => __( 'Northern lights over a cabin', 'janzeman-shared-albums-for-google-photos' ),
+			'horse' => __( 'Horse riding in open countryside', 'janzeman-shared-albums-for-google-photos' ),
+			'dog'   => __( 'Dog by the sea', 'janzeman-shared-albums-for-google-photos' ),
+		);
+		foreach ( array_keys( $photos ) as $name ) {
+			if ( ! is_readable( $base_dir . $name . '.jpg' ) ) {
+				return;
+			}
+		}
+		?>
+		<div class="jzsa-guide-banner">
+			<div class="jzsa-guide-banner__frame">
+			<div class="jzsa-guide-banner__words">
+				<p class="jzsa-guide-banner__primary">
+					<span><?php esc_html_e( 'Your existing albums.', 'janzeman-shared-albums-for-google-photos' ); ?></span>
+					<span><?php esc_html_e( 'No extra uploads.', 'janzeman-shared-albums-for-google-photos' ); ?></span>
+				</p>
+				<p class="jzsa-guide-banner__secondary">
+					<span><?php esc_html_e( 'More sharing. Less clutter.', 'janzeman-shared-albums-for-google-photos' ); ?></span>
+					<span class="jzsa-guide-banner__result"><?php esc_html_e( 'Beautiful galleries.', 'janzeman-shared-albums-for-google-photos' ); ?></span>
+				</p>
+				<p class="jzsa-guide-banner__provider"><?php esc_html_e( 'Google Photos & Apple iCloud', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+			</div>
+			<div class="jzsa-guide-banner__photos">
+				<?php foreach ( $photos as $name => $alt ) : ?>
+					<img src="<?php echo esc_url( $base_url . $name . '.jpg' ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" decoding="async">
+				<?php endforeach; ?>
+			</div>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Render the "This Plugin Has Potential" feedback / bug-report section.
 	 */
 	public function render_unhappy_section() {
@@ -1119,6 +1165,8 @@ class JZSA_Admin_Pages {
 			</h1>
 
 			<div class="jzsa-settings-container">
+
+				<?php $this->render_guide_banner(); ?>
 
 				<!-- Quick Onboarding Section -->
 				<div class="jzsa-section jzsa-start-here-section">

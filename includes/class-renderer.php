@@ -613,9 +613,9 @@ class JZSA_Renderer {
 		}
 
 		return sprintf(
-			'<div class="jzsa-error" style="border: 2px solid #dc3545; border-radius: 4px; padding: 12px; margin: 8px; background: #f8d7da; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
-			'<p style="margin: 0 0 6px 0; color: #721c24; font-size: 13px; font-weight: 600;">%s %s</p>' .
-			'<p style="margin: 0; color: #721c24; font-size: 12px;">%s</p>' .
+			'<div class="jzsa-error" style="border: 1px solid #d6a4a4; border-left: 4px solid #a93b3b; border-radius: 8px; padding: 13px 12px; margin: 8px; background: #fff7f7; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<p style="margin: 0 0 6px 0; color: #632d2d; font-size: 13px; font-weight: 600;">%s %s</p>' .
+			'<p style="margin: 0; color: #632d2d; font-size: 12px;">%s</p>' .
 			'</div>',
 			esc_html__( 'Error:', 'janzeman-shared-albums-for-google-photos' ),
 			esc_html( $title ),
@@ -640,9 +640,9 @@ class JZSA_Renderer {
 	 */
 	private function render_deprecation_notice() {
 		return sprintf(
-			'<div class="jzsa-warning" style="border: 2px solid #f0ad4e; border-radius: 4px; padding: 12px; margin: 8px; background: #fff9e6; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
-			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 13px; font-weight: 600;">%s %s</p>' .
-			'<p style="margin: 0; color: #856404; font-size: 12px;">%s</p>' .
+			'<div class="jzsa-warning" style="border: 1px solid #e3c58a; border-left: 4px solid #b7791f; border-radius: 8px; padding: 13px 12px; margin: 8px; background: #fffaf0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<p style="margin: 0 0 6px 0; color: #6b4e12; font-size: 13px; font-weight: 600;">%s %s</p>' .
+			'<p style="margin: 0; color: #6b4e12; font-size: 12px;">%s</p>' .
 			'</div>',
 			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
 			esc_html__( 'Short Link Detected: The short link works, but the full link is recommended.', 'janzeman-shared-albums-for-google-photos' ),
@@ -657,9 +657,9 @@ class JZSA_Renderer {
 	 */
 	private function render_mosaic_mode_notice() {
 		return sprintf(
-			'<div class="jzsa-warning" style="border: 2px solid #f0ad4e; border-radius: 4px; padding: 12px; margin: 8px; background: #fff9e6; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
-			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 13px; font-weight: 600;">%s %s</p>' .
-			'<p style="margin: 0; color: #856404; font-size: 12px;">%s</p>' .
+			'<div class="jzsa-warning" style="border: 1px solid #e3c58a; border-left: 4px solid #b7791f; border-radius: 8px; padding: 13px 12px; margin: 8px; background: #fffaf0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<p style="margin: 0 0 6px 0; color: #6b4e12; font-size: 13px; font-weight: 600;">%s %s</p>' .
+			'<p style="margin: 0; color: #6b4e12; font-size: 12px;">%s</p>' .
 			'</div>',
 			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
 			esc_html__( 'Mosaic Requires Slider or Carousel Mode', 'janzeman-shared-albums-for-google-photos' ),
@@ -771,9 +771,9 @@ class JZSA_Renderer {
 	 */
 	private function render_video_inline_fallback_notice() {
 		return sprintf(
-			'<div class="jzsa-warning" style="border: 2px solid #f0ad4e; border-radius: 4px; padding: 12px; margin: 8px; background: #fff9e6; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
-			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 13px; font-weight: 600;">%s %s</p>' .
-			'<p style="margin: 0; color: #856404; font-size: 12px; line-height: 1.5;">%s</p>' .
+			'<div class="jzsa-warning" style="border: 1px solid #e3c58a; border-left: 4px solid #b7791f; border-radius: 8px; padding: 13px 12px; margin: 8px; background: #fffaf0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<p style="margin: 0 0 6px 0; color: #6b4e12; font-size: 13px; font-weight: 600;">%s %s</p>' .
+			'<p style="margin: 0; color: #6b4e12; font-size: 12px; line-height: 1.5;">%s</p>' .
 			'</div>',
 			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
 			esc_html__( 'Videos Still Play in the Gallery', 'janzeman-shared-albums-for-google-photos' ),
@@ -810,16 +810,16 @@ class JZSA_Renderer {
 		}
 
 		$cache_url = JZSA_Admin_Pages::get_settings_page_url() . '#jzsa-plugin-cache';
-		$text      = 'margin: 0 0 10px 0; color: #856404; font-size: 13px; line-height: 1.5;';
+		$text      = 'margin: 0 0 10px 0; color: #6b4e12; font-size: 13px; line-height: 1.5;';
 
 		return sprintf(
-			'<div class="jzsa-warning" style="border: 2px solid #f0ad4e; border-radius: 4px; padding: 14px 16px; margin: 8px; background: #fff9e6; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
-			'<p style="margin: 0 0 10px 0; color: #856404; font-size: 14px; font-weight: 600; line-height: 1.4;">%1$s %2$s</p>' .
+			'<div class="jzsa-warning" style="border: 1px solid #e3c58a; border-left: 4px solid #b7791f; border-radius: 8px; padding: 15px 16px; margin: 8px; background: #fffaf0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<p style="margin: 0 0 10px 0; color: #6b4e12; font-size: 14px; font-weight: 600; line-height: 1.4;">%1$s %2$s</p>' .
 			'<p style="' . $text . '">%3$s</p>' .
 			'<p style="' . $text . '">%4$s</p>' .
 			'<p style="' . $text . ' margin-bottom: 4px; font-weight: 600;">%5$s</p>' .
 			'<ol style="' . $text . ' padding-left: 22px;">' .
-			'<li>%6$s</li><li>%7$s</li><li><a href="%8$s" target="_blank" rel="noopener" style="color: #856404;">%9$s</a></li>' .
+			'<li>%6$s</li><li>%7$s</li><li><a href="%8$s" target="_blank" rel="noopener" style="color: #6b4e12;">%9$s</a></li>' .
 			'</ol>' .
 			'<p style="' . $text . ' margin-bottom: 0;">%10$s</p>' .
 			'</div>',
@@ -862,10 +862,10 @@ class JZSA_Renderer {
 		$playground_url = JZSA_Admin_Pages::get_guide_page_url() . '#jzsa-playground-shortcode';
 
 		return sprintf(
-			'<div class="jzsa-warning" style="border: 2px solid #f0ad4e; border-radius: 4px; padding: 12px; margin: 8px; background: #fff9e6; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
-			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 13px; font-weight: 600;">%1$s %2$s</p>' .
-			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 12px;">%3$s</p>' .
-			'<p style="margin: 0; color: #856404; font-size: 12px;"><a href="%4$s" target="_blank" rel="noopener" style="color: #856404;">%5$s</a> %6$s</p>' .
+			'<div class="jzsa-warning" style="border: 1px solid #e3c58a; border-left: 4px solid #b7791f; border-radius: 8px; padding: 13px 12px; margin: 8px; background: #fffaf0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<p style="margin: 0 0 6px 0; color: #6b4e12; font-size: 13px; font-weight: 600;">%1$s %2$s</p>' .
+			'<p style="margin: 0 0 6px 0; color: #6b4e12; font-size: 12px;">%3$s</p>' .
+			'<p style="margin: 0; color: #6b4e12; font-size: 12px;"><a href="%4$s" target="_blank" rel="noopener" style="color: #6b4e12;">%5$s</a> %6$s</p>' .
 			'</div>',
 			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
 			sprintf(
@@ -904,10 +904,10 @@ class JZSA_Renderer {
 		$playground_url = JZSA_Admin_Pages::get_guide_page_url() . '#jzsa-playground-shortcode';
 
 		return sprintf(
-			'<div class="jzsa-warning" style="border: 2px solid #f0ad4e; border-radius: 4px; padding: 12px; margin: 8px; background: #fff9e6; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
-			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 13px; font-weight: 600;">%1$s %2$s</p>' .
-			'<p style="margin: 0 0 6px 0; color: #856404; font-size: 12px;">%3$s %4$s</p>' .
-			'<p style="margin: 0; color: #856404; font-size: 12px;"><a href="%5$s" target="_blank" rel="noopener" style="color: #856404;">%6$s</a> %7$s</p>' .
+			'<div class="jzsa-warning" style="border: 1px solid #e3c58a; border-left: 4px solid #b7791f; border-radius: 8px; padding: 13px 12px; margin: 8px; background: #fffaf0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<p style="margin: 0 0 6px 0; color: #6b4e12; font-size: 13px; font-weight: 600;">%1$s %2$s</p>' .
+			'<p style="margin: 0 0 6px 0; color: #6b4e12; font-size: 12px;">%3$s %4$s</p>' .
+			'<p style="margin: 0; color: #6b4e12; font-size: 12px;"><a href="%5$s" target="_blank" rel="noopener" style="color: #6b4e12;">%6$s</a> %7$s</p>' .
 			'</div>',
 			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
 			sprintf(
