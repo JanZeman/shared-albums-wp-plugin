@@ -8,55 +8,51 @@ Stable tag: 3.0.33
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Embed shared Google Photos and Apple iCloud albums directly from the source, without uploading copies to WordPress.
+Embed shared Google Photos and Apple iCloud albums in WordPress. No extra uploads. Update your album, not your website.
 
 == Description ==
 
-Embed a shared Google Photos or Apple iCloud album directly from the source, without uploading copies to your WordPress media library.
-Add one shortcode, choose a gallery, slider, or carousel layout, and the plugin turns your album into a responsive photo experience for desktop and mobile visitors.
+**Your existing albums. No extra uploads.**  
+**More sharing. Less clutter.**  
+**Beautiful galleries.**
 
-It is built for photographers, bloggers, clubs, families, travel sites, event pages,
-and anyone who already organizes photos in Google Photos or iCloud and wants to show them beautifully on a WordPress site.
+Turn your existing Google Photos and Apple iCloud albums into beautiful WordPress galleries, sliders, and carousels - without importing photos or videos into the WordPress Media Library.
 
-= Why Install It =
+= Why Shared Albums? =
 
-* **No duplicate uploads** - Keep your photos in Google Photos or iCloud and show them on your WordPress site.
-* **Two sources, one shortcode** - Google Photos and iCloud albums use the same shortcode, layouts, and options.
-* **Less gallery maintenance** - Update the album at the source instead of rebuilding galleries by hand.
-* **A better visitor experience** - Give people a responsive gallery, slider, carousel, fullscreen view, or lightbox.
-* **Photo and video support** - Share mixed albums without splitting them into separate WordPress galleries.
-* **Mobile-friendly browsing** - Let visitors swipe, tap, zoom, navigate, and enjoy slideshows naturally.
-* **Useful presentation options** - Show descriptions, dates, counters, buttons, and camera details when they help.
-* **Your order** - Keep the album's order, shuffle it, or sort by date taken, oldest or newest first.
-* **Built for real albums** - Caching, lazy loading, and progressive loading help larger albums stay practical.
+* **Save hosting space** - Keep your photos where they already are, without storing another full copy of your collection on your website.
+* **Less work, less clutter** - Update the original album, not your website. No repeated uploads or gallery rebuilding.
+* **Easy collaboration** - Anyone who can add photos to the shared album can contribute to your website gallery without a WordPress account.
+* **Small or large albums** - From a handful of family photos to collections of up to 1,000 photos and videos per album.
+* **Two sources, one shortcode** - Google Photos and Apple iCloud share the same shortcode, layouts, and options.
 
-= Why People Use It =
+= Beautiful Galleries, Your Way =
 
-Google Photos and iCloud are convenient for storing and sharing albums.
-WordPress is where your audience is.
-This plugin connects the two.
+* Responsive galleries, sliders, and carousels with lightbox and fullscreen viewing.
+* Photos and videos, slideshows, and mosaic thumbnails.
+* Mobile-friendly touch gestures, zoom, and navigation.
+* Customizable captions, descriptions, dates, counters, buttons, and camera details.
+* Flexible layouts, colors, spacing, and controls, with support for custom CSS.
+* Keep the album's order, shuffle it, or sort by date taken, oldest or newest first.
+* Caching, lazy loading, and progressive image loading.
 
-Instead of exporting photos, uploading them to the media library, rebuilding galleries,
-and repeating the work after every album change, you can share the album once and embed it where you need it.
+= Get Started in Three Simple Steps =
 
-= What Happens After Installing =
+1. Share an album by link in Google Photos or Apple iCloud.
+2. Copy the public share link into a shortcode.
+3. Add the shortcode to your WordPress page or post.
 
-The plugin adds its own WordPress admin menu with a friendly Guide page,
-ready-to-use examples, a live shortcode playground, and the current parameter reference.
+The built-in Guide, live Shortcode Playground, ready-to-use examples, and parameter reference help you find the right look for your website.
 
-Start with a sample, paste your own Google Photos or iCloud share link,
-preview the result, and place the shortcode where you want the album to appear.
+= Built for Users. Shaped by Users. =
+
+Shared Albums began with a real need: sharing a large photo collection on a community website without paying for storage for a second copy. Today, it is free and open source, shaped by the people who use it - photographers, bloggers, families, clubs, schools, and communities.
+
+Missing a feature? Just ask on the [support forum](https://wordpress.org/support/plugin/janzeman-shared-albums-for-google-photos/).
 
 = Community Inspiration =
 
-The optional Community Directory helps you discover what other users are building with the plugin.
-
-* Browse real shortcode examples for layout ideas.
-* Copy a configuration and adapt it to your own album.
-* Rate useful examples and share your own.
-* Add a sample page URL if you want curious visitors to find your site.
-
-Community features are optional. You can use the gallery plugin without joining or publishing anything.
+Browse, copy, and adapt real shortcode examples from other users. Rate useful examples, share your own, and optionally link to your website. The Community Directory is entirely optional; no membership is needed to use the gallery features.
 
 == Installation ==
 
@@ -79,6 +75,31 @@ Community features are optional. You can use the gallery plugin without joining 
 11. Community Directory for browsing and sharing examples
 
 == Frequently Asked Questions ==
+
+= Do I need to upload my photos to WordPress? =
+
+No. Photos and videos come from your publicly shared Google Photos or Apple iCloud album, without importing them into the WordPress Media Library.
+
+= Does the plugin use storage on my web hosting? =
+
+No full copy of your album is needed. Album data and image URLs are cached in the WordPress database. Small iCloud gallery thumbnails are also cached locally by default (500 MB limit); you can disable or clear this thumbnail cache under Settings > Plugin Cache.
+
+= What happens when I update my shared album? =
+
+No new uploads or shortcode edits are needed. How soon a change appears depends on the source:
+
+* **Apple iCloud:** while the page is visited, the plugin checks the album about every 12 minutes, because iCloud photo links expire after about 15 minutes. It picks up added, removed and replaced photos, edited captions and a changed album title. The first visit after a quiet period may still show the old version, the next one shows the new.
+* **Google Photos:** the album is read again when its cache expires. The default is 7 days (album-cache-refresh="168"). Use a shorter time in hours, for example album-cache-refresh="24", if the album changes often.
+
+To see a change right away, update the page or post that contains the shortcode (this clears its album cache), or clear it under Settings > Plugin Cache (Clear Album Data). If you use a page cache plugin, clear that cache too.
+
+= Can other people contribute photos without access to WordPress? =
+
+Yes. Anyone with permission to add photos to the original shared album can contribute without a WordPress account. The album must be publicly shared by link.
+
+= Is Shared Albums free? =
+
+Yes. Shared Albums is free and open source, licensed under the GPL. The Community Directory is optional.
 
 = Does this work with private albums? =
 
