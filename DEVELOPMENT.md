@@ -13,16 +13,16 @@ Run tests from the plugin root:
 For focused E2E runs against the local Docker WordPress instance:
 
 ```bash
-JZSA_E2E_SKIP_SETUP=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080 npx playwright test
+JZSA_E2E_SKIP_SETUP=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:8082 npx playwright test
 ```
 
-Use `COMPOSE_FILE` and `COMPOSE_PROJECT_NAME` when the stack is outside this repository or
-has a different project name. Set `JZSA_E2E_WP_SERVICE` if its WordPress service is not named
-`wordpress`, and set `PLAYWRIGHT_BASE_URL` to the corresponding local URL. Set `WP_ROOT` to
-the in-container WordPress root (for example `/var/www/html`) when a symlink places the
-plugin outside it. Fixture setup resets test passwords and data, preserves existing profile
-details, enables the legacy migration UI, and suppresses WordPress notification emails.
-Use a disposable test installation to preserve working-site accounts.
+When this plugin is inside the private Shared Albums checkout, `./test.sh` detects the adjacent
+`../../_docker/docker-compose.yml` and uses its `wp` service, port `8082`, and WordPress root
+`/var/www/html`. Explicit environment variables take precedence. For another stack, set
+`COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, `JZSA_E2E_WP_SERVICE`, `PLAYWRIGHT_BASE_URL`, and `WP_ROOT`
+as needed. Fixture setup resets test passwords and data, preserves existing profile details,
+enables the legacy migration UI, and suppresses WordPress notification emails. Use a disposable
+test installation to preserve working-site accounts.
 
 ## Building the plugin ZIP
 

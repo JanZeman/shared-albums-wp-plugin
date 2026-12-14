@@ -1,6 +1,39 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"
+PLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$PLUGIN_ROOT"
+
+configure_e2e_environment() {
+    local local_compose="$PLUGIN_ROOT/../../_docker/docker-compose.yml"
+    local local_stack="false"
+    local compose_services=""
+
+    if [[ -f "$local_compose" ]]; then
+        local_compose="$(cd "$(dirname "$local_compose")" && pwd)/docker-compose.yml"
+        if [[ -z "${COMPOSE_FILE:-}" ]]; then
+            export COMPOSE_FILE="$local_compose"
+            local_stack="true"
+        elif [[ "$COMPOSE_FILE" == "$local_compose" ]]; then
+            local_stack="true"
+        fi
+    fi
+
+    if [[ -z "${JZSA_E2E_WP_SERVICE:-}" ]]; then
+        compose_services="$(docker compose config --services 2>/dev/null || true)"
+        if grep -qx 'wp' <<< "$compose_services"; then
+            export JZSA_E2E_WP_SERVICE='wp'
+        elif grep -qx 'wordpress' <<< "$compose_services"; then
+            export JZSA_E2E_WP_SERVICE='wordpress'
+        fi
+    fi
+
+    if [[ "$local_stack" == 'true' ]]; then
+        export JZSA_E2E_WP_SERVICE="${JZSA_E2E_WP_SERVICE:-wp}"
+        export PLAYWRIGHT_BASE_URL="${PLAYWRIGHT_BASE_URL:-http://127.0.0.1:8082}"
+        export WP_ROOT="${WP_ROOT:-/var/www/html}"
+        echo "Using local WordPress service '$JZSA_E2E_WP_SERVICE' at $PLAYWRIGHT_BASE_URL."
+    fi
+}
 
 run_unit() {
     echo ""
@@ -32,6 +65,7 @@ require_docker_stack() {
 }
 
 run_e2e() {
+    configure_e2e_environment
     require_docker_stack
     echo ""
     echo "=== E2E tests (Playwright) ==="
