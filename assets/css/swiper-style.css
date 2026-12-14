@@ -1610,12 +1610,10 @@ html.jzsa-lightbox-open body {
     width: 42px;
     height: 42px;
     border-radius: 50%;
-    border: 3px solid rgba(115, 115, 115, 0.22);
-    border-top-color: #737373;
-    /* Flat neutral spinner: medium gray arc on a faint track. Gray stays readable
-       on white and dark pages alike without knowing the page theme; a very faint
-       light edge only helps on mid-gray and photographic backgrounds. */
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+    border: 3px solid rgba(128, 128, 128, 0.22);
+    border-top-color: #808080;
+    /* Flat neutral spinner: medium gray arc on a faint track, no shadow or halo. */
+    background: transparent;
     margin: 0 auto;
     animation: jzsa-spin 0.9s linear infinite;
 }
