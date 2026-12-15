@@ -13,15 +13,26 @@
 /**
  * Flash a button with a confirmation label, then restore.
  */
-function jzsaFlashButton( button, label, duration ) {
-	var ms = duration || 1200;
-	var origText = button.textContent;
+var jzsaButtonFlashes = new WeakMap();
+
+function jzsaResetFlashButton( button ) {
+	var pending = jzsaButtonFlashes.get( button );
+	if ( ! pending ) { return; }
+	clearTimeout( pending.timer );
+	button.textContent = pending.label;
+	button.classList.remove( 'jzsa-flash-success' );
+	jzsaButtonFlashes.delete( button );
+}
+
+function jzsaFlashButton( button, label, duration, success ) {
+	jzsaResetFlashButton( button );
+	var pending = { label: button.textContent };
 	button.textContent = label;
-	button.classList.add( 'jzsa-flash-success' );
-	setTimeout( function () {
-		button.textContent = origText;
-		button.classList.remove( 'jzsa-flash-success' );
-	}, ms );
+	button.classList.toggle( 'jzsa-flash-success', success !== false );
+	pending.timer = setTimeout( function () {
+		jzsaResetFlashButton( button );
+	}, duration || 1200 );
+	jzsaButtonFlashes.set( button, pending );
 }
 
 function jzsaCopyToClipboard( button, text ) {
@@ -30,10 +41,17 @@ function jzsaCopyToClipboard( button, text ) {
 	textarea.style.position = 'fixed';
 	textarea.style.opacity = '0';
 	document.body.appendChild( textarea );
-	textarea.select();
-	document.execCommand( 'copy' );
-	document.body.removeChild( textarea );
-	jzsaFlashButton( button, 'Copied!' );
+	var copied = false;
+	try {
+		textarea.select();
+		copied = document.execCommand( 'copy' );
+	} catch ( e ) {
+		// Copy may be denied or unsupported in this browser.
+	} finally {
+		document.body.removeChild( textarea );
+	}
+	jzsaFlashButton( button, copied ? 'Copied!' : 'Copy failed', undefined, copied );
+	return copied;
 }
 
 function jzsaBuildSampleAnchorUrl( sampleId ) {
@@ -254,6 +272,8 @@ function jzsaHighlightPlaceholders( codeEl ) {
 	} catch ( e ) { /* ignore */ }
 }
 
+var jzsaPreviewRequests = new WeakMap();
+
 function jzsaApplyPreview( codeEl, triggerBtn, previewContainer, flashLabel, shortcodeOverride ) {
 	var shortcode = shortcodeOverride || ( codeEl.textContent || '' ).trim();
 	// Community browse cards display link="hidden-album-link" to mask the real URL.
@@ -273,6 +293,11 @@ function jzsaApplyPreview( codeEl, triggerBtn, previewContainer, flashLabel, sho
 		return Promise.resolve();
 	}
 
+	// Settings can trigger overlapping refreshes of the same preview. Only
+	// the most recent request may replace its contents or clear its busy state.
+	var request = {};
+	jzsaPreviewRequests.set( previewContainer, request );
+	if ( triggerBtn ) { jzsaResetFlashButton( triggerBtn ); }
 	var savedLabel = triggerBtn ? triggerBtn.textContent : '';
 	if ( triggerBtn ) {
 		triggerBtn.disabled = true;
@@ -300,11 +325,12 @@ function jzsaApplyPreview( codeEl, triggerBtn, previewContainer, flashLabel, sho
 				triggerBtn.disabled = false;
 				triggerBtn.textContent = savedLabel;
 			}
+			if ( jzsaPreviewRequests.get( previewContainer ) !== request ) { return; }
 			previewContainer.style.opacity = '';
 
 			if ( ! data || ! data.success || ! data.data || ! data.data.html ) {
 				var msg = ( data && data.data && typeof data.data === 'string' ) ? data.data : 'Preview failed.';
-				previewContainer.innerHTML = '<div class="jzsa-playground-error">' + msg + '</div>';
+				previewContainer.innerHTML = '<div class="jzsa-playground-error">' + jzsaEscapeHtml( msg ) + '</div>';
 				return;
 			}
 
@@ -320,6 +346,7 @@ function jzsaApplyPreview( codeEl, triggerBtn, previewContainer, flashLabel, sho
 				triggerBtn.disabled = false;
 				triggerBtn.textContent = savedLabel;
 			}
+			if ( jzsaPreviewRequests.get( previewContainer ) !== request ) { return; }
 			previewContainer.style.opacity = '';
 			previewContainer.innerHTML = '<div class="jzsa-playground-error">Request failed.</div>';
 		} );
@@ -369,7 +396,7 @@ function jzsaLoadLazyPreview( lazyPreviewEl ) {
 				lazyPreviewEl.setAttribute( 'data-lazy-state', 'failed' );
 				lazyPreviewEl.classList.remove( 'jzsa-lazy-preview--loading' );
 				lazyPreviewEl.classList.add( 'jzsa-lazy-preview--error' );
-				lazyPreviewEl.innerHTML = '<div class="jzsa-playground-error">' + msg + '</div>';
+				lazyPreviewEl.innerHTML = '<div class="jzsa-playground-error">' + jzsaEscapeHtml( msg ) + '</div>';
 				return;
 			}
 
@@ -2090,6 +2117,8 @@ function jzsaSetupMigrationTool() {
 	var defaultStatus = document.getElementById( 'jzsa-default-viewer-status' );
 	if ( defaultViewerRadios.length && defaultStatus ) {
 		var defaultViewerSaveSequence = 0;
+		var defaultViewerSavedRadio = Array.prototype.find.call( defaultViewerRadios, function ( radio ) { return radio.checked; } );
+		var defaultViewerSavedValue = defaultViewerSavedRadio ? defaultViewerSavedRadio.value : defaultViewerRadios[ 0 ].value;
 		Array.prototype.forEach.call( defaultViewerRadios, function ( radio ) {
 			radio.addEventListener( 'change', function () {
 				if ( ! radio.checked ) { return; }
@@ -2102,10 +2131,16 @@ function jzsaSetupMigrationTool() {
 					.then( function ( response ) {
 						if ( sequence !== defaultViewerSaveSequence ) { return; }
 						defaultStatus.textContent = response.success ? '' : 'Could not save the setting.';
-						if ( response.success ) { jzsaRefreshSettingsPreviews(); }
+						if ( response.success ) {
+							defaultViewerSavedValue = radio.value;
+							jzsaRefreshSettingsPreviews();
+						} else {
+							Array.prototype.forEach.call( defaultViewerRadios, function ( r ) { r.checked = r.value === defaultViewerSavedValue; } );
+						}
 					} ).catch( function () {
 						if ( sequence !== defaultViewerSaveSequence ) { return; }
 						defaultStatus.textContent = 'Could not save the setting.';
+						Array.prototype.forEach.call( defaultViewerRadios, function ( r ) { r.checked = r.value === defaultViewerSavedValue; } );
 					} ).finally( function () {
 						if ( sequence !== defaultViewerSaveSequence ) { return; }
 						Array.prototype.forEach.call( defaultViewerRadios, function ( r ) { r.disabled = false; } );

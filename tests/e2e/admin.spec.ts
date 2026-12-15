@@ -153,6 +153,65 @@ test.describe('Admin - Settings page', () => {
             await expect(lightbox).toBeEnabled({ timeout: 10_000 });
         }
     });
+
+    test('a failed viewer save restores the persisted choice before a controls style preview refresh', async ({ page }) => {
+        await page.goto(SETTINGS_URL);
+
+        const viewerRadios = page.locator('input[name="jzsa-default-viewer"]');
+        const styleRadios = page.locator('input[name="jzsa-controls-style"]');
+        const viewerStatus = page.locator('#jzsa-default-viewer-status');
+        await expect(viewerRadios.first()).toBeAttached({ timeout: 10_000 });
+
+        const originalViewer = await viewerRadios.evaluateAll((radios) => {
+            const checked = radios.find((radio) => (radio as HTMLInputElement).checked) as HTMLInputElement | undefined;
+            return checked?.value ?? '';
+        });
+        const originalStyle = await styleRadios.evaluateAll((radios) => {
+            const checked = radios.find((radio) => (radio as HTMLInputElement).checked) as HTMLInputElement | undefined;
+            return checked?.value ?? '';
+        });
+        const proposedViewer = originalViewer === 'lightbox' ? 'fullscreen' : 'lightbox';
+        const proposedStyle = originalStyle === 'soft' ? 'circular' : 'soft';
+        const previewShortcodes: string[] = [];
+
+        await page.route('**/wp-admin/admin-ajax.php', async (route) => {
+            const request = route.request();
+            const body = request.postData() ?? '';
+            if (body.includes('jzsa_set_default_viewer')) {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ success: false, data: { message: 'Save rejected for regression test.' } }),
+                });
+                return;
+            }
+            if (body.includes('jzsa_shortcode_preview')) {
+                previewShortcodes.push(new URLSearchParams(body).get('shortcode') ?? '');
+            }
+            await route.continue();
+        });
+
+        try {
+            await page.locator(`input[name="jzsa-default-viewer"][value="${proposedViewer}"]`).check();
+            await expect(viewerStatus).toHaveText('Could not save the setting.');
+            await expect(page.locator(`input[name="jzsa-default-viewer"][value="${originalViewer}"]`)).toBeChecked();
+
+            await page.locator(`input[name="jzsa-controls-style"][value="${proposedStyle}"]`).check();
+            await expect(styleRadios.first()).toBeEnabled({ timeout: 10_000 });
+            await expect.poll(() => previewShortcodes.length).toBeGreaterThan(0);
+            expect(previewShortcodes.at(-1)).toContain(`viewer="${originalViewer}"`);
+            expect(previewShortcodes.at(-1)).toContain(`controls-style="${proposedStyle}"`);
+
+            await page.reload();
+            await expect(page.locator(`input[name="jzsa-default-viewer"][value="${originalViewer}"]`)).toBeChecked();
+            await expect(page.locator(`input[name="jzsa-controls-style"][value="${proposedStyle}"]`)).toBeChecked();
+        } finally {
+            if (originalStyle) {
+                await page.locator(`input[name="jzsa-controls-style"][value="${originalStyle}"]`).check();
+                await expect(styleRadios.first()).toBeEnabled({ timeout: 10_000 });
+            }
+        }
+    });
 });
 
 test.describe('Admin - Parameters page', () => {

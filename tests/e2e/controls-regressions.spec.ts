@@ -167,6 +167,34 @@ for (const skin of STYLES) {
             await expect.poll(() => mosaic.evaluate((el) => getComputedStyle(el, '::before').outlineWidth)).toBe('2px');
         });
 
+        test('effective viewer info color controls blur and border', async ({ page }) => {
+            const album = await mountControls(page, skin, { viewer: 'lightbox' });
+            const info = album.locator('.jzsa-info-top');
+            await album.evaluate((el) => {
+                el.dataset.infoBackgroundColor = '#333333';
+                el.style.setProperty('--jzsa-info-background-color', 'rgba(0,0,0,0)');
+                el.classList.add('jzsa-info-bg-clear');
+            });
+            await expect(info).toHaveCSS('box-shadow', 'none');
+            await expect(info).toHaveCSS('backdrop-filter', 'none');
+            await album.evaluate((el) => {
+                el.dataset.infoBackgroundColor = 'transparent';
+                el.style.setProperty('--jzsa-info-background-color', '#333333');
+                el.classList.remove('jzsa-info-bg-clear');
+            });
+            await expect(info).not.toHaveCSS('box-shadow', 'none');
+            await expect(info).not.toHaveCSS('backdrop-filter', 'none');
+        });
+
+        test('mosaic keyboard focus reveals the arrow with no mouse hover', async ({ page }) => {
+            await mountControls(page, skin);
+            const mosaic = page.locator('.jzsa-mosaic-arrow');
+            await page.mouse.move(990, 790);
+            await expect(mosaic).toHaveCSS('opacity', '0');
+            await keyboardFocus(page, mosaic);
+            await expect(mosaic).toHaveCSS('opacity', '1');
+        });
+
         test('reduced motion removes inherited icon and mosaic transitions', async ({ page }) => {
             const album = await mountControls(page, skin);
             const next = album.locator('.swiper-button-next');

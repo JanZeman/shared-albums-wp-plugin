@@ -9968,6 +9968,11 @@
         } else {
             $controls[0].style.removeProperty('--jzsa-info-background-color');
         }
+        if ($controls.attr('data-jzsa-controls-style') !== 'classic') {
+            syncInfoBackgroundClear($controls[0]);
+        } else {
+            $controls.removeClass('jzsa-info-bg-clear');
+        }
 
         function isActivationKey(e) {
             return e.key === 'Enter' || e.key === ' ' || e.keyCode === 13 || e.keyCode === 32;

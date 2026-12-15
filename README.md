@@ -38,7 +38,7 @@ Embed shared Google Photos and Apple iCloud albums in WordPress. Update your alb
 
 ## Full Documentation
 
-**See [readme.txt](readme.txt) for the complete WordPress.org documentation, shortcode parameters, installation instructions, and FAQs.**
+**See [readme.txt](readme.txt) for the WordPress.org plugin description, installation instructions, and FAQs. The complete shortcode parameter and placeholder reference is in the plugin's built-in Guide.**
 
 ## Quick Start
 
@@ -70,7 +70,7 @@ git clone https://github.com/JanZeman/shared-albums-wp-plugin.git
 [jzsa-album link="https://photos.icloud.com/shared/album/YOUR_ALBUM_ID"]
 ```
 
-For all shortcode parameters and advanced usage, see [readme.txt](readme.txt).
+For all shortcode parameters and advanced usage, open Shared Albums > Guide in WordPress admin.
 
 ---
 

@@ -129,7 +129,8 @@
 		}
 	}
 }
-[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"])[data-info-background-color="transparent"] :is(.jzsa-info-box, .swiper-pagination, .swiper-album-title) {
+/* The runtime class follows the effective inline/viewer background, including rgba(..., 0). */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-info-bg-clear :is(.jzsa-info-box, .swiper-pagination, .swiper-album-title) {
 	box-shadow: none;
 	-webkit-backdrop-filter: none;
 	backdrop-filter: none;
@@ -514,7 +515,14 @@
 	outline-offset: var(--jzsa-new-control-focus-offset);
 	box-shadow: 0 0 0 4px rgba(0,0,0,.65) !important;
 }
-[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow:focus-visible { outline: 0 !important; box-shadow: none !important; }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow:focus-visible {
+	outline: 0 !important;
+	box-shadow: none !important;
+}
+/* The Classic mosaic hides its arrows until hover; keyboard focus must reveal the new surface too. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow:focus-visible:not(.swiper-button-disabled):not([aria-disabled="true"]) {
+	opacity: 1;
+}
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-disabled,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) [aria-disabled="true"] { opacity: var(--jzsa-new-control-disabled-opacity); }
 

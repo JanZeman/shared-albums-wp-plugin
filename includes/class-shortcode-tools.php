@@ -449,6 +449,9 @@ class JZSA_Shortcode_Tools {
 		}
 
 		$groups = JZSA_Shared_Albums::box_token_groups();
+		// Keep the original text-key presence: conversion may unset token-only
+		// text, but an explicit viewer override must still block inheritance.
+		$source_attributes = $attributes;
 		foreach ( array_keys( $attributes ) as $name ) {
 			$base_name = preg_replace( '/^(?:viewer|lightbox|fullscreen)-/', '', $name );
 			if ( 'activity' === $base_name ) {
@@ -459,7 +462,7 @@ class JZSA_Shortcode_Tools {
 			$token_name = 0 === strpos( $name, 'viewer-' ) ? substr( $name, 7 ) : $name;
 			if ( isset( $groups[ $token_name ] ) && is_scalar( $attributes[ $name ] ) && false !== strpos( (string) $attributes[ $name ], '{' ) ) {
 				$tokens = JZSA_Shared_Albums::parse_box_tokens( (string) $attributes[ $name ], $groups[ $token_name ] );
-				foreach ( self::community_box_setting_attributes( $name, $tokens['settings'], $attributes ) as $setting_name => $setting_value ) {
+				foreach ( self::community_box_setting_attributes( $name, $tokens['settings'], $source_attributes ) as $setting_name => $setting_value ) {
 					$attributes[ $setting_name ] = $setting_value;
 				}
 				$value  = preg_replace( '/\{\s*(?:open-item|open-photo|open-album|download-item|download-photo|open-icon|download-icon)\s*\}/i', '', $tokens['text'] );
@@ -522,6 +525,11 @@ class JZSA_Shortcode_Tools {
 
 		$translated = array();
 		foreach ( $targets as $target ) {
+			// The renderer copies a shared viewer text only when the concrete
+			// text key is absent. An explicit empty string is also an override.
+			if ( $target !== $name && array_key_exists( $target, $attributes ) ) {
+				continue;
+			}
 			foreach ( $settings as $suffix => $value ) {
 				if ( isset( $supported_suffixes[ $suffix ] ) ) {
 					$translated[ $target . '-' . $supported_suffixes[ $suffix ] ] = $value;

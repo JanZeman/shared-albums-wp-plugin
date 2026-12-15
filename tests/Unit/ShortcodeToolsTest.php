@@ -529,6 +529,27 @@ class ShortcodeToolsTest extends TestCase {
 		$this->assertStringContainsString( 'gallery-caption="{gap-8}{description}"', $result['v3_0_30'] );
 	}
 
+	public function test_community_downgrade_respects_explicit_viewer_text_overrides(): void {
+		$method = new \ReflectionMethod( JZSA_Shortcode_Tools::class, 'v2_4_0_community_attributes' );
+		foreach ( array( 'Specific title', '', '{right}Specific title' ) as $text ) {
+			$attributes = array(
+				'viewer'              => 'both',
+				'viewer-info-top'     => '{left}{date}',
+				'fullscreen-info-top' => $text,
+			);
+			foreach ( array( $attributes, array_reverse( $attributes, true ) ) as $input ) {
+				$converted = $method->invoke( null, $input );
+				$this->assertSame( 'left', $converted['lightbox-info-top-text-align'] );
+				if ( '{right}Specific title' === $text ) {
+					$this->assertSame( 'right', $converted['fullscreen-info-top-text-align'] );
+				} else {
+					$this->assertArrayNotHasKey( 'fullscreen-info-top-text-align', $converted );
+					$this->assertSame( $text, $converted['fullscreen-info-top'] );
+				}
+			}
+		}
+	}
+
 	public function test_community_variants_keep_all_supported_2_3_7_info_settings(): void {
 		$result = JZSA_Shortcode_Tools::community_variants(
 			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" info-top="{no-halo}{description}" info-top-secondary="{right}{halo}{camera}" info-bottom="{center}{no-halo}{date}"]',
