@@ -13,6 +13,23 @@
 	--jzsa-bottom-control-gap: 6px;
 }
 
+/* Info overlays use the selected surface unless the shortcode supplies a color. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) :is(.jzsa-info-box, .swiper-pagination, .swiper-album-title) {
+	background: var(--jzsa-info-background-color, var(--jzsa-new-control-surface));
+	border-radius: var(--jzsa-info-style-radius, 8px);
+	box-shadow: inset 0 0 0 1px var(--jzsa-new-control-border);
+	-webkit-backdrop-filter: blur(var(--jzsa-new-control-blur));
+	backdrop-filter: blur(var(--jzsa-new-control-blur));
+}
+[data-jzsa-controls-style="circular"] {
+	--jzsa-info-style-radius: 999px;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"])[data-info-background-color="transparent"] :is(.jzsa-info-box, .swiper-pagination, .swiper-album-title) {
+	box-shadow: none;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
 /* Move the complete hitbox inward, preserving existing positioning and transforms. */
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) > .swiper-button-prev {
 	translate: var(--jzsa-control-inset) 0;

@@ -3688,7 +3688,7 @@ class JZSA_Admin_Pages {
 	private function render_settings_gallery_preview() {
 		$links = self::get_sample_links( jzsa_get_primary_source() );
 		$link = reset( $links );
-		$shortcode = '[jzsa-album link="' . $link . '" mode="slider" width="360" height="240" limit="6" corner-radius="12"]';
+		$shortcode = '[jzsa-album link="' . $link . '" mode="slider" width="360" height="240" limit="6" corner-radius="12" info-top="Sample photo"]';
 		?>
 		<div class="jzsa-settings-gallery-preview" data-shortcode="<?php echo esc_attr( $shortcode ); ?>">
 			<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Rendered by the plugin shortcode. ?>
