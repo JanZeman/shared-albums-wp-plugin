@@ -75,6 +75,20 @@ test.describe('Lightbox - slider / click trigger', () => {
         await expect(backdrop(page).locator('.jzsa-album.jzsa-is-fullscreen')).toBeAttached();
     });
 
+    test('Lightbox DOM reparenting preserves the selected Controls Style', async ({ page }) => {
+        const album = await waitForSliderAlbum(page, 0);
+        await album.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'outline'));
+        await album.locator(ACTIVE_SLIDER_SLIDE).click();
+
+        const movedAlbum = backdrop(page).locator('.jzsa-album.jzsa-is-fullscreen');
+        await expect(movedAlbum).toHaveAttribute('data-jzsa-controls-style', 'outline');
+        const close = movedAlbum.locator('.jzsa-lightbox-close');
+        await expect(close).toBeVisible();
+        await expect(close).toHaveCSS('border-radius', '8px');
+        await page.keyboard.press('Escape');
+        await expect(backdrop(page)).not.toBeVisible();
+    });
+
     test('Escape closes the lightbox', async ({ page }) => {
         const album = await waitForSliderAlbum(page, 0);
         await album.locator(ACTIVE_SLIDER_SLIDE).click();

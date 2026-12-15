@@ -50,6 +50,7 @@ class JZSA_Admin_Pages {
 		add_action( 'wp_ajax_jzsa_validate_shortcode', array( $this, 'handle_validate_shortcode' ) );
 		add_action( 'wp_ajax_jzsa_migrate_shortcode', array( $this, 'handle_migrate_shortcode' ) );
 		add_action( 'wp_ajax_jzsa_set_default_viewer', array( $this, 'handle_set_default_viewer' ) );
+		add_action( 'wp_ajax_jzsa_set_controls_style', array( $this, 'handle_set_controls_style' ) );
 		add_action( 'wp_ajax_jzsa_set_primary_source', array( $this, 'handle_set_primary_source' ) );
 		add_action( 'wp_ajax_jzsa_set_admin_access', array( $this, 'handle_set_admin_access' ) );
 		add_action( 'wp_ajax_jzsa_set_thumbnail_files', array( $this, 'handle_set_thumbnail_files' ) );
@@ -727,6 +728,10 @@ class JZSA_Admin_Pages {
 				'validateNonce'   => wp_create_nonce( 'jzsa_validate_shortcode' ),
 				'migrateNonce'    => wp_create_nonce( 'jzsa_migrate_shortcode' ),
 				'defaultViewerNonce' => wp_create_nonce( 'jzsa_set_default_viewer' ),
+				'controlsStyleNonce' => wp_create_nonce( 'jzsa_set_controls_style' ),
+				'controlsStyleSaved' => __( 'Controls style saved.', 'janzeman-shared-albums-for-google-photos' ),
+				'controlsStyleError' => __( 'Could not save the controls style. Please try again.', 'janzeman-shared-albums-for-google-photos' ),
+				'controlsStyleSaving' => __( 'Saving controls style...', 'janzeman-shared-albums-for-google-photos' ),
 				'primarySourceNonce' => wp_create_nonce( 'jzsa_set_primary_source' ),
 				'adminAccessNonce'   => wp_create_nonce( 'jzsa_set_admin_access' ),
 				'thumbnailFilesNonce' => wp_create_nonce( 'jzsa_set_thumbnail_files' ),
@@ -987,6 +992,7 @@ class JZSA_Admin_Pages {
 		// Most used first: the cache is the section admins come back to.
 		$this->render_cache_section();
 		$this->render_default_viewer_setting_section();
+		$this->render_controls_style_setting_section();
 		$this->render_primary_source_setting_section();
 		$this->render_admin_access_setting_section();
 		$this->render_page_shell_end();
@@ -1434,6 +1440,24 @@ class JZSA_Admin_Pages {
 							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 							echo do_shortcode( $sample_shortcode );
 						?>
+					</div>
+				</div>
+
+				<!-- Controls Styles demonstration: four identical shortcode configurations, one per visual skin. -->
+				<div class="jzsa-section jzsa-controls-style-demo">
+					<h2><?php esc_html_e( 'Controls Styles', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
+					<p class="jzsa-intro"><?php esc_html_e( 'Compare the four control styles with the same album and settings. Existing examples inherit your site preference; these four examples each choose a style explicitly.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<div class="jzsa-controls-style-demo-grid">
+						<?php foreach ( array( 'classic', 'soft', 'circular', 'outline' ) as $controls_style_demo ) :
+							$style_demo_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" limit="6" width="360" controls-style="' . $controls_style_demo . '"]';
+							?>
+							<div class="jzsa-controls-style-demo-card">
+								<h3><?php echo esc_html( ucfirst( $controls_style_demo ) ); ?></h3>
+								<div class="jzsa-code-block"><code><?php echo esc_html( $style_demo_shortcode ); ?></code><button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button></div>
+								<div class="jzsa-preview-container"><?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Shortcode output is built by the plugin renderer.
+									echo do_shortcode( $style_demo_shortcode ); ?></div>
+							</div>
+						<?php endforeach; ?>
 					</div>
 				</div>
 
@@ -3645,6 +3669,29 @@ class JZSA_Admin_Pages {
 		}
 		update_option( JZSA_DEFAULT_VIEWER_OPTION, $viewer, false );
 		wp_send_json_success( array( 'viewer' => $viewer ) );
+	}
+
+	private function render_controls_style_setting_section() {
+		$styles = array( 'classic' => __( 'Original controls.', 'janzeman-shared-albums-for-google-photos' ), 'soft' => __( 'Rounded controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ), 'circular' => __( 'Round controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ), 'outline' => __( 'Lightweight controls with a defined outline.', 'janzeman-shared-albums-for-google-photos' ) );
+		$selected = jzsa_get_default_controls_style();
+		?>
+		<div class="jzsa-section jzsa-controls-style-settings"><h2><?php esc_html_e( 'Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></h2><div class="jzsa-default-viewer-setting"><h3><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></h3><p><?php esc_html_e( 'Choose the default appearance of gallery and slideshow controls. Individual shortcodes can override this setting.', 'janzeman-shared-albums-for-google-photos' ); ?></p><fieldset class="jzsa-controls-style-options"><legend class="screen-reader-text"><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></legend>
+		<?php foreach ( $styles as $style => $description ) : ?>
+			<label class="jzsa-controls-style-card"><input type="radio" name="jzsa-controls-style" value="<?php echo esc_attr( $style ); ?>" <?php checked( $style, $selected ); ?>><span class="jzsa-controls-style-preview jzsa-controls-style-preview--<?php echo esc_attr( $style ); ?>" aria-hidden="true"><i></i></span><strong><?php echo esc_html( ucfirst( $style ) ); ?></strong><span><?php echo esc_html( $description ); ?></span></label>
+		<?php endforeach; ?>
+		</fieldset><p><?php esc_html_e( 'Existing installations keep Classic unless you change this setting. New installations start with Soft.', 'janzeman-shared-albums-for-google-photos' ); ?></p><p><?php esc_html_e( 'If a cached page keeps showing the previous appearance, clear that page or CDN cache.', 'janzeman-shared-albums-for-google-photos' ); ?></p><p><span id="jzsa-controls-style-status" aria-live="polite"></span></p></div></div>
+		<?php
+	}
+
+	public function handle_set_controls_style() {
+		$this->verify_shortcode_tool_request( 'jzsa_set_controls_style' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+		$style = isset( $_POST['style'] ) && is_string( $_POST['style'] ) ? sanitize_key( wp_unslash( $_POST['style'] ) ) : '';
+		if ( ! in_array( $style, array( 'classic', 'soft', 'circular', 'outline' ), true ) ) {
+			wp_send_json_error( __( 'Invalid controls style.', 'janzeman-shared-albums-for-google-photos' ), 400 );
+		}
+		update_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, $style, false );
+		wp_send_json_success( array( 'style' => $style ) );
 	}
 
 	public function handle_set_admin_access() {

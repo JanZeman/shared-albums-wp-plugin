@@ -128,6 +128,18 @@ test.describe('Video - deterministic browser behavior', () => {
         await expect(activeVideo.locator('.plyr__controls')).toBeAttached();
     });
 
+    test('modern style skins the video overlay play control without changing playback', async ({ page }) => {
+        const album = await waitForAlbum(page, 0);
+        await album.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'soft'));
+        const overlay = album.locator('.swiper-slide-active .plyr__control--overlaid');
+        await expect(overlay).toBeAttached();
+        await expect.poll(() => overlay.evaluate((button) => getComputedStyle(button, '::before').maskImage))
+            .toContain('play.svg');
+
+        await overlay.click({ force: true });
+        await expect(album).toHaveClass(/jzsa-video-playing/);
+    });
+
     test('clicking the video overlay enters playing state and reveals controls', async ({ page }) => {
         const album = await waitForAlbum(page, 0);
 

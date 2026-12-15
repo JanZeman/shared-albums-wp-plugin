@@ -53,6 +53,7 @@ define( 'JZSA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'JZSA_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'JZSA_VERSION_OPTION', 'jzsa_plugin_version' );
 define( 'JZSA_DEFAULT_VIEWER_OPTION', 'jzsa_default_viewer' );
+define( 'JZSA_DEFAULT_CONTROLS_STYLE_OPTION', 'jzsa_default_controls_style' );
 define( 'JZSA_PRIMARY_SOURCE_OPTION', 'jzsa_primary_source' );
 define( 'JZSA_SAMPLE_LINKS_OPTION', 'jzsa_sample_links' );
 define( 'JZSA_VIEWER_MIGRATION_NOTICE_OPTION', 'jzsa_viewer_migration_notice' );
@@ -97,6 +98,11 @@ function jzsa_get_default_viewer() {
 	$value = get_option( JZSA_DEFAULT_VIEWER_OPTION, 'lightbox' );
 
 	return in_array( $value, array( 'lightbox', 'fullscreen' ), true ) ? $value : 'lightbox';
+}
+
+function jzsa_get_default_controls_style() {
+	$value = get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, 'classic' );
+	return in_array( $value, array( 'classic', 'soft', 'circular', 'outline' ), true ) ? $value : 'classic';
 }
 
 /**

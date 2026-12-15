@@ -405,6 +405,20 @@ class JZSA_Shared_Albums {
 			$style_version
 		);
 
+		wp_enqueue_style(
+			'jzsa-controls-tokens',
+			plugins_url( 'assets/css/controls-tokens.css', $this->plugin_file ),
+			array( 'jzsa-style' ),
+			$this->get_asset_version( 'assets/css/controls-tokens.css' )
+		);
+
+		wp_enqueue_style(
+			'jzsa-controls-styles',
+			plugins_url( 'assets/css/controls-styles.css', $this->plugin_file ),
+			array( 'jzsa-controls-tokens' ),
+			$this->get_asset_version( 'assets/css/controls-styles.css' )
+		);
+
 		wp_enqueue_script(
 			'jzsa-init',
 			plugins_url( 'assets/js/swiper-init.js', $this->plugin_file ),
@@ -978,6 +992,10 @@ class JZSA_Shared_Albums {
 		$show_link_button     = $this->parse_bool( $atts, 'show-link-button', false );
 		$show_download_button = $this->parse_bool( $atts, 'show-download-button', false );
 		$controls_color       = $this->parse_color( $atts, 'controls-color', '#ffffff' );
+		$controls_style       = isset( $atts['controls-style'] ) && is_scalar( $atts['controls-style'] ) ? strtolower( trim( (string) $atts['controls-style'] ) ) : '';
+		if ( ! in_array( $controls_style, array( 'classic', 'soft', 'circular', 'outline' ), true ) ) {
+			$controls_style = jzsa_get_default_controls_style();
+		}
 		$video_controls_color = $this->parse_color( $atts, 'video-controls-color', '#00b2ff' );
 		$video_controls_autohide = $this->parse_bool( $atts, 'video-controls-autohide', false );
 		$info_font_size       = $this->parse_info_font_size( $atts, 'info-font-size', 12 );
@@ -1126,6 +1144,7 @@ class JZSA_Shared_Albums {
 				'background-color'     => $this->parse_color( $atts, 'background-color', 'transparent' ),
 				'fullscreen-background-color' => $this->parse_color( $atts, 'fullscreen-background-color', '' ),
 				'controls-color'       => $controls_color,
+				'controls-style'       => $controls_style,
 				'fullscreen-controls-color' => $fullscreen_controls_color,
 				'video-controls-color' => $video_controls_color,
 				'fullscreen-video-controls-color' => $fullscreen_video_controls_color,

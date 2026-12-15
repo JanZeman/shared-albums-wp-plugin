@@ -32,7 +32,7 @@ class OrchestratorAssetsTest extends TestCase {
 		$this->orchestrator->enqueue_assets();
 
 		$this->assertSame(
-			array( 'swiper-css', 'plyr-css', 'jzsa-style' ),
+			array( 'swiper-css', 'plyr-css', 'jzsa-style', 'jzsa-controls-tokens', 'jzsa-controls-styles' ),
 			array_column( $GLOBALS['jzsa_test_enqueued_styles'], 'handle' )
 		);
 		$this->assertSame(
@@ -40,8 +40,11 @@ class OrchestratorAssetsTest extends TestCase {
 			array_column( $GLOBALS['jzsa_test_enqueued_scripts'], 'handle' )
 		);
 		$this->assertSame( array( 'swiper-css', 'plyr-css' ), $GLOBALS['jzsa_test_enqueued_styles'][2]['deps'] );
+		$this->assertSame( array( 'jzsa-style' ), $GLOBALS['jzsa_test_enqueued_styles'][3]['deps'] );
+		$this->assertSame( array( 'jzsa-controls-tokens' ), $GLOBALS['jzsa_test_enqueued_styles'][4]['deps'] );
 		$this->assertSame( array( 'jquery', 'swiper-js', 'plyr-js' ), $GLOBALS['jzsa_test_enqueued_scripts'][2]['deps'] );
 		$this->assertStringStartsWith( JZSA_VERSION . '.', (string) $GLOBALS['jzsa_test_enqueued_styles'][2]['ver'] );
+		$this->assertStringStartsWith( JZSA_VERSION . '.', (string) $GLOBALS['jzsa_test_enqueued_styles'][4]['ver'] );
 		$this->assertStringStartsWith( JZSA_VERSION . '.', (string) $GLOBALS['jzsa_test_enqueued_scripts'][2]['ver'] );
 	}
 
@@ -67,14 +70,14 @@ class OrchestratorAssetsTest extends TestCase {
 	public function test_enqueue_admin_assets_runs_only_on_preview_pages(): void {
 		$_GET['page'] = JZSA_Admin_Pages::MENU_SLUG;
 		$this->orchestrator->enqueue_admin_assets( 'ignored-hook' );
-		$this->assertSame( array( 'swiper-css', 'plyr-css', 'jzsa-style' ), array_column( $GLOBALS['jzsa_test_enqueued_styles'], 'handle' ) );
+		$this->assertSame( array( 'swiper-css', 'plyr-css', 'jzsa-style', 'jzsa-controls-tokens', 'jzsa-controls-styles' ), array_column( $GLOBALS['jzsa_test_enqueued_styles'], 'handle' ) );
 
 		$GLOBALS['jzsa_test_enqueued_styles']   = array();
 		$GLOBALS['jzsa_test_enqueued_scripts']  = array();
 		$GLOBALS['jzsa_test_localized_scripts'] = array();
 		$_GET['page'] = JZSA_Admin_Pages::SETTINGS_SLUG;
 		$this->orchestrator->enqueue_admin_assets( 'ignored-hook' );
-		$this->assertSame( array( 'swiper-css', 'plyr-css', 'jzsa-style' ), array_column( $GLOBALS['jzsa_test_enqueued_styles'], 'handle' ) );
+		$this->assertSame( array( 'swiper-css', 'plyr-css', 'jzsa-style', 'jzsa-controls-tokens', 'jzsa-controls-styles' ), array_column( $GLOBALS['jzsa_test_enqueued_styles'], 'handle' ) );
 
 		$GLOBALS['jzsa_test_enqueued_styles']   = array();
 		$GLOBALS['jzsa_test_enqueued_scripts']  = array();
@@ -83,7 +86,7 @@ class OrchestratorAssetsTest extends TestCase {
 			$GLOBALS['jzsa_test_enqueued_styles'] = array();
 			$_GET['page']                         = $source_page;
 			$this->orchestrator->enqueue_admin_assets( 'ignored-hook' );
-			$this->assertSame( array( 'swiper-css', 'plyr-css', 'jzsa-style' ), array_column( $GLOBALS['jzsa_test_enqueued_styles'], 'handle' ) );
+			$this->assertSame( array( 'swiper-css', 'plyr-css', 'jzsa-style', 'jzsa-controls-tokens', 'jzsa-controls-styles' ), array_column( $GLOBALS['jzsa_test_enqueued_styles'], 'handle' ) );
 		}
 
 		$GLOBALS['jzsa_test_enqueued_styles']   = array();

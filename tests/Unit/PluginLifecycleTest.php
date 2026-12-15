@@ -16,6 +16,7 @@ class PluginLifecycleTest extends TestCase {
 		jzsa_activate();
 
 		$this->assertSame( 'lightbox', get_option( JZSA_DEFAULT_VIEWER_OPTION ) );
+		$this->assertSame( 'soft', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
 		$this->assertSame( JZSA_VERSION, get_option( JZSA_VERSION_OPTION ) );
 		$this->assertFalse( get_option( JZSA_VIEWER_MIGRATION_NOTICE_OPTION, false ) );
 		$this->assertTrue( get_transient( 'jzsa_activation_redirect' ) );
@@ -69,6 +70,41 @@ class PluginLifecycleTest extends TestCase {
 		$this->assertSame( $cache_calls, $GLOBALS['jzsa_test_clear_cache_calls'] );
 		$this->assertSame( 'fullscreen', get_option( JZSA_DEFAULT_VIEWER_OPTION ) );
 		$this->assertSame( JZSA_VERSION, get_option( JZSA_VERSION_OPTION ) );
+	}
+
+	public function test_controls_style_keeps_classic_for_legacy_and_ambiguous_installs(): void {
+		update_option( JZSA_VERSION_OPTION, '3.0.32' );
+		jzsa_maybe_run_version_migration();
+		$this->assertSame( 'classic', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
+
+		$GLOBALS['jzsa_test_options'] = array( JZSA_PRIMARY_SOURCE_OPTION => 'icloud' );
+		jzsa_activate();
+		$this->assertSame( 'classic', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
+	}
+
+	public function test_controls_style_choices_survive_upgrade_and_reactivation(): void {
+		foreach ( array( 'classic', 'soft', 'circular', 'outline' ) as $style ) {
+			$GLOBALS['jzsa_test_options'] = array(
+				JZSA_VERSION_OPTION               => '3.0.32',
+				JZSA_DEFAULT_CONTROLS_STYLE_OPTION => $style,
+			);
+			jzsa_maybe_run_version_migration();
+			jzsa_activate();
+			$this->assertSame( $style, get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
+		}
+	}
+
+	public function test_missing_controls_style_during_same_version_startup_defaults_to_classic(): void {
+		update_option( JZSA_VERSION_OPTION, JZSA_VERSION );
+		jzsa_maybe_run_version_migration();
+		$this->assertSame( 'classic', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
+	}
+
+	public function test_invalid_controls_style_repairs_to_classic(): void {
+		update_option( JZSA_VERSION_OPTION, '3.0.32' );
+		update_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, 'neon' );
+		jzsa_maybe_run_version_migration();
+		$this->assertSame( 'classic', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
 	}
 
 	public function test_invalid_viewer_value_falls_back_according_to_installation_history(): void {

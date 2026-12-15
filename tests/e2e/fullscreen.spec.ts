@@ -65,10 +65,15 @@ test.describe('Fullscreen - dual expand interaction', () => {
 
     test('clicking fullscreen button does NOT open the lightbox overlay', async ({ page }) => {
         const album = await waitForAlbum(page, 2);
+        await album.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'outline'));
         // force:true: cover-fit slide image overlaps button bounding box.
         await album.locator(SLIDER_FULLSCREEN_BUTTON).click({ force: true });
         // The lightbox backdrop must stay hidden; fullscreen uses the native API.
         await expect(backdrop(page)).not.toBeVisible();
+        await expect(album).toHaveAttribute('data-jzsa-controls-style', 'outline');
+        await expect.poll(() => album.locator(SLIDER_FULLSCREEN_BUTTON).evaluate((button) =>
+            getComputedStyle(button, '::after').maskImage
+        )).toContain('exit.svg');
     });
 
     test('clicking lightbox button opens the overlay (not native fullscreen) @cross-browser', async ({ page }) => {

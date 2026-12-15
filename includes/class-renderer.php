@@ -937,6 +937,7 @@ class JZSA_Renderer {
 	private function build_gallery_container( $gallery_id, $config ) {
 		$styles = $this->build_container_styles( $config );
 		$attrs  = $this->build_data_attributes( $config );
+		$controls_style = isset( $config['controls-style'] ) && in_array( $config['controls-style'], array( 'classic', 'soft', 'circular', 'outline' ), true ) ? $config['controls-style'] : 'classic';
 		$i18n   = jzsa_get_frontend_i18n_strings();
 
 		$mosaic_enabled    = ! empty( $config['mosaic'] );
@@ -948,8 +949,9 @@ class JZSA_Renderer {
 		// Mosaic wrapper: wraps both the main gallery and the thumbnail strip.
 		if ( $mosaic_enabled ) {
 			$html .= sprintf(
-				'<div class="jzsa-gallery-wrapper jzsa-mosaic-%s"%s style="%s">',
+				'<div class="jzsa-gallery-wrapper jzsa-mosaic-%s" data-jzsa-controls-style="%s"%s style="%s">',
 				esc_attr( $mosaic_pos ),
+				esc_attr( $controls_style ),
 				$has_responsive_ar ? ' data-responsive-ar="true"' : '',
 				esc_attr( $styles )
 			);
@@ -1023,8 +1025,9 @@ class JZSA_Renderer {
 		// Mosaic thumbnail strip (Swiper-powered, synced via thumbs module).
 		if ( $mosaic_enabled ) {
 			$html .= sprintf(
-				'<div class="jzsa-mosaic swiper" id="%s-mosaic">',
-				esc_attr( $gallery_id )
+				'<div class="jzsa-mosaic swiper" id="%s-mosaic" data-jzsa-controls-style="%s">',
+				esc_attr( $gallery_id ),
+				esc_attr( $controls_style )
 			);
 			$html .= '<div class="swiper-wrapper"></div>';
 			$html .= '</div>';
@@ -1239,6 +1242,8 @@ class JZSA_Renderer {
 	 */
 	private function build_data_attributes( $config ) {
 		$attrs = array();
+		$style = isset( $config['controls-style'] ) && in_array( $config['controls-style'], array( 'classic', 'soft', 'circular', 'outline' ), true ) ? $config['controls-style'] : 'classic';
+		$attrs[] = sprintf( 'data-jzsa-controls-style="%s"', esc_attr( $style ) );
 
 		// Photo URLs as JSON
 		if ( ! empty( $config['photos'] ) ) {

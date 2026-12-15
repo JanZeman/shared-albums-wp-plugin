@@ -1,0 +1,305 @@
+/* Three opt-in skins for existing controls. Classic keeps the established CSS. */
+[data-jzsa-controls-style="soft"],
+[data-jzsa-controls-style="circular"],
+[data-jzsa-controls-style="outline"] {
+	--jzsa-new-surface: var(--jzsa-new-control-surface);
+	--jzsa-new-hover: var(--jzsa-new-control-hover);
+	--jzsa-new-border: var(--jzsa-new-control-border);
+	--jzsa-new-action-radius: var(--jzsa-new-control-radius);
+	--jzsa-new-nav-radius: 50%;
+	--jzsa-new-color: var(--jzsa-controls-color, #fff);
+}
+
+/* Preserve the current hitboxes, placement, visibility and interaction states. */
+[data-jzsa-controls-style="soft"] .swiper-button-next,
+[data-jzsa-controls-style="soft"] .swiper-button-prev,
+[data-jzsa-controls-style="soft"] .swiper-button-play-pause,
+[data-jzsa-controls-style="soft"] .swiper-button-fullscreen,
+[data-jzsa-controls-style="soft"] .swiper-button-lightbox,
+[data-jzsa-controls-style="soft"] .swiper-button-external-link,
+[data-jzsa-controls-style="soft"] .swiper-button-download,
+[data-jzsa-controls-style="circular"] .swiper-button-next,
+[data-jzsa-controls-style="circular"] .swiper-button-prev,
+[data-jzsa-controls-style="circular"] .swiper-button-play-pause,
+[data-jzsa-controls-style="circular"] .swiper-button-fullscreen,
+[data-jzsa-controls-style="circular"] .swiper-button-lightbox,
+[data-jzsa-controls-style="circular"] .swiper-button-external-link,
+[data-jzsa-controls-style="circular"] .swiper-button-download,
+[data-jzsa-controls-style="outline"] .swiper-button-next,
+[data-jzsa-controls-style="outline"] .swiper-button-prev,
+[data-jzsa-controls-style="outline"] .swiper-button-play-pause,
+[data-jzsa-controls-style="outline"] .swiper-button-fullscreen,
+[data-jzsa-controls-style="outline"] .swiper-button-lightbox,
+[data-jzsa-controls-style="outline"] .swiper-button-external-link,
+[data-jzsa-controls-style="outline"] .swiper-button-download {
+	box-sizing: border-box;
+	border: 1px solid var(--jzsa-new-border) !important;
+	border-radius: var(--jzsa-new-action-radius);
+	background: var(--jzsa-new-surface) !important;
+	transition: background-color var(--jzsa-new-control-transition), border-color var(--jzsa-new-control-transition);
+	-webkit-backdrop-filter: blur(var(--jzsa-new-control-blur));
+	backdrop-filter: blur(var(--jzsa-new-control-blur));
+}
+
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-next,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-prev,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause {
+	border-radius: var(--jzsa-new-nav-radius);
+}
+
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-next:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-prev:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-fullscreen:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-lightbox:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-external-link:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-download:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause.playing {
+	border-color: var(--jzsa-new-control-active-border);
+}
+
+[data-jzsa-controls-style="soft"] .swiper-button-next:hover,
+[data-jzsa-controls-style="soft"] .swiper-button-prev:hover,
+[data-jzsa-controls-style="soft"] .swiper-button-play-pause:hover,
+[data-jzsa-controls-style="soft"] .swiper-button-fullscreen:hover,
+[data-jzsa-controls-style="soft"] .swiper-button-lightbox:hover,
+[data-jzsa-controls-style="soft"] .swiper-button-external-link:hover,
+[data-jzsa-controls-style="soft"] .swiper-button-download:hover,
+[data-jzsa-controls-style="circular"] .swiper-button-next:hover,
+[data-jzsa-controls-style="circular"] .swiper-button-prev:hover,
+[data-jzsa-controls-style="circular"] .swiper-button-play-pause:hover,
+[data-jzsa-controls-style="circular"] .swiper-button-fullscreen:hover,
+[data-jzsa-controls-style="circular"] .swiper-button-lightbox:hover,
+[data-jzsa-controls-style="circular"] .swiper-button-external-link:hover,
+[data-jzsa-controls-style="circular"] .swiper-button-download:hover,
+[data-jzsa-controls-style="outline"] .swiper-button-next:hover,
+[data-jzsa-controls-style="outline"] .swiper-button-prev:hover,
+[data-jzsa-controls-style="outline"] .swiper-button-play-pause:hover,
+[data-jzsa-controls-style="outline"] .swiper-button-fullscreen:hover,
+[data-jzsa-controls-style="outline"] .swiper-button-lightbox:hover,
+[data-jzsa-controls-style="outline"] .swiper-button-external-link:hover,
+[data-jzsa-controls-style="outline"] .swiper-button-download:hover {
+	background: var(--jzsa-new-hover) !important;
+}
+
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-next:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-prev:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-fullscreen:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-lightbox:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-external-link:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-download:after {
+	background-image: none;
+	background-color: var(--jzsa-new-color);
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-size: contain;
+	mask-size: contain;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-next:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-prev:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause:after { width: var(--jzsa-new-control-glyph); height: var(--jzsa-new-control-glyph); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-next:after { -webkit-mask-image: url('../images/controls/next.svg'); mask-image: url('../images/controls/next.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-prev:after { -webkit-mask-image: url('../images/controls/prev.svg'); mask-image: url('../images/controls/prev.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause:after { -webkit-mask-image: url('../images/controls/play.svg'); mask-image: url('../images/controls/play.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause.playing:after { -webkit-mask-image: url('../images/controls/pause.svg'); mask-image: url('../images/controls/pause.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-fullscreen:after { -webkit-mask-image: url('../images/controls/fullscreen.svg'); mask-image: url('../images/controls/fullscreen.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-is-fullscreen .swiper-button-fullscreen:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-pseudo-fullscreen .swiper-button-fullscreen:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):fullscreen .swiper-button-fullscreen:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):-webkit-full-screen .swiper-button-fullscreen:after { -webkit-mask-image: url('../images/controls/exit.svg'); mask-image: url('../images/controls/exit.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-lightbox:after { -webkit-mask-image: url('../images/controls/lightbox.svg'); mask-image: url('../images/controls/lightbox.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-external-link:after { -webkit-mask-image: url('../images/controls/open.svg'); mask-image: url('../images/controls/open.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-download:after { -webkit-mask-image: url('../images/controls/download.svg'); mask-image: url('../images/controls/download.svg'); }
+
+/* Gallery and carousel tile controls keep their existing compact geometry. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-fs-btn,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-download-btn,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow {
+	box-sizing: border-box;
+	border: 1px solid var(--jzsa-new-border) !important;
+	border-radius: var(--jzsa-new-action-radius);
+	background: var(--jzsa-new-surface) !important;
+	transition: background-color var(--jzsa-new-control-transition), border-color var(--jzsa-new-control-transition);
+	-webkit-backdrop-filter: blur(var(--jzsa-new-control-blur));
+	backdrop-filter: blur(var(--jzsa-new-control-blur));
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-fs-btn:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-download-btn:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow:after {
+	background-image: none;
+	background-color: var(--jzsa-new-color);
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-size: 16px 16px;
+	mask-size: 16px 16px;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-fs-btn.swiper-button-lightbox:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn.swiper-button-lightbox:after { -webkit-mask-image: url('../images/controls/lightbox.svg'); mask-image: url('../images/controls/lightbox.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-fs-btn.swiper-button-fullscreen:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn.swiper-button-fullscreen:after { -webkit-mask-image: url('../images/controls/fullscreen.svg'); mask-image: url('../images/controls/fullscreen.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn.swiper-button-external-link:after { -webkit-mask-image: url('../images/controls/open.svg'); mask-image: url('../images/controls/open.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-download-btn:after,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn.swiper-button-download:after { -webkit-mask-image: url('../images/controls/download.svg'); mask-image: url('../images/controls/download.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow-prev:after { -webkit-mask-image: url('../images/controls/prev.svg'); mask-image: url('../images/controls/prev.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow-next:after { -webkit-mask-image: url('../images/controls/next.svg'); mask-image: url('../images/controls/next.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-vertical .jzsa-mosaic-arrow-prev:after { -webkit-mask-image: url('../images/controls/up.svg'); mask-image: url('../images/controls/up.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-vertical .jzsa-mosaic-arrow-next:after { -webkit-mask-image: url('../images/controls/down.svg'); mask-image: url('../images/controls/down.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-fs-btn:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-download-btn:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow:active { border-color: var(--jzsa-new-control-active-border); }
+
+/* Lightbox close is distinct from fullscreen exit. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-lightbox-active > .jzsa-lightbox-close {
+	border: 1px solid var(--jzsa-new-border);
+	border-radius: var(--jzsa-new-action-radius);
+	background: var(--jzsa-new-surface);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-lightbox-close:after {
+	background-image: none;
+	background-color: var(--jzsa-new-color);
+	-webkit-mask: url('../images/controls/close.svg') center / contain no-repeat;
+	mask: url('../images/controls/close.svg') center / contain no-repeat;
+}
+
+/* Slideshow elapsed progress and inactivity countdown remain separate states. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-slideshow-progress {
+	height: var(--jzsa-new-control-progress-height);
+	border-radius: var(--jzsa-new-control-progress-radius);
+	background: var(--jzsa-new-control-progress-track);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-slideshow-progress-bar { background-color: var(--jzsa-new-control-color); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause .jzsa-countdown-ring circle {
+	stroke: var(--jzsa-new-control-color);
+	stroke-width: var(--jzsa-new-control-ring-width);
+	stroke-linecap: round;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause .jzsa-countdown-ring circle:first-child { opacity: var(--jzsa-new-control-ring-track-opacity); }
+
+/* Existing Plyr actions only; no vendor source or playback logic is changed. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__control--overlaid {
+	border: 1px solid rgba(255,255,255,.75);
+	border-radius: 50%;
+	background: var(--jzsa-new-control-video-accent);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__control--overlaid svg { display: none; }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__control--overlaid:before {
+	content: "";
+	display: block;
+	width: var(--jzsa-new-control-video-glyph);
+	height: var(--jzsa-new-control-video-glyph);
+	background: #fff;
+	-webkit-mask: url('../images/controls/play.svg') center / contain no-repeat;
+	mask: url('../images/controls/play.svg') center / contain no-repeat;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control:not(.plyr__control--overlaid) {
+	border: 1px solid var(--jzsa-new-control-video-border);
+	border-radius: var(--jzsa-new-control-video-radius);
+	background-color: var(--jzsa-new-control-video-surface);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control:not(.plyr__control--overlaid):hover {
+	background-color: var(--jzsa-new-control-video-hover);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="play"] svg,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="pause"] svg,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="restart"] svg,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="mute"] svg { display: none; }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="play"]:before,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="pause"]:before,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="restart"]:before,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="mute"]:before {
+	content: "";
+	display: block;
+	width: var(--jzsa-new-control-video-glyph);
+	height: var(--jzsa-new-control-video-glyph);
+	background: var(--jzsa-new-control-video-accent);
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-size: contain;
+	mask-size: contain;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="play"]:before { -webkit-mask-image: url('../images/controls/play.svg'); mask-image: url('../images/controls/play.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="pause"]:before { -webkit-mask-image: url('../images/controls/pause.svg'); mask-image: url('../images/controls/pause.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="play"][aria-pressed="true"]:before { -webkit-mask-image: url('../images/controls/pause.svg'); mask-image: url('../images/controls/pause.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="restart"]:before { -webkit-mask-image: url('../images/controls/restart.svg'); mask-image: url('../images/controls/restart.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="mute"]:before { -webkit-mask-image: url('../images/controls/volume.svg'); mask-image: url('../images/controls/volume.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="mute"][aria-pressed="true"]:before { -webkit-mask-image: url('../images/controls/mute.svg'); mask-image: url('../images/controls/mute.svg'); }
+
+/* Activity links use the supplied comment and reaction marks without changing their counts. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-activity-comments > svg,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-activity-reactions > svg { display: none; }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-activity-comments:before,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-activity-reactions:before {
+	content: "";
+	display: inline-block;
+	width: 18px;
+	height: 18px;
+	background: currentColor;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-size: contain;
+	mask-size: contain;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-activity-comments:before { -webkit-mask-image: url('../images/controls/comment.svg'); mask-image: url('../images/controls/comment.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-activity-comments.jzsa-activity-comments--filled:before { -webkit-mask-image: url('../images/controls/comment-filled.svg'); mask-image: url('../images/controls/comment-filled.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-activity-reactions:before { -webkit-mask-image: url('../images/controls/heart-filled.svg'); mask-image: url('../images/controls/heart-filled.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-info-icon-open { -webkit-mask-image: url('../images/controls/open.svg'); mask-image: url('../images/controls/open.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-info-icon-download { -webkit-mask-image: url('../images/controls/download.svg'); mask-image: url('../images/controls/download.svg'); }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-next:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-prev:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-fullscreen:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-lightbox:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-external-link:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-download:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-fs-btn:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-download-btn:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow:focus-visible {
+	outline: var(--jzsa-new-control-focus-width) solid #fff;
+	outline-offset: var(--jzsa-new-control-focus-offset);
+	box-shadow: 0 0 0 4px rgba(0,0,0,.65);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-disabled,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) [aria-disabled="true"] { opacity: var(--jzsa-new-control-disabled-opacity); }
+
+@media (prefers-reduced-motion: reduce) {
+	[data-jzsa-controls-style="soft"] .swiper-button-next,
+	[data-jzsa-controls-style="soft"] .swiper-button-prev,
+	[data-jzsa-controls-style="soft"] .swiper-button-play-pause,
+	[data-jzsa-controls-style="soft"] .swiper-button-fullscreen,
+	[data-jzsa-controls-style="soft"] .swiper-button-lightbox,
+	[data-jzsa-controls-style="soft"] .swiper-button-external-link,
+	[data-jzsa-controls-style="soft"] .swiper-button-download,
+	[data-jzsa-controls-style="circular"] .swiper-button-next,
+	[data-jzsa-controls-style="circular"] .swiper-button-prev,
+	[data-jzsa-controls-style="circular"] .swiper-button-play-pause,
+	[data-jzsa-controls-style="circular"] .swiper-button-fullscreen,
+	[data-jzsa-controls-style="circular"] .swiper-button-lightbox,
+	[data-jzsa-controls-style="circular"] .swiper-button-external-link,
+	[data-jzsa-controls-style="circular"] .swiper-button-download,
+	[data-jzsa-controls-style="outline"] .swiper-button-next,
+	[data-jzsa-controls-style="outline"] .swiper-button-prev,
+	[data-jzsa-controls-style="outline"] .swiper-button-play-pause,
+	[data-jzsa-controls-style="outline"] .swiper-button-fullscreen,
+	[data-jzsa-controls-style="outline"] .swiper-button-lightbox,
+	[data-jzsa-controls-style="outline"] .swiper-button-external-link,
+	[data-jzsa-controls-style="outline"] .swiper-button-download { transition: none; }
+}

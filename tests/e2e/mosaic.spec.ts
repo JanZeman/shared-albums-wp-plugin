@@ -109,6 +109,24 @@ test.describe('Mosaic - data attributes', () => {
         await expect(album).toHaveAttribute('data-mosaic', 'true');
     });
 
+    test('modern style reaches horizontal and vertical mosaic controls', async ({ page }) => {
+        const horizontal = await waitForWrapper(page, 0);
+        const horizontalMosaic = horizontal.locator('.jzsa-mosaic');
+        await horizontal.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'soft'));
+        await horizontalMosaic.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'soft'));
+        await expect.poll(() => horizontalMosaic.locator('.jzsa-mosaic-arrow-prev').evaluate((button) =>
+            getComputedStyle(button, '::after').maskImage
+        )).toContain('prev.svg');
+
+        const vertical = await waitForWrapper(page, 1);
+        const verticalMosaic = vertical.locator('.jzsa-mosaic');
+        await vertical.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'circular'));
+        await verticalMosaic.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'circular'));
+        await expect.poll(() => verticalMosaic.locator('.jzsa-mosaic-arrow-prev').evaluate((button) =>
+            getComputedStyle(button, '::after').maskImage
+        )).toContain('up.svg');
+    });
+
     test('album 1 has data-mosaic-position="left"', async ({ page }) => {
         const album = await waitForAlbum(page, 1);
         await expect(album).toHaveAttribute('data-mosaic-position', 'left');

@@ -161,6 +161,11 @@ class RendererSliderTest extends TestCase {
         $this->assertStringContainsString( '--jzsa-controls-color: #ffffff', $html );
     }
 
+    public function test_controls_style_attribute_defaults_to_classic_and_accepts_explicit_style(): void {
+        $this->assertStringContainsString( 'data-jzsa-controls-style="classic"', $this->render( [] ) );
+        $this->assertStringContainsString( 'data-jzsa-controls-style="outline"', $this->render( [ 'controls-style' => 'outline' ] ) );
+    }
+
     public function test_video_controls_color_emits_css_custom_property(): void {
         $html = $this->render( [ 'video-controls-color' => '#aabbcc' ] );
         $this->assertStringContainsString( '--jzsa-video-controls-color: #aabbcc', $html );

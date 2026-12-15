@@ -31,6 +31,7 @@ Embed shared Google Photos and Apple iCloud albums in WordPress. Update your alb
 - Show photos and videos with Lightbox or Fullscreen viewing, slideshows, touch gestures, zoom, and keyboard navigation.
 - Add captions and photo details such as descriptions, dates, and camera information.
 - Customize layout, spacing, colors, controls, and text with shortcode options or CSS.
+- Choose Classic, Soft, Circular, or Outline controls for each album or set a site-wide default.
 - Start with Quick Onboarding, then try the interactive Shortcode Playground and ready-to-use examples in the Guide.
 - Browse and share examples with the optional Community Directory.
 - Keep pages responsive with caching, lazy loading, and progressive image loading.

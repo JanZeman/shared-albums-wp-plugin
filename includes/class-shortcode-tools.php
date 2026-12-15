@@ -147,6 +147,9 @@ class JZSA_Shortcode_Tools {
 		if ( ! empty( $parsed['errors'] ) || ! empty( $parsed['duplicates'] ) ) {
 			return array( 'ok' => false, 'issues' => $issues );
 		}
+		if ( isset( $parsed['attributes']['controls-style'] ) ) {
+			$parsed['attributes']['controls-style'] = strtolower( trim( (string) $parsed['attributes']['controls-style'] ) );
+		}
 
 		$semantic_issues = self::validate_semantics( $parsed['attributes'] );
 		$issues = array_merge( $issues, $semantic_issues );
@@ -179,6 +182,9 @@ class JZSA_Shortcode_Tools {
 
 		if ( 'both' === $viewer && ( isset( $attributes['viewer-trigger'] ) || isset( $attributes['viewer-toggle'] ) ) ) {
 			$issues[] = self::issue( 'viewer_trigger_ambiguous', 'error', array( 'viewer', 'viewer-trigger' ), __( 'The shared viewer trigger cannot be used with viewer="both". Visitors need a clear way to understand which viewer will open. Keep both viewers button-only, or assign a gesture to only one mode-specific trigger.', 'janzeman-shared-albums-for-google-photos' ) );
+		}
+		if ( isset( $attributes['controls-style'] ) && '' !== trim( (string) $attributes['controls-style'] ) && ! in_array( strtolower( trim( (string) $attributes['controls-style'] ) ), array( 'classic', 'soft', 'circular', 'outline' ), true ) ) {
+			$issues[] = self::issue( 'invalid_controls_style', 'error', array( 'controls-style' ), __( 'Controls style must be classic, soft, circular, or outline.', 'janzeman-shared-albums-for-google-photos' ) );
 		}
 
 		$lb_trigger = self::trigger_value( $attributes, 'lightbox-trigger' );
@@ -373,13 +379,22 @@ class JZSA_Shortcode_Tools {
 			);
 		}
 		$current_attributes = self::v3_0_30_community_attributes( $parsed['attributes'] );
+		unset( $current_attributes['controls-style'] );
 		$current_shortcode  = self::serialize( $current_attributes );
+		$style_attributes = $current_attributes;
+		if ( isset( $parsed['attributes']['controls-style'] ) ) {
+			$style = strtolower( trim( (string) $parsed['attributes']['controls-style'] ) );
+			if ( in_array( $style, array( 'classic', 'soft', 'circular', 'outline' ), true ) ) {
+				$style_attributes['controls-style'] = $style;
+			}
+		}
 
 		return array(
 			'ok'       => true,
 			'v2_3_7'   => self::serialize( self::v2_3_7_community_attributes( self::v2_4_0_community_attributes( $current_attributes ) ) ),
 			'v2_4_0'   => self::serialize( self::v2_4_0_community_attributes( $current_attributes ) ),
 			'v3_0_30'  => $current_shortcode,
+			'v3_1_0'   => self::serialize( $style_attributes ),
 			'issues'   => isset( $current['issues'] ) ? $current['issues'] : array(),
 		);
 	}
@@ -1157,6 +1172,7 @@ class JZSA_Shortcode_Tools {
 			'viewer',
 			'viewer-trigger',
 			'viewer-toggle',
+			'controls-style',
 			'lightbox-trigger',
 			'lightbox-toggle',
 			'fullscreen-trigger',

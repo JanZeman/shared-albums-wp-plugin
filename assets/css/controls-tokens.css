@@ -1,0 +1,50 @@
+/* Shared Albums Controls Styles - production design tokens.
+ * These tokens apply to plugin-owned roots using a modern controls style.
+ * They use the existing controls color variables and leave Classic untouched.
+ */
+[data-jzsa-controls-style="soft"],
+[data-jzsa-controls-style="circular"],
+[data-jzsa-controls-style="outline"] {
+  --jzsa-new-control-surface: rgba(24,26,29,.58);
+  --jzsa-new-control-hover: rgba(24,26,29,.84);
+  --jzsa-new-control-border: rgba(255,255,255,.20);
+  --jzsa-new-control-active-border: rgba(255,255,255,.55);
+  --jzsa-new-control-radius: 10px;
+  --jzsa-new-nav-radius: 50%;
+  --jzsa-new-control-blur: 8px;
+  --jzsa-new-control-size: 44px;
+  --jzsa-new-control-glyph: 20px;
+  --jzsa-new-control-compact-size: 30px;
+  --jzsa-new-control-compact-glyph: 16px;
+  --jzsa-new-control-video-size: 34px;
+  --jzsa-new-control-video-glyph: 17px;
+  --jzsa-new-control-video-surface: rgba(255,255,255,.09);
+  --jzsa-new-control-video-hover: rgba(255,255,255,.20);
+  --jzsa-new-control-video-border: rgba(255,255,255,.15);
+  --jzsa-new-control-video-radius: 8px;
+  --jzsa-new-control-progress-height: 3px;
+  --jzsa-new-control-progress-track: rgba(255,255,255,.27);
+  --jzsa-new-control-progress-radius: 3px;
+  --jzsa-new-control-ring-width: 1.75;
+  --jzsa-new-control-ring-track-opacity: .25;
+  --jzsa-new-control-focus-width: 2px;
+  --jzsa-new-control-focus-offset: 2px;
+  --jzsa-new-control-disabled-opacity: .40;
+  --jzsa-new-control-transition: 160ms ease;
+  --jzsa-new-control-color: var(--jzsa-controls-color, #fff);
+  --jzsa-new-control-video-accent: var(--jzsa-video-controls-color, #00b2ff);
+}
+[data-jzsa-controls-style="circular"] {
+  --jzsa-new-control-surface: rgba(24,26,29,.57);
+  --jzsa-new-control-border: rgba(255,255,255,.16);
+  --jzsa-new-control-radius: 50%;
+  --jzsa-new-control-video-radius: 50%;
+}
+[data-jzsa-controls-style="outline"] {
+  --jzsa-new-control-surface: rgba(0,0,0,.28);
+  --jzsa-new-control-hover: rgba(0,0,0,.70);
+  --jzsa-new-control-border: rgba(255,255,255,.55);
+  --jzsa-new-control-radius: 8px;
+  --jzsa-new-control-video-surface: transparent;
+  --jzsa-new-control-video-border: rgba(255,255,255,.50);
+}

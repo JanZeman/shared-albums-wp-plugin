@@ -571,6 +571,11 @@
 		if (!$scope.length) {
 			return;
 		}
+		if (['soft', 'circular', 'outline'].indexOf($scope.attr('data-jzsa-controls-style')) !== -1) {
+			// Modern skins use local SVG masks and inherit the established color variable.
+			$scope.children('style[data-jzsa-controls-color]').remove();
+			return;
+		}
 
 		var enc = encodeURIComponent(color);
 		var svgs = {
@@ -4264,7 +4269,7 @@
         var parts = '';
         if (comments > 0 || !active) {
             // A filled bubble says that comments exist, an outlined one that none do yet.
-            parts += '<span class="jzsa-activity-comments">' + (comments > 0 ? ACTIVITY_COMMENT_FILLED_SVG : ACTIVITY_COMMENT_SVG) +
+			parts += '<span class="jzsa-activity-comments' + (comments > 0 ? ' jzsa-activity-comments--filled' : '') + '">' + (comments > 0 ? ACTIVITY_COMMENT_FILLED_SVG : ACTIVITY_COMMENT_SVG) +
                 (withCounts && comments > 0 ? '<span class="jzsa-activity-count">' + comments + '</span>' : '') + '</span>';
         }
         if (hasReactions) {
@@ -9174,6 +9179,7 @@
             'data-album-title',
             'data-album-url',
             'data-album-access-token',
+            'data-jzsa-controls-style',
             'data-image-fit',
             'data-fullscreen-image-fit',
             'data-fullscreen-mosaic',
@@ -9808,6 +9814,7 @@
             $container.wrap('<div class="jzsa-gallery-shell"></div>');
             $shell = $container.parent('.jzsa-gallery-shell');
         }
+		$shell.attr('data-jzsa-controls-style', $container.attr('data-jzsa-controls-style') || 'classic');
 
         // Keep shell dimensions aligned with explicit shortcode size so
         // overlaid gallery controls (prev/next/counter) stay within the same box.
@@ -9911,6 +9918,7 @@
         }
 
         $controls.attr('data-info-halo-effect', infoHaloEffect ? 'true' : 'false');
+		$controls.attr('data-jzsa-controls-style', $container.attr('data-jzsa-controls-style') || 'classic');
 		$controls.toggleClass('jzsa-gallery-info-only', showSinglePageInfo);
         [
             'data-info-top-halo-effect',

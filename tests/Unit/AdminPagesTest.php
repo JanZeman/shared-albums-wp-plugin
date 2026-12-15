@@ -92,6 +92,10 @@ class AdminPagesTest extends TestCase {
 				'handle_set_default_viewer',
 				array( 'nonce' => 'test-nonce', 'viewer' => 'lightbox' ),
 			),
+			'controls style' => array(
+				'handle_set_controls_style',
+				array( 'nonce' => 'test-nonce', 'style' => 'soft' ),
+			),
 			'primary source' => array(
 				'handle_set_primary_source',
 				array( 'nonce' => 'test-nonce', 'source' => 'icloud' ),
@@ -162,6 +166,30 @@ class AdminPagesTest extends TestCase {
 		$this->assertTrue( $response->success );
 		$this->assertSame( array( 'viewer' => 'lightbox' ), $response->data );
 		$this->assertSame( 'lightbox', get_option( JZSA_DEFAULT_VIEWER_OPTION ) );
+	}
+
+	public function test_controls_style_endpoint_saves_only_valid_strings(): void {
+		$GLOBALS['jzsa_test_current_user_can'] = true;
+		update_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, 'classic' );
+		$_POST = array( 'nonce' => 'test-nonce', 'style' => 'neon' );
+
+		$response = $this->callAjax( 'handle_set_controls_style' );
+
+		$this->assertFalse( $response->success );
+		$this->assertSame( 400, $response->status_code );
+		$this->assertSame( 'classic', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
+
+		$_POST    = array( 'nonce' => 'test-nonce', 'style' => array( 'outline' ) );
+		$response = $this->callAjax( 'handle_set_controls_style' );
+		$this->assertFalse( $response->success );
+		$this->assertSame( 400, $response->status_code );
+		$this->assertSame( 'classic', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
+
+		$_POST    = array( 'nonce' => 'test-nonce', 'style' => 'outline' );
+		$response = $this->callAjax( 'handle_set_controls_style' );
+		$this->assertTrue( $response->success );
+		$this->assertSame( array( 'style' => 'outline' ), $response->data );
+		$this->assertSame( 'outline', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
 	}
 
 	public function test_admin_access_endpoint_saves_only_known_values(): void {
@@ -418,6 +446,7 @@ class AdminPagesTest extends TestCase {
 		$this->assertStringContainsString( 'Default Viewer for Shortcodes Without an Explicit Viewer', $output );
 		$this->assertStringContainsString( 'Lightbox, recommended', $output );
 		$this->assertStringContainsString( 'Fullscreen', $output );
+		$this->assertSame( 4, substr_count( $output, 'name="jzsa-controls-style"' ) );
 		$this->assertStringNotContainsString( 'One Setting', $output );
 		$this->assertStringNotContainsString( 'Recommended Update: Try Lightbox', $output );
 

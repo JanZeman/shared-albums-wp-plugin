@@ -555,6 +555,25 @@ class ShortcodeToolsTest extends TestCase {
 		}
 	}
 
+	public function test_controls_style_is_only_added_to_the_3_1_0_community_generation(): void {
+		$result = JZSA_Shortcode_Tools::community_variants(
+			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" controls-style="outline"]',
+			'fullscreen'
+		);
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertStringNotContainsString( 'controls-style=', $result['v2_3_7'] );
+		$this->assertStringNotContainsString( 'controls-style=', $result['v2_4_0'] );
+		$this->assertStringNotContainsString( 'controls-style=', $result['v3_0_30'] );
+		$this->assertStringContainsString( 'controls-style="outline"', $result['v3_1_0'] );
+
+		$inherited = JZSA_Shortcode_Tools::community_variants(
+			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen"]',
+			'fullscreen'
+		);
+		$this->assertStringNotContainsString( 'controls-style=', $inherited['v3_1_0'] );
+	}
+
 	public function test_community_variants_preserve_historical_boolean_parsing(): void {
 		$cases = array(
 			'show-link-button'     => array(
@@ -690,6 +709,20 @@ class ShortcodeToolsTest extends TestCase {
 		$this->assertTrue( $result['ok'] );
 		$this->assertFalse( $result['changed'] );
 		$this->assertSame( $shortcode, $result['shortcode'] );
+	}
+
+	public function test_format_normalizes_valid_controls_style_and_rejects_unknown_style(): void {
+		$normalized = JZSA_Shortcode_Tools::format(
+			'[jzsa-album link="https://photos.google.com/share/test" controls-style="  OUTLINE  "]'
+		);
+		$this->assertTrue( $normalized['ok'] );
+		$this->assertSame( '[jzsa-album link="https://photos.google.com/share/test" controls-style="outline"]', $normalized['shortcode'] );
+
+		$invalid = JZSA_Shortcode_Tools::format(
+			'[jzsa-album link="https://photos.google.com/share/test" controls-style="neon"]'
+		);
+		$this->assertFalse( $invalid['ok'] );
+		$this->assertSame( 'invalid_controls_style', $invalid['issues'][0]['code'] );
 	}
 
 	public function test_format_preserves_legacy_and_unknown_parameters(): void {

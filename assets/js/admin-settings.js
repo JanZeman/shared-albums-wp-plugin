@@ -521,7 +521,7 @@ function jzsaSetupLazyPreviews() {
  */
 var JZSA_KNOWN_PARAMS = [
 	'album-cache-refresh', 'album-heading', 'album-heading-gap', 'album-heading-indent', 'album-heading-position', 'album-heading-text-align', 'album-link', 'album-link-gap', 'album-link-indent', 'album-link-position', 'album-link-text-align', 'album-more-link', 'album-more-link-position', 'album-title-halo-effect', 'background-color',
-	'controls-color', 'corner-radius', 'download-size-warning',
+	'controls-color', 'controls-style', 'corner-radius', 'download-size-warning',
 	'viewer-background-color', 'viewer-controls-color',
 	'viewer-corner-radius', 'viewer-image-fit', 'viewer-info-bottom',
 	'viewer-info-font-color', 'viewer-info-background-color', 'viewer-info-font-family',
@@ -854,6 +854,7 @@ var JZSA_VALUE_RULES = ( function () {
 		],
 			hint: 'true or none, or tokens such as {caption-start}{active}' } );
 	add( [ 'mode' ], { type: 'enum', values: [ 'gallery', 'slider', 'carousel' ] } );
+	add( [ 'controls-style' ], { type: 'enum', values: [ 'classic', 'soft', 'circular', 'outline' ] } );
 	add( [ 'order' ], { type: 'enum', values: [ 'album', 'shuffle', 'oldest', 'newest' ], accept: [ 'shuffled' ] } );
 	add( [ 'image-fit', 'fullscreen-image-fit', 'lightbox-image-fit', 'viewer-image-fit' ],
 		{ type: 'enum', values: [ 'cover', 'contain' ] } );
@@ -2073,6 +2074,13 @@ function jzsaSetupMigrationTool() {
 		jzsaAdminAjax.primarySourceNonce, 'source' );
 	jzsaBindRadioSetting( 'jzsa-admin-access', 'jzsa-admin-access-status', 'jzsa_set_admin_access',
 		jzsaAdminAjax.adminAccessNonce, 'access' );
+	jzsaBindRadioSetting( 'jzsa-controls-style', 'jzsa-controls-style-status', 'jzsa_set_controls_style',
+		jzsaAdminAjax.controlsStyleNonce, 'style', {
+			saved: jzsaAdminAjax.controlsStyleSaved,
+			error: jzsaAdminAjax.controlsStyleError,
+			saving: jzsaAdminAjax.controlsStyleSaving,
+			revertOnFailure: true
+		} );
 	jzsaBindSampleLinks();
 	jzsaBindThumbnailFilesSetting();
 
@@ -2164,28 +2172,37 @@ function jzsaBindThumbnailFilesSetting() {
 	saveBtn.addEventListener( 'click', save );
 }
 
-function jzsaBindRadioSetting( name, statusId, action, nonce, field ) {
+function jzsaBindRadioSetting( name, statusId, action, nonce, field, messages ) {
 	var radios = document.querySelectorAll( 'input[name="' + name + '"]' );
 	var status = document.getElementById( statusId );
 	if ( ! radios.length || ! status ) {
 		return;
 	}
 	var sequence = 0;
+	var savedValue = Array.prototype.find.call( radios, function ( radio ) { return radio.checked; } );
+	savedValue = savedValue ? savedValue.value : '';
 	Array.prototype.forEach.call( radios, function ( radio ) {
 		radio.addEventListener( 'change', function () {
 			if ( ! radio.checked ) { return; }
 			var current = ++sequence;
 			var data = {};
 			data[ field ] = radio.value;
-			status.textContent = 'Saving…';
+			status.textContent = messages && messages.saving ? messages.saving : 'Saving…';
 			Array.prototype.forEach.call( radios, function ( r ) { r.disabled = true; } );
 			jzsaAdminPost( action, nonce, data )
 				.then( function ( response ) {
 					if ( current !== sequence ) { return; }
-					status.textContent = response.success ? 'Saved.' : 'Could not save the setting.';
+					if ( response.success ) {
+						savedValue = radio.value;
+						status.textContent = messages && messages.saved ? messages.saved : 'Saved.';
+					} else {
+						status.textContent = messages && messages.error ? messages.error : 'Could not save the setting.';
+						if ( messages && messages.revertOnFailure ) { Array.prototype.forEach.call( radios, function ( r ) { r.checked = r.value === savedValue; } ); }
+					}
 				} ).catch( function () {
 					if ( current !== sequence ) { return; }
-					status.textContent = 'Could not save the setting.';
+					status.textContent = messages && messages.error ? messages.error : 'Could not save the setting.';
+					if ( messages && messages.revertOnFailure ) { Array.prototype.forEach.call( radios, function ( r ) { r.checked = r.value === savedValue; } ); }
 				} ).finally( function () {
 					if ( current !== sequence ) { return; }
 					Array.prototype.forEach.call( radios, function ( r ) { r.disabled = false; } );

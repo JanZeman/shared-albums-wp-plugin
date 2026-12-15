@@ -175,6 +175,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<td>#ffffff</td>
 							</tr>
 							<tr>
+								<td><code>controls-style</code></td>
+								<td><?php esc_html_e( 'Visual style for existing gallery and viewer controls. An explicit value overrides the site Controls Style setting; omit it to inherit that setting.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td><code>classic</code>, <code>soft</code>, <code>circular</code>, <code>outline</code></td>
+								<td><?php esc_html_e( 'site preference', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+							</tr>
+							<tr>
 								<td><code>corner-radius</code></td>
 								<td><?php echo wp_kses_post( __( 'Rounded corner radius in pixels for the inline slider, carousel, gallery thumbnails, and mosaic strips. Use <code>0</code> for square corners. Use <code>mosaic-corner-radius</code> to override the inline mosaic, and <code>viewer-corner-radius</code> to control viewer frames.', 'janzeman-shared-albums-for-google-photos' ) ); ?></td>
 								<td>&ge; 0</td>

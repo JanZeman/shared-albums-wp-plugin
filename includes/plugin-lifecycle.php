@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 function jzsa_maybe_run_version_migration() {
 	$stored_version = get_option( JZSA_VERSION_OPTION, '' );
 	$default_viewer = get_option( JZSA_DEFAULT_VIEWER_OPTION, '' );
+	jzsa_initialize_controls_style( false, $stored_version, $default_viewer );
 	$is_upgrade     = JZSA_Shortcode_Tools::is_legacy_upgrade( $stored_version, JZSA_VIEWER_MIGRATION_CUTOFF_VERSION );
 
 	if ( ! in_array( $default_viewer, array( 'lightbox', 'fullscreen' ), true ) ) {
@@ -65,10 +66,26 @@ function jzsa_maybe_flag_cache_moved_notice( $stored_version, $fresh_activation 
 /**
  * Initialize activation state without overwriting an existing viewer choice.
  */
-function jzsa_activate() {
+function jzsa_activate( $network_wide = false ) {
 	jzsa_clear_album_data();
 	$stored_version = get_option( JZSA_VERSION_OPTION, '' );
 	$default_viewer = get_option( JZSA_DEFAULT_VIEWER_OPTION, '' );
+	if ( $network_wide && is_multisite() && function_exists( 'get_sites' ) && function_exists( 'switch_to_blog' ) ) {
+		$original_blog_id = get_current_blog_id();
+		$site_ids         = get_sites( array( 'fields' => 'ids', 'number' => 0 ) );
+		foreach ( $site_ids as $site_id ) {
+			switch_to_blog( (int) $site_id );
+			jzsa_initialize_controls_style( true, get_option( JZSA_VERSION_OPTION, '' ), get_option( JZSA_DEFAULT_VIEWER_OPTION, '' ) );
+			restore_current_blog();
+		}
+		if ( $original_blog_id !== get_current_blog_id() ) {
+			switch_to_blog( $original_blog_id );
+		}
+	} else {
+		jzsa_initialize_controls_style( true, $stored_version, $default_viewer );
+	}
+
+	// The existing migration below remains site-scoped, matching its historical behavior.
 	$is_upgrade     = JZSA_Shortcode_Tools::is_legacy_upgrade( $stored_version, JZSA_VIEWER_MIGRATION_CUTOFF_VERSION, true );
 
 	if ( ! in_array( $default_viewer, array( 'lightbox', 'fullscreen' ), true ) ) {
@@ -90,4 +107,45 @@ function jzsa_activate() {
 
 	set_transient( 'jzsa_activation_redirect', true, 30 );
 }
+
+function jzsa_initialize_controls_style( $fresh_activation, $stored_version, $stored_viewer ) {
+	$missing = '__jzsa_controls_style_missing__';
+	$current = get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, $missing );
+	if ( in_array( $current, array( 'classic', 'soft', 'circular', 'outline' ), true ) ) {
+		return;
+	}
+	$has_history = '' !== (string) $stored_version
+		|| in_array( $stored_viewer, array( 'lightbox', 'fullscreen' ), true )
+		|| get_option( JZSA_DEFAULT_VIEWER_OPTION, $missing ) !== $missing
+		|| get_option( JZSA_PRIMARY_SOURCE_OPTION, $missing ) !== $missing
+		|| get_option( JZSA_SAMPLE_LINKS_OPTION, $missing ) !== $missing
+		|| get_option( JZSA_ADMIN_ACCESS_OPTION, $missing ) !== $missing
+		|| get_option( 'jzsa_thumbnail_files', $missing ) !== $missing
+		|| get_option( 'jzsa_thumbnail_files_limit_mb', $missing ) !== $missing;
+	$style = $fresh_activation && ! $has_history ? 'soft' : 'classic';
+	if ( $missing === $current ) {
+		add_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, $style, '', false );
+	} else {
+		// Recheck before repairing an invalid value so a concurrently saved choice wins.
+		$latest = get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, $missing );
+		if ( ! in_array( $latest, array( 'classic', 'soft', 'circular', 'outline' ), true ) ) {
+			update_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, 'classic', false );
+		}
+	}
+}
+
+/** Initialize a network-active plugin's style default only for a newly created site. */
+function jzsa_initialize_controls_style_for_new_site( $new_site ) {
+	if ( ! is_multisite() || ! function_exists( 'switch_to_blog' ) || ! function_exists( 'restore_current_blog' ) ) {
+		return;
+	}
+	$site_id = is_object( $new_site ) && isset( $new_site->blog_id ) ? (int) $new_site->blog_id : 0;
+	if ( $site_id < 1 ) {
+		return;
+	}
+	switch_to_blog( $site_id );
+	jzsa_initialize_controls_style( true, get_option( JZSA_VERSION_OPTION, '' ), get_option( JZSA_DEFAULT_VIEWER_OPTION, '' ) );
+	restore_current_blog();
+}
+add_action( 'wp_initialize_site', 'jzsa_initialize_controls_style_for_new_site', 20, 1 );
 register_activation_hook( JZSA_PLUGIN_FILE, 'jzsa_activate' );

@@ -521,11 +521,30 @@
 }
 
 .jzsa-default-viewer-setting > label,
+.jzsa-controls-style-options > label,
 .jzsa-primary-source-setting > label,
 .jzsa-admin-access-setting > label {
     display: inline-block;
     margin: 4px 18px 4px 0;
 }
+
+.jzsa-controls-style-options { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0;padding:0;border:0; }
+.jzsa-controls-style-options > .jzsa-controls-style-card { display:grid;grid-template-columns:24px 48px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:8px;margin:0;padding:12px;border:1px solid #c3c4c7;border-radius:6px;background:#fff;cursor:pointer; }
+.jzsa-controls-style-card > input { grid-column:1;grid-row:1 / span 2;margin:0; }
+.jzsa-controls-style-card > strong { grid-column:3;grid-row:1; }
+.jzsa-controls-style-card > span:last-child { grid-column:3;grid-row:2;color:#50575e;font-size:12px; }
+.jzsa-controls-style-card:focus-within { outline:2px solid #3267b1;outline-offset:2px; }
+.jzsa-controls-style-preview { grid-column:2;grid-row:1 / span 2;width:44px;height:44px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.25);border-radius:10px;background:rgba(24,26,29,.68); }
+.jzsa-controls-style-preview i { width:20px;height:20px;background:#fff;-webkit-mask:url('../images/controls/next.svg') center/contain no-repeat;mask:url('../images/controls/next.svg') center/contain no-repeat; }
+.jzsa-controls-style-preview--classic { border-radius:50%;background:transparent;border:0; }
+.jzsa-controls-style-preview--classic i { background:#181a1d; }
+.jzsa-controls-style-preview--circular { border-radius:50%; }
+.jzsa-controls-style-preview--outline { border:1px solid rgba(255,255,255,.7);border-radius:8px;background:rgba(0,0,0,.28); }
+.jzsa-controls-style-demo-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px; }
+.jzsa-controls-style-demo-card { min-width:0;padding:16px;border:1px solid #dedfe2;border-radius:8px;background:#fff; }
+.jzsa-controls-style-demo-card h3 { margin-top:0; }
+.jzsa-controls-style-demo-card .jzsa-code-block code { overflow-wrap:anywhere; }
+@media(max-width:782px) { .jzsa-controls-style-options { grid-template-columns:repeat(2,minmax(0,1fr)); }.jzsa-controls-style-demo-grid { grid-template-columns:1fr; } }
 
 .jzsa-viewer-migration-guide ul {
     margin: 0 0 0 22px;

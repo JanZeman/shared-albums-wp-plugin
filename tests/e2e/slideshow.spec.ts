@@ -62,6 +62,22 @@ test.describe('Slideshow - play/pause button', () => {
         await expect(btn).toHaveClass(/playing/, { timeout: 3_000 });
     });
 
+    test('modern style keeps slideshow progress and autoresume countdown distinct', async ({ page }) => {
+        const album = await waitForAlbum(page, 0);
+        await album.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'outline'));
+        const progress = album.locator('.swiper-slideshow-progress');
+        const button = album.locator('.swiper-button-play-pause');
+        await expect(progress).toBeAttached();
+        await expect(progress).toHaveCSS('height', '3px');
+
+        await album.locator('.swiper-button-next').click({ force: true });
+        const ring = button.locator('.jzsa-countdown-ring');
+        await expect(ring).toBeAttached();
+        await expect(ring.locator('circle')).toHaveCount(1);
+        await expect(ring.locator('circle')).toHaveCSS('stroke-width', '1.75px');
+        await expect(progress).toBeAttached();
+    });
+
     test('clicking play/pause on auto album pauses the slideshow', async ({ page }) => {
         const album = await waitForAlbum(page, 0);
         const btn = album.locator('.swiper-button-play-pause');
