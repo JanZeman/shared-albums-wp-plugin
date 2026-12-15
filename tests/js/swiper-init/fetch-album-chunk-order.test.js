@@ -50,4 +50,16 @@ describe('fetchAlbumChunk order', () => {
 
         expect(requests[0].order).toBe('');
     });
+
+    test('sends the rendered album access token with a chunk request', () => {
+        const { fetchAlbumChunk, requests, container } = setup();
+        const token = 'signed-album-token';
+
+        fetchAlbumChunk(container({
+            'data-album-url': 'https://photos.google.com/share/X',
+            'data-album-access-token': token,
+        }), 0, 24);
+
+        expect(requests[0].album_access_token).toBe(token);
+    });
 });

@@ -417,6 +417,11 @@ if ( ! function_exists( 'wp_verify_nonce' ) ) {
         return ( $GLOBALS['jzsa_test_nonce_valid'] ?? true ) ? 1 : false;
     }
 }
+if ( ! function_exists( 'wp_hash' ) ) {
+    function wp_hash( $data, $scheme = 'auth' ) {
+        return hash_hmac( 'sha256', (string) $data, 'jzsa-test-secret-' . $scheme );
+    }
+}
 if ( ! function_exists( 'jzsa_get_admin_capability' ) ) {
     function jzsa_get_admin_capability() { return 'edit_pages'; }
 }

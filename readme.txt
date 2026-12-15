@@ -161,9 +161,10 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.1.0 =
-* Changed: UI redesing - calmer, more consistent look of the admin pages, the Guide banner and the Community page. Galleries, shortcodes and default values stay the same.
+* Changed: UI redesign - calmer, more consistent look of the admin pages, the Guide banner and the Community page. Galleries, shortcodes and default values stay the same.
 * Changed: the loading spinner and the error and warning boxes are easier to see on light, dark and photo backgrounds.
 * Hardened: the public album requests of the plugin only answer for albums your site already shows.
+* Fixed: galleries can still load more photos and refresh expired media URLs after cache eviction, as identified in [@janzeman](https://profiles.wordpress.org/janzeman/)'s pre-release review.
 
 = 3.0.32 =
 * Fixed: with a transparent info background, the comment and reaction icons and the video length now get the same dark halo as the info boxes, so they stay readable on light photos.

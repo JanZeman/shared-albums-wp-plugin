@@ -2048,6 +2048,14 @@
             }
             albumUrl = $parent.attr('data-album-url') || '';
         }
+        var albumAccessToken = $albumContainer.attr('data-album-access-token') || '';
+        if (!albumAccessToken) {
+            var $tokenParent = $albumContainer.closest('[data-album-access-token]');
+            if (!$tokenParent.length) {
+                $tokenParent = $albumContainer.siblings('[data-album-access-token]');
+            }
+            albumAccessToken = $tokenParent.attr('data-album-access-token') || '';
+        }
         if (!albumUrl || typeof jzsaAjax === 'undefined') {
             traceVideoHeal('refresh-skip-missing-context', {
                 reason: reason,
@@ -2092,6 +2100,7 @@
                 action: 'jzsa_refresh_urls',
                 nonce: jzsaAjax.refreshNonce,
                 album_url: albumUrl,
+                album_access_token: albumAccessToken,
                 force_refresh: forceNetwork ? 1 : 0
             }
         }).then(function(response) {
@@ -2360,6 +2369,7 @@
                 action: 'jzsa_fetch_album_chunk',
                 nonce: jzsaAjax.chunkNonce,
                 album_url: albumUrl,
+                album_access_token: $container.attr('data-album-access-token') || '',
                 offset: Math.max(0, offset),
                 count: Math.max(1, count),
                 limit: settings.limit,

@@ -1225,58 +1225,58 @@ class JZSA_Admin_Pages {
 					<li><?php esc_html_e( 'Check that the album contains at least one photo.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
 				</ul>
 
-				<details class="jzsa-sample-group jzsa-collapsible-section" open>
-					<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Troubleshooting Examples (Samples 94-95)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
-					<p class="jzsa-sample-group__description"><?php esc_html_e( 'These examples show the two warning states mentioned above. Open them only when you want to see the exact admin-facing messages.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+		</div>
 
-				<div class="jzsa-sample-card">
-					<h3 data-jzsa-anchor="sample-unable-to-load-album-error"><?php echo 'Sample 94: ' . esc_html__( 'Sample "Unable to Load Album" Error', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-					<p><?php esc_html_e( 'This example intentionally uses an invalid link to demonstrate the red error message visitors will see when the album cannot be loaded.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+		<div class="jzsa-faq">
+			<h3><?php esc_html_e( 'I See a Yellow Warning Banner', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+			<ul>
+				<li><?php esc_html_e( 'You are using a short link (photos.app.goo.gl). It works, but the full link is recommended.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
+				<li><?php esc_html_e( 'A short link only redirects to the full album link, so it adds one more step that could break if Google changes it.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
+				<li><?php esc_html_e( 'Only logged-in administrators see this warning. For best reliability, update the shortcode to use the full https://photos.google.com/share/... link from your browser\'s address bar.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
+			</ul>
+		</div>
+
+		<details class="jzsa-sample-group jzsa-collapsible-section" open>
+			<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Troubleshooting Examples (Samples 94-95)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
+			<p class="jzsa-sample-group__description"><?php esc_html_e( 'These examples show the two warning states mentioned above. Open them only when you want to see the exact admin-facing messages.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+
+			<div class="jzsa-sample-card">
+				<h3 data-jzsa-anchor="sample-unable-to-load-album-error"><?php echo 'Sample 94: ' . esc_html__( 'Sample "Unable to Load Album" Error', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+				<p><?php esc_html_e( 'This example intentionally uses an invalid link to demonstrate the red error message visitors will see when the album cannot be loaded.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+				<?php
+					$sample_shortcode = '[jzsa-album link="https://photos.google.com/share/INVALID-EXAMPLE-LINK" viewer="lightbox"]';
+				?>
+				<div class="jzsa-code-block">
+					<code><?php echo esc_html( $sample_shortcode ); ?></code>
+					<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
+				</div>
+				<div class="jzsa-preview-container jzsa-preview-container-error-sample">
 					<?php
-						$sample_shortcode = '[jzsa-album link="https://photos.google.com/share/INVALID-EXAMPLE-LINK" viewer="lightbox"]';
+						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+						echo do_shortcode( $sample_shortcode );
 					?>
-					<div class="jzsa-code-block">
-						<code><?php echo esc_html( $sample_shortcode ); ?></code>
-						<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
-					</div>
-					<div class="jzsa-preview-container jzsa-preview-container-error-sample">
-						<?php
-							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-							echo do_shortcode( $sample_shortcode );
-						?>
-					</div>
 				</div>
 			</div>
 
-			<div class="jzsa-faq">
-				<h3><?php esc_html_e( 'I See a Yellow Warning Banner', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-				<ul>
-					<li><?php esc_html_e( 'You are using a short link (photos.app.goo.gl). It works, but the full link is recommended.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
-					<li><?php esc_html_e( 'A short link only redirects to the full album link, so it adds one more step that could break if Google changes it.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
-					<li><?php esc_html_e( 'Only logged-in administrators see this warning. For best reliability, update the shortcode to use the full https://photos.google.com/share/... link from your browser\'s address bar.', 'janzeman-shared-albums-for-google-photos' ); ?></li>
-				</ul>
-
-				<div class="jzsa-sample-card">
-					<h3 data-jzsa-anchor="basic-album-with-short-link-format-admin-only-warning"><?php echo 'Sample 95: ' . esc_html__( 'Basic Album with Short Link Format (Admin-Only Warning)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-					<p><?php esc_html_e( 'Same as above, but using a short link. Visitors will NOT see this warning; as an administrator, consider replacing the link with the full one.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+			<div class="jzsa-sample-card">
+				<h3 data-jzsa-anchor="basic-album-with-short-link-format-admin-only-warning"><?php echo 'Sample 95: ' . esc_html__( 'Basic Album with Short Link Format (Admin-Only Warning)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+				<p><?php esc_html_e( 'Same as above, but using a short link. Visitors will NOT see this warning; as an administrator, consider replacing the link with the full one.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+				<?php
+					// phpcs:ignore PluginCheck.CodeAnalysis.ShortURL.Found -- Intentional short-link example used by the Guide.
+					$sample_shortcode = '[jzsa-album link="https://photos.app.goo.gl/6qmxgmqdouBFKH3i8" viewer="lightbox" limit="6" width="600"]';
+				?>
+				<div class="jzsa-code-block">
+					<code><?php echo esc_html( $sample_shortcode ); ?></code>
+					<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
+				</div>
+				<div class="jzsa-preview-container jzsa-preview-container-basic-short-link">
 					<?php
-						// phpcs:ignore PluginCheck.CodeAnalysis.ShortURL.Found -- Intentional short-link example used by the Guide.
-						$sample_shortcode = '[jzsa-album link="https://photos.app.goo.gl/6qmxgmqdouBFKH3i8" viewer="lightbox" limit="6" width="600"]';
+						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+						echo do_shortcode( $sample_shortcode );
 					?>
-					<div class="jzsa-code-block">
-							<code><?php echo esc_html( $sample_shortcode ); ?></code>
-						<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
-					</div>
-					<div class="jzsa-preview-container jzsa-preview-container-basic-short-link">
-						<?php
-							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-								echo do_shortcode( $sample_shortcode );
-						?>
-					</div>
 				</div>
 			</div>
-
-			</details>
+		</details>
 
 			<div class="jzsa-faq">
 				<h3><?php esc_html_e( 'Changes Not Showing Up?', 'janzeman-shared-albums-for-google-photos' ); ?></h3>

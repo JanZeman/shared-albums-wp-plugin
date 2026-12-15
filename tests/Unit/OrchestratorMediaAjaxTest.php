@@ -106,6 +106,20 @@ class OrchestratorMediaAjaxTest extends TestCase {
         $GLOBALS['jzsa_test_transients'][ $this->invoke( 'get_backup_cache_key', $album_url ) ] = array( 'photos' => array() );
     }
 
+    private function renderAlbumAndGetAccessToken( string $album_url ): string {
+        $html = $this->orchestrator->handle_shortcode( array(
+            'link' => $album_url,
+            'mode' => 'slider',
+        ) );
+
+        $this->assertIsString( $html );
+        $this->assertSame( 1, preg_match( '/data-album-access-token="([^"]+)"/', $html, $matches ) );
+
+        // Simulate transient expiration or eviction after the cached page was rendered.
+        $GLOBALS['jzsa_test_transients'] = array();
+        return $matches[1];
+    }
+
     public function test_build_photo_page_url_requires_share_key_and_encodes_media_id(): void {
         $url = $this->invoke(
             'build_photo_page_url',
@@ -660,6 +674,59 @@ class OrchestratorMediaAjaxTest extends TestCase {
         $response = $this->callAjax( 'handle_fetch_album_chunk' );
 
         $this->assertNotSame( 'Unknown album', $response->data );
+        $this->assertSame( 1, $this->provider->fetch_calls );
+    }
+
+    public function test_fetch_album_chunk_recovers_after_album_transients_are_evicted(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $access_token = $this->renderAlbumAndGetAccessToken( $album_url );
+        $GLOBALS['jzsa_test_nonce_valid'] = false;
+        $_POST = array(
+            'nonce'              => 'expired-page-cache-nonce',
+            'album_url'          => $album_url,
+            'album_access_token' => $access_token,
+            'offset'             => '0',
+            'count'              => '1',
+        );
+
+        $response = $this->callAjax( 'handle_fetch_album_chunk' );
+
+        $this->assertTrue( $response->success );
+        $this->assertSame( 'ONE', $response->data['photos'][0]['id'] );
+        $this->assertSame( 2, $this->provider->fetch_calls );
+    }
+
+    public function test_refresh_urls_recovers_after_album_transients_are_evicted(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $access_token = $this->renderAlbumAndGetAccessToken( $album_url );
+        $GLOBALS['jzsa_test_nonce_valid'] = false;
+        $_POST = array(
+            'nonce'              => 'expired-page-cache-nonce',
+            'album_url'          => $album_url,
+            'album_access_token' => $access_token,
+        );
+
+        $response = $this->callAjax( 'handle_refresh_urls' );
+
+        $this->assertTrue( $response->success );
+        $this->assertCount( 2, $response->data['photos'] );
+        $this->assertSame( 2, $this->provider->fetch_calls );
+    }
+
+    public function test_album_access_token_does_not_authorize_a_different_album(): void {
+        $rendered_album = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $access_token = $this->renderAlbumAndGetAccessToken( $rendered_album );
+        $_POST = array(
+            'nonce'              => 'ok',
+            'album_url'          => 'https://photos.google.com/share/AF1QipStranger?key=xyz',
+            'album_access_token' => $access_token,
+        );
+
+        $response = $this->callAjax( 'handle_fetch_album_chunk' );
+
+        $this->assertFalse( $response->success );
+        $this->assertSame( 404, $response->status_code );
+        $this->assertSame( 'Unknown album', $response->data );
         $this->assertSame( 1, $this->provider->fetch_calls );
     }
 

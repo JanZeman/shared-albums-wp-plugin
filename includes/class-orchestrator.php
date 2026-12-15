@@ -492,6 +492,7 @@ class JZSA_Shared_Albums {
 
 		// Parse configuration from shortcode attributes
 		$config = $this->parse_shortcode_config( $atts, $album_url );
+		$config['album-access-token'] = $this->create_album_access_token( $config['album-url'] );
 
 		// Smart caching: Check cache and expiration tracking
 		$cache_key        = $this->get_cache_key( $album_url );
@@ -3919,22 +3920,51 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
-	 * Whether this site has rendered the album, so its data is cached.
+	 * Whether this site rendered the album or its data remains cached.
 	 *
-	 * The public AJAX endpoints use this so a visitor cannot make the site fetch
-	 * albums it never shows. The long-lived backup counts too: the page cache of
-	 * an album may expire between the page render and the visitor's next request.
+	 * Public AJAX endpoints use this so a visitor cannot make the site fetch an
+	 * album it never shows. The signed token survives transient eviction and
+	 * external page caching; the backup transient remains a compatibility path.
 	 *
 	 * @param string $album_url Album URL.
+	 * @param string $access_token Album access token.
 	 * @return bool
 	 */
-	private function is_known_album( $album_url ) {
+	private function is_known_album( $album_url, $access_token = '' ) {
 		if ( '' === $album_url ) {
 			return false;
 		}
 
-		return is_array( get_transient( $this->get_cache_key( $album_url ) ) )
+		return $this->has_valid_album_access_token( $album_url, $access_token )
+			|| is_array( get_transient( $this->get_cache_key( $album_url ) ) )
 			|| is_array( get_transient( $this->get_backup_cache_key( $album_url ) ) );
+	}
+
+	/**
+	 * Create a stable, album-specific capability for pages that may outlive their cache.
+	 *
+	 * The token is signed with WordPress's site secret, so it remains verifiable when
+	 * transients are evicted and when cached page HTML is served by an external cache.
+	 *
+	 * @param string $album_url Album URL.
+	 * @return string
+	 */
+	private function create_album_access_token( $album_url ) {
+		$album_url = html_entity_decode( esc_url_raw( $album_url ), ENT_QUOTES, 'UTF-8' );
+		return wp_hash( 'jzsa_album_access:' . $album_url, 'auth' );
+	}
+
+	/**
+	 * Validate the album-specific capability emitted with a rendered gallery.
+	 *
+	 * @param string $album_url   Album URL.
+	 * @param string $access_token Album access token.
+	 * @return bool
+	 */
+	private function has_valid_album_access_token( $album_url, $access_token ) {
+		return '' !== $album_url
+			&& '' !== $access_token
+			&& hash_equals( $this->create_album_access_token( $album_url ), $access_token );
 	}
 
 	/**
@@ -4942,10 +4972,7 @@ class JZSA_Shared_Albums {
 	 */
 	public function handle_fetch_album_chunk() {
 		$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
-		if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, 'jzsa_album_chunk' ) ) {
-			wp_send_json_error( 'Invalid nonce' );
-			return;
-		}
+		$nonce_valid = ! empty( $nonce ) && wp_verify_nonce( $nonce, 'jzsa_album_chunk' );
 
 		$album_url = isset( $_POST['album_url'] ) ? esc_url_raw( wp_unslash( $_POST['album_url'] ) ) : '';
 		if ( empty( $album_url ) ) {
@@ -4953,7 +4980,14 @@ class JZSA_Shared_Albums {
 			return;
 		}
 
-		if ( ! $this->is_known_album( $album_url ) ) {
+		$access_token        = isset( $_POST['album_access_token'] ) ? sanitize_text_field( wp_unslash( $_POST['album_access_token'] ) ) : '';
+		$has_access_token    = $this->has_valid_album_access_token( $album_url, $access_token );
+		if ( ! $nonce_valid && ! $has_access_token ) {
+			wp_send_json_error( 'Invalid nonce' );
+			return;
+		}
+
+		if ( ! $this->is_known_album( $album_url, $access_token ) ) {
 			wp_send_json_error( 'Unknown album', 404 );
 			return;
 		}
@@ -5014,10 +5048,7 @@ class JZSA_Shared_Albums {
 	 */
 	public function handle_refresh_urls() {
 		$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
-		if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, 'jzsa_refresh_urls' ) ) {
-			wp_send_json_error( 'Invalid nonce' );
-			return;
-		}
+		$nonce_valid = ! empty( $nonce ) && wp_verify_nonce( $nonce, 'jzsa_refresh_urls' );
 
 		$album_url = isset( $_POST['album_url'] ) ? esc_url_raw( wp_unslash( $_POST['album_url'] ) ) : '';
 		if ( empty( $album_url ) ) {
@@ -5025,7 +5056,14 @@ class JZSA_Shared_Albums {
 			return;
 		}
 
-		if ( ! $this->is_known_album( $album_url ) ) {
+		$access_token     = isset( $_POST['album_access_token'] ) ? sanitize_text_field( wp_unslash( $_POST['album_access_token'] ) ) : '';
+		$has_access_token = $this->has_valid_album_access_token( $album_url, $access_token );
+		if ( ! $nonce_valid && ! $has_access_token ) {
+			wp_send_json_error( 'Invalid nonce' );
+			return;
+		}
+
+		if ( ! $this->is_known_album( $album_url, $access_token ) ) {
 			wp_send_json_error( 'Unknown album', 404 );
 			return;
 		}

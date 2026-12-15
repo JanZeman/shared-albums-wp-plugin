@@ -67,6 +67,17 @@ class AdminPagesTest extends TestCase {
 		$this->assertStringContainsString( '>Deactivate<', $links[3] );
 	}
 
+	public function test_troubleshooting_samples_share_one_valid_collapsible_group(): void {
+		ob_start();
+		$this->reflection->getMethod( 'render_troubleshooting_section' )->invoke( $this->admin_pages );
+		$html = (string) ob_get_clean();
+
+		$this->assertSame( 1, preg_match( '/<details class="jzsa-sample-group jzsa-collapsible-section" open>([\s\S]*?)<\/details>/', $html, $matches ) );
+		$this->assertStringContainsString( 'Sample 94:', $matches[1] );
+		$this->assertStringContainsString( 'Sample 95:', $matches[1] );
+		$this->assertStringNotContainsString( 'class="jzsa-faq"', $matches[1] );
+	}
+
 	public static function shortcodeToolEndpointProvider(): array {
 		return array(
 			'validation' => array(

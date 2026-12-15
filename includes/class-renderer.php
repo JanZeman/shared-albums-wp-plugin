@@ -1431,6 +1431,9 @@ class JZSA_Renderer {
 		if ( ! empty( $config['album-url'] ) ) {
 			$attrs[] = sprintf( 'data-album-url="%s"', esc_url( $config['album-url'] ) );
 		}
+		if ( ! empty( $config['album-access-token'] ) ) {
+			$attrs[] = sprintf( 'data-album-access-token="%s"', esc_attr( $config['album-access-token'] ) );
+		}
 		if ( ! empty( $config['progressive-loading'] ) ) {
 			$attrs[] = 'data-progressive-loading="true"';
 			$attrs[] = sprintf( 'data-progressive-initial-chunk-size="%d"', intval( $config['progressive-initial-chunk-size'] ) );
@@ -1594,6 +1597,9 @@ class JZSA_Renderer {
 
 		if ( ! empty( $config['album-url'] ) ) {
 			$attrs[] = sprintf( 'data-album-url="%s"', esc_url( $config['album-url'] ) );
+		}
+		if ( ! empty( $config['album-access-token'] ) ) {
+			$attrs[] = sprintf( 'data-album-access-token="%s"', esc_attr( $config['album-access-token'] ) );
 		}
 
 		if ( ! empty( $config['album-title'] ) ) {
