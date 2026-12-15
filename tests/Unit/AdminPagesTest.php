@@ -680,7 +680,7 @@ class AdminPagesTest extends TestCase {
 		);
 	}
 
-	public function test_dashboard_announcement_promotes_activity_on_every_site(): void {
+	public function test_dashboard_announcement_promotes_the_3_1_0_release_on_every_site(): void {
 		$GLOBALS['jzsa_test_current_screen_id'] = 'dashboard';
 
 		ob_start();
@@ -689,24 +689,24 @@ class AdminPagesTest extends TestCase {
 
 		// Deliberately not gated on JZSA_VIEWER_MIGRATION_NOTICE_OPTION: the announcement
 		// is for every site, fresh installs too.
-		$this->assertStringContainsString( 'New: show comments and likes on your photos', $output );
+		$this->assertStringContainsString( 'New in 3.1.0: refreshed design and Controls Styles', $output );
+		$this->assertStringContainsString( 'Classic, Soft, Circular, or Outline', $output );
 		$this->assertStringContainsString( 'activity=&quot;true&quot;', $output );
-		$this->assertStringContainsString( 'See Samples', $output );
-		$this->assertStringContainsString( 'clear your page cache and CDN cache', $output );
-		$this->assertStringContainsString( '#jzsa-sample-gallery-activity-comments-and-reactions-google', $output );
+		$this->assertStringContainsString( 'See Settings', $output );
+		$this->assertStringContainsString( '#jzsa-controls-style-settings', $output );
+		$this->assertStringNotContainsString( 'See Samples', $output );
 		$this->assertStringNotContainsString( 'Shared Albums now has a Community', $output );
 	}
 
 	public function test_dashboard_announcement_shows_again_after_an_older_one_was_dismissed(): void {
 		$GLOBALS['jzsa_test_current_screen_id'] = 'dashboard';
-		update_user_meta( 1, JZSA_Admin_Pages::DASHBOARD_ANNOUNCEMENT_META, 'activity-1' );
+		update_user_meta( 1, JZSA_Admin_Pages::DASHBOARD_ANNOUNCEMENT_META, 'activity-2' );
 
 		ob_start();
 		$this->admin_pages->render_dashboard_announcement();
 		$output = ob_get_clean();
 
-		$this->assertStringContainsString( 'New: show comments and likes on your photos', $output );
-		$this->assertStringContainsString( 'clear your page cache and CDN cache', $output );
+		$this->assertStringContainsString( 'New in 3.1.0: refreshed design and Controls Styles', $output );
 	}
 
 	public function test_dashboard_announcement_can_be_dismissed_per_user(): void {

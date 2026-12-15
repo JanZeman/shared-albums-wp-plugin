@@ -25,7 +25,7 @@ class JZSA_Admin_Pages {
 	const SETTINGS_SLUG             = 'janzeman-shared-albums-for-google-photos-settings';
 	const GOOGLE_SOURCE_SLUG        = 'janzeman-shared-albums-for-google-photos-source-google';
 	const ICLOUD_SOURCE_SLUG        = 'janzeman-shared-albums-for-google-photos-source-icloud';
-	const ANNOUNCEMENT_VERSION      = 'activity-2';
+	const ANNOUNCEMENT_VERSION      = 'controls-styles-3-1-0';
 	const DASHBOARD_ANNOUNCEMENT_META = 'jzsa_viewer_migration_dashboard_dismissed';
 
 	/**
@@ -3450,7 +3450,7 @@ class JZSA_Admin_Pages {
 			return;
 		}
 		$dismiss_nonce  = wp_create_nonce( 'jzsa_dismiss_announcement' );
-		$samples_url    = self::get_guide_page_url() . '#jzsa-sample-gallery-activity-comments-and-reactions-google';
+		$settings_url   = self::get_settings_page_url() . '#jzsa-controls-style-settings';
 		$logo_url       = JZSA_PLUGIN_URL . 'assets/icon-256x256.gif';
 		?>
 		<style>
@@ -3535,10 +3535,10 @@ class JZSA_Admin_Pages {
 					<img src="<?php echo esc_url( $logo_url ); ?>" alt="" width="56" height="56">
 				</div>
 				<div class="jzsa-dash-promo-body">
-					<h3><?php esc_html_e( 'New: show comments and likes on your photos', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-					<p><?php esc_html_e( 'Visitors now see right on the photo how many comments and likes it has in Google Photos or iCloud, and can open it there with one click. Add activity="true" to your shortcode.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-					<p><?php esc_html_e( 'After updating Shared Albums, clear your page cache and CDN cache if they still serve older pages. This helps visitors receive the latest gallery updates.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-					<a href="<?php echo esc_url( $samples_url ); ?>" class="button button-primary"><?php esc_html_e( 'See Samples', 'janzeman-shared-albums-for-google-photos' ); ?></a>
+					<h3><?php esc_html_e( 'New in 3.1.0: refreshed design and Controls Styles', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+					<p><?php esc_html_e( 'Choose Classic, Soft, Circular, or Outline as your site default for gallery controls in Settings.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<p><?php esc_html_e( 'Comments and likes remain available with activity="true" on photos from Google Photos and Apple iCloud.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<a href="<?php echo esc_url( $settings_url ); ?>" class="button button-primary"><?php esc_html_e( 'See Settings', 'janzeman-shared-albums-for-google-photos' ); ?></a>
 				</div>
 			</div>
 			<button type="button" class="jzsa-dash-promo-dismiss" aria-label="<?php esc_attr_e( 'Dismiss this notice', 'janzeman-shared-albums-for-google-photos' ); ?>">&times;</button>
