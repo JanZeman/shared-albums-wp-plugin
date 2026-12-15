@@ -35,12 +35,53 @@ configure_e2e_environment() {
     fi
 }
 
+ensure_phpunit() {
+    if [[ ! -x vendor/bin/phpunit ]]; then
+        if [[ ! -t 0 ]]; then
+            echo "ERROR: PHPUnit is missing. Run this script interactively to install dependencies." >&2
+            return 1
+        fi
+        local answer installer_dir expected actual
+        while true; do
+            read -r -p "PHPUnit is missing. Install it and any required Composer dependencies? [y/n] " answer || return 1
+            case "$answer" in
+                y|Y|yes|YES|Yes) break ;;
+                n|N|no|NO|No) echo "PHP dependencies were not installed." >&2; return 1 ;;
+                *) echo "Please answer y or n." ;;
+            esac
+        done
+        if ! command -v php >/dev/null 2>&1; then
+            echo "ERROR: PHP is required to install PHPUnit. Install PHP and retry." >&2
+            return 1
+        fi
+        if command -v composer >/dev/null 2>&1; then
+            composer install || return 1
+        else
+            installer_dir="$(mktemp -d)" || return 1
+            expected="$(php -r 'echo trim(file_get_contents("https://composer.github.io/installer.sig"));')" || { rm -rf "$installer_dir"; return 1; }
+            php -r 'if (!copy("https://getcomposer.org/installer", $argv[1])) exit(1);' "$installer_dir/setup.php" || { rm -rf "$installer_dir"; return 1; }
+            actual="$(php -r 'echo hash_file("sha384", $argv[1]);' "$installer_dir/setup.php")"
+            if [[ -z "$expected" || "$expected" != "$actual" ]]; then
+                echo "ERROR: Composer installer checksum verification failed." >&2
+                rm -rf "$installer_dir"
+                return 1
+            fi
+            php "$installer_dir/setup.php" --quiet --install-dir="$installer_dir" || { rm -rf "$installer_dir"; return 1; }
+            php "$installer_dir/composer.phar" install || { rm -rf "$installer_dir"; return 1; }
+            rm -rf "$installer_dir"
+        fi
+        if [[ ! -x vendor/bin/phpunit ]]; then
+            echo "ERROR: Composer finished, but vendor/bin/phpunit is still missing." >&2
+            return 1
+        fi
+    fi
+}
+
 run_unit() {
     echo ""
     echo "=== Unit tests (PHPUnit) ==="
     vendor/bin/phpunit
 }
-
 run_js() {
     echo ""
     echo "=== JS unit tests (Vitest) ==="
@@ -72,7 +113,11 @@ run_e2e() {
     npx playwright test
 }
 
+ensure_phpunit
+
 case "${1:-}" in
+    --prepare-deps)
+        ;;
     "")
         run_unit
         run_js

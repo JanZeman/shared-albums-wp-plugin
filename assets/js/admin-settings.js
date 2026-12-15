@@ -2101,7 +2101,8 @@ function jzsaSetupMigrationTool() {
 				jzsaAdminPost( 'jzsa_set_default_viewer', jzsaAdminAjax.defaultViewerNonce, { viewer: radio.value } )
 					.then( function ( response ) {
 						if ( sequence !== defaultViewerSaveSequence ) { return; }
-						defaultStatus.textContent = response.success ? 'Saved.' : 'Could not save the setting.';
+						defaultStatus.textContent = response.success ? '' : 'Could not save the setting.';
+						if ( response.success ) { jzsaRefreshSettingsPreviews(); }
 					} ).catch( function () {
 						if ( sequence !== defaultViewerSaveSequence ) { return; }
 						defaultStatus.textContent = 'Could not save the setting.';
@@ -2194,7 +2195,8 @@ function jzsaBindRadioSetting( name, statusId, action, nonce, field, messages ) 
 					if ( current !== sequence ) { return; }
 					if ( response.success ) {
 						savedValue = radio.value;
-						status.textContent = messages && messages.saved ? messages.saved : 'Saved.';
+						if ( name === 'jzsa-controls-style' ) { jzsaRefreshSettingsPreviews(); }
+						status.textContent = name === 'jzsa-controls-style' ? '' : ( messages && messages.saved ? messages.saved : 'Saved.' );
 					} else {
 						status.textContent = messages && messages.error ? messages.error : 'Could not save the setting.';
 						if ( messages && messages.revertOnFailure ) { Array.prototype.forEach.call( radios, function ( r ) { r.checked = r.value === savedValue; } ); }
@@ -2208,6 +2210,16 @@ function jzsaBindRadioSetting( name, statusId, action, nonce, field, messages ) 
 					Array.prototype.forEach.call( radios, function ( r ) { r.disabled = false; } );
 				} );
 		} );
+	} );
+}
+
+function jzsaRefreshSettingsPreviews() {
+	var viewer = document.querySelector( 'input[name="jzsa-default-viewer"]:checked' );
+	var style = document.querySelector( 'input[name="jzsa-controls-style"]:checked' );
+	if ( ! viewer || ! style ) { return; }
+	document.querySelectorAll( '.jzsa-settings-gallery-preview' ).forEach( function ( preview ) {
+		var shortcode = preview.dataset.shortcode.replace( /\]$/, ' viewer="' + viewer.value + '" controls-style="' + style.value + '"]' );
+		jzsaApplyPreview( null, null, preview, null, shortcode );
 	} );
 }
 

@@ -259,17 +259,11 @@ class JZSA_Admin_Pages {
 		<div class="jzsa-section">
 			<h2><?php esc_html_e( 'Default Viewer', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
 			<div class="jzsa-default-viewer-setting">
-				<h3><?php esc_html_e( 'Default Viewer for Shortcodes Without an Explicit Viewer', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+				<p><?php echo wp_kses_post( __( 'Choose the default viewer for galleries. A <code>viewer</code> value in a shortcode overrides this setting.', 'janzeman-shared-albums-for-google-photos' ) ); ?></p>
 				<label><input type="radio" name="jzsa-default-viewer" value="lightbox" <?php checked( 'lightbox', $default_viewer ); ?>> <?php esc_html_e( 'Lightbox, recommended', 'janzeman-shared-albums-for-google-photos' ); ?></label>
 				<label><input type="radio" name="jzsa-default-viewer" value="fullscreen" <?php checked( 'fullscreen', $default_viewer ); ?>> <?php esc_html_e( 'Fullscreen', 'janzeman-shared-albums-for-google-photos' ); ?></label>
 				<p><span id="jzsa-default-viewer-status" aria-live="polite"></span></p>
-			</div>
-			<div class="jzsa-viewer-explicit-recommendation" role="note">
-				<span class="dashicons dashicons-lightbulb" aria-hidden="true"></span>
-				<div>
-					<h3><?php esc_html_e( 'Recommended: Set the Viewer Explicitly', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-					<p><?php echo wp_kses_post( __( 'The setting above is only a fallback for shortcodes that omit the <code>viewer</code> parameter. We recommend setting <code>viewer</code> explicitly in every shortcode instead: if a shortcode contains this parameter, its viewer choice always wins. If all your shortcodes set it, you can safely ignore the setting above.', 'janzeman-shared-albums-for-google-photos' ) ); ?></p>
-				</div>
+				<?php $this->render_settings_gallery_preview(); ?>
 			</div>
 			<?php $this->render_shortcode_migration_tool(); ?>
 		</div>
@@ -487,7 +481,9 @@ class JZSA_Admin_Pages {
 
 		?>
 		<div id="jzsa-shortcode-migration" class="jzsa-section jzsa-viewer-migration-guide">
-			<h2><?php esc_html_e( 'Shortcode Migration Tool: Lightbox Viewer', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
+			<p><small><?php esc_html_e( 'For shortcodes created before August 2026, including those from older installations.', 'janzeman-shared-albums-for-google-photos' ); ?></small></p>
+			<details>
+			<summary><?php esc_html_e( 'Shortcode Migration Tool: Lightbox Viewer', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
 			<p><?php esc_html_e( 'Starting with version 2.4.0 (July 2026), Lightbox is the recommended viewer. If you created shortcodes before then, this tool updates their syntax while preserving your chosen behavior.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 				<div class="jzsa-shortcode-migrator">
 					<p><?php esc_html_e( 'Paste one existing shortcode. The tool will analyze it, preserve its behavior by default, and generate a validated modern shortcode without editing your content.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
@@ -504,6 +500,7 @@ class JZSA_Admin_Pages {
 					<p><button type="button" class="button button-primary" id="jzsa-migrate-shortcode"><?php esc_html_e( 'Migrate', 'janzeman-shared-albums-for-google-photos' ); ?></button></p>
 					<div id="jzsa-migration-result" aria-live="polite"></div>
 				</div>
+			</details>
 		</div>
 		<?php
 	}
@@ -1440,24 +1437,6 @@ class JZSA_Admin_Pages {
 							// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 							echo do_shortcode( $sample_shortcode );
 						?>
-					</div>
-				</div>
-
-				<!-- Controls Styles demonstration: four identical shortcode configurations, one per visual skin. -->
-				<div class="jzsa-section jzsa-controls-style-demo">
-					<h2><?php esc_html_e( 'Controls Styles', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
-					<p class="jzsa-intro"><?php esc_html_e( 'Compare the four control styles with the same album and settings. Existing examples inherit your site preference; these four examples each choose a style explicitly.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-					<div class="jzsa-controls-style-demo-grid">
-						<?php foreach ( array( 'classic', 'soft', 'circular', 'outline' ) as $controls_style_demo ) :
-							$style_demo_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" limit="6" width="360" controls-style="' . $controls_style_demo . '"]';
-							?>
-							<div class="jzsa-controls-style-demo-card">
-								<h3><?php echo esc_html( ucfirst( $controls_style_demo ) ); ?></h3>
-								<div class="jzsa-code-block"><code><?php echo esc_html( $style_demo_shortcode ); ?></code><button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button></div>
-								<div class="jzsa-preview-container"><?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Shortcode output is built by the plugin renderer.
-									echo do_shortcode( $style_demo_shortcode ); ?></div>
-							</div>
-						<?php endforeach; ?>
 					</div>
 				</div>
 
@@ -3413,12 +3392,35 @@ class JZSA_Admin_Pages {
 
 						</details>
 
-				</div>
+						<details class="jzsa-sample-group jzsa-collapsible-section" open>
+							<summary class="jzsa-collapsible-summary"><?php esc_html_e( 'Controls Styles (Samples 96-98)', 'janzeman-shared-albums-for-google-photos' ); ?></summary>
+							<p class="jzsa-sample-group__description"><?php esc_html_e( 'These samples use the same album settings and choose one modern control style each. The Classic style remains available as the original appearance.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 
+							<?php
+							$controls_style_samples = array(
+								96 => array( 'soft', __( 'Soft Controls', 'janzeman-shared-albums-for-google-photos' ), __( 'Rounded controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ) ),
+								97 => array( 'circular', __( 'Circular Controls', 'janzeman-shared-albums-for-google-photos' ), __( 'Round controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ) ),
+								98 => array( 'outline', __( 'Outline Controls', 'janzeman-shared-albums-for-google-photos' ), __( 'Lightweight controls with a defined outline.', 'janzeman-shared-albums-for-google-photos' ) ),
+							);
+							foreach ( $controls_style_samples as $sample_number => $controls_style_sample ) :
+								list( $controls_style, $controls_style_title, $controls_style_description ) = $controls_style_sample;
+								$controls_style_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" limit="6" width="360" controls-style="' . $controls_style . '"]';
+							?>
+								<div class="jzsa-sample-card">
+									<h3 data-jzsa-anchor="controls-style-<?php echo esc_attr( $controls_style ); ?>"><?php echo 'Sample ' . esc_html( (string) $sample_number ) . ': ' . esc_html( $controls_style_title ); ?></h3>
+									<p><?php echo esc_html( $controls_style_description ); ?> <?php esc_html_e( 'This shortcode sets the style for this gallery only.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+									<div class="jzsa-code-block">
+										<code><?php echo esc_html( $controls_style_shortcode ); ?></code>
+										<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
+									</div>
+									<div class="jzsa-preview-container">
+										<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Shortcode output is built by the plugin renderer.
+										echo do_shortcode( $controls_style_shortcode ); ?>
+									</div>
+								</div>
+							<?php endforeach; ?>
+						</details>
 
-				<div class="jzsa-faq jzsa-troubleshooting-link">
-					<h3><?php esc_html_e( 'Troubleshooting', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-					<p><?php esc_html_e( 'Find help with common album loading, shortcode, and cache issues.', 'janzeman-shared-albums-for-google-photos' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::TROUBLESHOOTING_SLUG ) ); ?>"><?php esc_html_e( 'Open Troubleshooting', 'janzeman-shared-albums-for-google-photos' ); ?></a>.</p>
 				</div>
 
 
@@ -3675,11 +3677,23 @@ class JZSA_Admin_Pages {
 		$styles = array( 'classic' => __( 'Original controls.', 'janzeman-shared-albums-for-google-photos' ), 'soft' => __( 'Rounded controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ), 'circular' => __( 'Round controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ), 'outline' => __( 'Lightweight controls with a defined outline.', 'janzeman-shared-albums-for-google-photos' ) );
 		$selected = jzsa_get_default_controls_style();
 		?>
-		<div class="jzsa-section jzsa-controls-style-settings"><h2><?php esc_html_e( 'Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></h2><div class="jzsa-default-viewer-setting"><h3><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></h3><p><?php esc_html_e( 'Choose the default appearance of gallery and slideshow controls. Individual shortcodes can override this setting.', 'janzeman-shared-albums-for-google-photos' ); ?></p><fieldset class="jzsa-controls-style-options"><legend class="screen-reader-text"><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></legend>
+		<div class="jzsa-section jzsa-controls-style-settings"><h2><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></h2><div class="jzsa-default-viewer-setting"><p><?php echo wp_kses_post( __( 'Choose the default style for gallery controls. A <code>controls-style</code> value in a shortcode overrides this setting.', 'janzeman-shared-albums-for-google-photos' ) ); ?></p><fieldset class="jzsa-controls-style-options"><legend class="screen-reader-text"><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></legend>
 		<?php foreach ( $styles as $style => $description ) : ?>
 			<label class="jzsa-controls-style-card"><input type="radio" name="jzsa-controls-style" value="<?php echo esc_attr( $style ); ?>" <?php checked( $style, $selected ); ?>><span class="jzsa-controls-style-preview jzsa-controls-style-preview--<?php echo esc_attr( $style ); ?>" aria-hidden="true"><i></i></span><strong><?php echo esc_html( ucfirst( $style ) ); ?></strong><span><?php echo esc_html( $description ); ?></span></label>
 		<?php endforeach; ?>
-		</fieldset><p><?php esc_html_e( 'Existing installations keep Classic unless you change this setting. New installations start with Soft.', 'janzeman-shared-albums-for-google-photos' ); ?></p><p><?php esc_html_e( 'If a cached page keeps showing the previous appearance, clear that page or CDN cache.', 'janzeman-shared-albums-for-google-photos' ); ?></p><p><span id="jzsa-controls-style-status" aria-live="polite"></span></p></div></div>
+		</fieldset><p><?php esc_html_e( 'Existing installations, including those from before December 2026, keep Classic unless you change this setting. New installations start with Soft. If a cached page keeps showing the previous appearance, clear that page or CDN cache.', 'janzeman-shared-albums-for-google-photos' ); ?></p><p><span id="jzsa-controls-style-status" aria-live="polite"></span></p><?php $this->render_settings_gallery_preview(); ?></div></div>
+		<?php
+	}
+
+	private function render_settings_gallery_preview() {
+		$links = self::get_sample_links( jzsa_get_primary_source() );
+		$link = reset( $links );
+		$shortcode = '[jzsa-album link="' . $link . '" mode="slider" width="360" height="240" limit="6" corner-radius="12"]';
+		?>
+		<div class="jzsa-settings-gallery-preview" data-shortcode="<?php echo esc_attr( $shortcode ); ?>">
+			<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Rendered by the plugin shortcode. ?>
+			<?php echo do_shortcode( $shortcode ); ?>
+		</div>
 		<?php
 	}
 

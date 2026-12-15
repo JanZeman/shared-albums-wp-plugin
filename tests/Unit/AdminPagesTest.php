@@ -433,29 +433,22 @@ class AdminPagesTest extends TestCase {
 			static function ( $id ) use ( $output ) {
 				return strpos( $output, $id );
 			},
-			array( 'id="jzsa-plugin-cache"', 'Recommended: Set the Viewer Explicitly', 'Albums Used by the Samples on the Guide Page', 'Who Can Open the Shared Albums Pages in the Admin' )
+			array( 'id="jzsa-plugin-cache"', 'Choose the default viewer for galleries.', 'Albums Used by the Samples on the Guide Page', 'Who Can Open the Shared Albums Pages in the Admin' )
 		);
 		$this->assertNotContains( false, $order );
 		$sorted = $order;
 		sort( $sorted );
 		$this->assertSame( $sorted, $order );
-		$this->assertStringContainsString( 'Recommended: Set the Viewer Explicitly', $output );
-		$this->assertStringContainsString( 'If all your shortcodes set it, you can safely ignore the setting above.', $output );
-		$this->assertStringContainsString( 'The setting above is only a fallback for shortcodes that omit the <code>viewer</code> parameter.', $output );
+		$this->assertStringNotContainsString( 'Recommended: Set the Viewer Explicitly', $output );
+		$this->assertStringContainsString( 'value in a shortcode overrides this setting.', $output );
 		$this->assertStringNotContainsString( 'Changing it never rewrites your posts or pages.', $output );
-		$this->assertStringContainsString( 'Default Viewer for Shortcodes Without an Explicit Viewer', $output );
+		$this->assertStringContainsString( 'Default Controls Style', $output );
 		$this->assertStringContainsString( 'Lightbox, recommended', $output );
 		$this->assertStringContainsString( 'Fullscreen', $output );
 		$this->assertSame( 4, substr_count( $output, 'name="jzsa-controls-style"' ) );
 		$this->assertStringNotContainsString( 'One Setting', $output );
 		$this->assertStringNotContainsString( 'Recommended Update: Try Lightbox', $output );
 
-		// The actual control comes first; the explanatory recommendation follows it, its
-		// opening sentence now doing the job the old standalone "only a fallback" line did.
-		$this->assertLessThan(
-			strpos( $output, 'Recommended: Set the Viewer Explicitly' ),
-			strpos( $output, 'Default Viewer for Shortcodes Without an Explicit Viewer' )
-		);
 	}
 
 	public function test_settings_page_access_control_is_read_only_for_non_administrators(): void {

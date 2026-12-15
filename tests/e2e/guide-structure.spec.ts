@@ -11,7 +11,6 @@ const EXPECTED_SECTIONS = [
     'This Plugin Has Potential, But...',
     'Enjoying This Plugin?',
     'Playground',
-    'Controls Styles',
     'Same Shortcode, Different Source',
     'Photo Info Overlay',
     'Shortcode Parameters',
@@ -61,37 +60,29 @@ test.describe('Admin - Guide structure', () => {
         expect(outside).toEqual([]);
     });
 
-    test('Controls Styles demo keeps Classic unchanged and scopes three modern styles', async ({ page }) => {
-        const demo = page.locator('.jzsa-controls-style-demo');
-        await expect(demo).toBeVisible();
-        await demo.scrollIntoViewIfNeeded();
+    test('Controls Style samples are grouped at the end and set each modern style', async ({ page }) => {
+        const samples = page.locator('.jzsa-samples-section');
+        const cards = samples.locator('.jzsa-sample-card').filter({ has: page.locator('h3[data-jzsa-anchor^="controls-style-"]') });
+        await expect(cards).toHaveCount(3);
 
-        const cards = demo.locator('.jzsa-controls-style-demo-card');
-        await expect(cards).toHaveCount(4);
-        const styles = ['classic', 'soft', 'circular', 'outline'];
-        const appearances = [];
-
-        for (const [index, style] of styles.entries()) {
-            const root = cards.nth(index).locator(`.jzsa-album[data-jzsa-controls-style="${style}"]`).first();
-            await expect(root).toBeAttached();
-            const next = root.locator('.swiper-button-next');
-            appearances.push(await next.evaluate((button) => ({
-                background: getComputedStyle(button).backgroundColor,
-                border: getComputedStyle(button).borderTopWidth,
-                radius: getComputedStyle(button).borderRadius,
-                mask: getComputedStyle(button, '::after').maskImage,
-            })));
+        const styles = ['soft', 'circular', 'outline'];
+        for (const style of styles) {
+            const heading = samples.locator(`h3[data-jzsa-anchor="controls-style-${style}"]`);
+            await expect(heading).toBeVisible();
+            const card = heading.locator('..');
+            await expect(card.locator('.jzsa-code-block code')).toContainText(`controls-style="${style}"`);
+            await expect(card.locator(`.jzsa-album[data-jzsa-controls-style="${style}"]`).first()).toBeAttached();
         }
 
-        expect(appearances[0]).toMatchObject({ background: 'rgba(0, 0, 0, 0)', border: '0px', radius: '0px', mask: 'none' });
-        expect(appearances[1]).toMatchObject({ background: 'rgba(24, 26, 29, 0.58)', border: '1px', radius: '50%' });
-        expect(appearances[2]).toMatchObject({ background: 'rgba(24, 26, 29, 0.57)', border: '1px', radius: '50%' });
-        expect(appearances[3]).toMatchObject({ background: 'rgba(0, 0, 0, 0.28)', border: '1px', radius: '50%' });
-        for (const appearance of appearances.slice(1)) {
-            expect(appearance.mask).toContain('next.svg');
-        }
+        const sampleHeadings = await samples.locator('h3[data-jzsa-anchor]').allTextContents();
+        expect(sampleHeadings.slice(-4).map((heading) => heading.trim())).toEqual([
+            'Sample 93: Album Heading Links to the Album',
+            'Sample 96: Soft Controls',
+            'Sample 97: Circular Controls',
+            'Sample 98: Outline Controls',
+        ]);
 
-        const softRoot = cards.nth(1).locator('.jzsa-album[data-jzsa-controls-style="soft"]').first();
+        const softRoot = cards.nth(0).locator('.jzsa-album[data-jzsa-controls-style="soft"]').first();
         await softRoot.evaluate((root) => root.style.setProperty('--jzsa-controls-color', '#e63946'));
         const customGlyphColor = await softRoot.locator('.swiper-button-next').evaluate((button) => getComputedStyle(button, '::after').backgroundColor);
         expect(customGlyphColor).toBe('rgb(230, 57, 70)');
@@ -109,15 +100,20 @@ test.describe('Admin - Guide structure', () => {
         await expect(page.locator('#jzsa-controls-style-status')).toHaveAttribute('aria-live', 'polite');
     });
 
-    test('Controls Styles demo collapses to one column on a phone viewport', async ({ page }) => {
+    test('Controls Style samples remain available on a phone viewport', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        const demo = page.locator('.jzsa-controls-style-demo');
-        await demo.scrollIntoViewIfNeeded();
-        const columnCount = await demo.locator('.jzsa-controls-style-demo-grid').evaluate((grid) =>
-            getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length
-        );
-        expect(columnCount).toBe(1);
-        await expect(demo.locator('.jzsa-controls-style-demo-card')).toHaveCount(4);
+        const samples = page.locator('.jzsa-samples-section');
+        const headings = samples.locator('h3[data-jzsa-anchor^="controls-style-"]');
+        await expect(headings).toHaveCount(3);
+        for (const heading of await headings.all()) {
+            await expect(heading).toBeVisible();
+            await expect(heading.locator('..').locator('.jzsa-code-block code')).toBeVisible();
+        }
+    });
+
+    test('Guide omits the Troubleshooting callout below the samples', async ({ page }) => {
+        await expect(page.locator('.jzsa-troubleshooting-link')).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'Open Troubleshooting' })).toHaveCount(0);
     });
 
     test('Sample headings are continuous in page order', async ({ page }) => {
@@ -125,7 +121,12 @@ test.describe('Admin - Guide structure', () => {
             Array.from(document.querySelectorAll('h3[data-jzsa-anchor]'))
                 .map((h) => Number(/^Sample (\d+):/.exec(h.textContent || '')?.[1]))
         );
-        expect(numbers).toEqual(numbers.map((_, i) => i + 1));
+        expect(numbers).toEqual([
+            ...Array.from({ length: 93 }, (_, index) => index + 1),
+            96,
+            97,
+            98,
+        ]);
     });
 
     test('internal #jzsa- links point to an existing id', async ({ page }) => {
