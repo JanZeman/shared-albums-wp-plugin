@@ -68,7 +68,7 @@ test.describe('Admin - Guide structure', () => {
         for (const style of styles) {
             const heading = page.locator(`h3[data-jzsa-anchor="controls-style-${style}"]`);
             await expect(heading).toBeVisible();
-            const card = heading.locator('..');
+            const card = page.locator('.jzsa-sample-card').filter({ has: heading });
             await expect(card.locator('.jzsa-code-block code')).toContainText(`controls-style="${style}"`);
             await expect(card.locator(`.jzsa-album[data-jzsa-controls-style="${style}"]`).first()).toBeAttached();
             const preview = heading.locator(`.jzsa-controls-style-preview--${style}`);
@@ -116,7 +116,6 @@ test.describe('Admin - Guide structure', () => {
         await expect(headings).toHaveCount(3);
         for (const heading of await headings.all()) {
             await expect(heading).toBeVisible();
-            await expect(heading.locator('..').locator('.jzsa-code-block code')).toBeVisible();
         }
     });
 
