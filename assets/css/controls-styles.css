@@ -42,8 +42,8 @@
 
 /* Text stacks share the area between the actual navigation hitboxes. */
 .jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) :is(.jzsa-info-stack-top, .jzsa-info-stack-bottom) {
-	left: var(--jzsa-info-safe-left);
-	right: var(--jzsa-info-safe-right);
+	left: max(var(--jzsa-info-safe-left), var(--jzsa-info-safe-right));
+	right: max(var(--jzsa-info-safe-left), var(--jzsa-info-safe-right));
 }
 .jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) :is(.jzsa-info-stack-top, .jzsa-info-stack-bottom) .jzsa-info-box {
 	max-width: 100% !important;

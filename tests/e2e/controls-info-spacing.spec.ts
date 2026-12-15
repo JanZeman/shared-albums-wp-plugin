@@ -15,6 +15,8 @@ test('modern info stacks clear navigation in inline and fullscreen layouts', asy
         stack.innerHTML = '<div class="jzsa-info-box jzsa-info-top">A readable longer example of an aligned info box</div>';
         element.appendChild(stack);
         element.dataset.infoWrap = 'true';
+        element.dataset.showLinkButton = 'true';
+        element.dataset.showDownloadButton = 'true';
     });
     for (const style of ['soft', 'circular', 'outline']) {
         for (const fullscreen of [false, true]) {
@@ -30,11 +32,16 @@ test('modern info stacks clear navigation in inline and fullscreen layouts', asy
                     const next = element.querySelector('.swiper-button-next')!.getBoundingClientRect();
                     const a = element.getBoundingClientRect();
                     return { width: box.width, left: box.left - a.left, right: a.right - box.right,
-                        prevEdge: prev.right - a.left, nextEdge: a.right - next.left };
+                        prevEdge: prev.right - a.left, nextEdge: a.right - next.left,
+                        stackCenter: (element.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().left + element.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().right) / 2 - (a.left + a.right) / 2 };
                 }, { style, fullscreen, align });
                 expect(result.width, `${style} ${fullscreen} ${align}: readable width`).toBeGreaterThan(100);
                 expect(result.left, `${style} ${fullscreen} ${align}: left clearance`).toBeGreaterThanOrEqual(result.prevEdge - 1);
                 expect(result.right, `${style} ${fullscreen} ${align}: right clearance`).toBeGreaterThanOrEqual(result.nextEdge - 1);
+                expect(Math.abs(result.stackCenter), `${style} ${fullscreen} ${align}: centered stack`).toBeLessThan(1);
+                if (align === 'center') {
+                    expect(Math.abs(result.left - result.right), `${style} ${fullscreen}: centered box`).toBeLessThan(2);
+                }
             }
         }
     }
