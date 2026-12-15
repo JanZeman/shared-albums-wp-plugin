@@ -59,6 +59,12 @@ const FIXTURES: FixtureSpec[] = [
         description: '3 albums (slideshow tests)',
     },
     {
+        slug: 'slideshow-viewer-controls-fixture',
+        selector: 'class="jzsa-album',
+        expectedMin: 2,
+        description: '2 albums (viewer slideshow control regressions)',
+    },
+    {
         slug: 'gallery-fixture',
         selector: 'jzsa-gallery-album',
         expectedMin: 4,

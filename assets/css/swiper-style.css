@@ -602,24 +602,25 @@ background-color: var(--gallery-bg-color, #FFFFFF);
 .jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-slideshow="auto"] .swiper-button-play-pause,
 .jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-slideshow="manual"] .swiper-button-play-pause {
     display: flex;
-    bottom: calc(var(--jzsa-fs-play-visual-bottom) - 10px + var(--jzsa-fs-mosaic-bottom-offset));
-}
-.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-slideshow="auto"][data-has-active-bottom-center="false"] .swiper-button-play-pause,
-.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-fullscreen-slideshow="manual"][data-has-active-bottom-center="false"] .swiper-button-play-pause,
-.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-slideshow="auto"][data-has-active-bottom-center="false"] .swiper-button-play-pause,
-.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)[data-slideshow="manual"][data-has-active-bottom-center="false"] .swiper-button-play-pause {
-    bottom: calc(2px + var(--jzsa-fs-mosaic-bottom-offset));
+    bottom: calc(
+        var(--jzsa-fs-play-visual-bottom) +
+        var(--jzsa-safe-stack-gap) +
+        var(--jzsa-fs-mosaic-bottom-offset)
+    );
 }
 
-/* Show play/pause button in lightbox only when data-lightbox-slideshow is enabled. */
+/* In Lightbox, keep the button available when either viewer-specific or inline autoplay
+   is active. Inline autoplay continues across the Lightbox transition unless overridden. */
 .jzsa-album.jzsa-lightbox-active[data-lightbox-slideshow="auto"] .swiper-button-play-pause,
-.jzsa-album.jzsa-lightbox-active[data-lightbox-slideshow="manual"] .swiper-button-play-pause {
+.jzsa-album.jzsa-lightbox-active[data-lightbox-slideshow="manual"] .swiper-button-play-pause,
+.jzsa-album.jzsa-lightbox-active[data-slideshow="auto"] .swiper-button-play-pause,
+.jzsa-album.jzsa-lightbox-active[data-slideshow="manual"] .swiper-button-play-pause {
     display: flex;
-    bottom: calc(var(--jzsa-fs-play-visual-bottom) - 10px + var(--jzsa-fs-mosaic-bottom-offset));
-}
-.jzsa-album.jzsa-lightbox-active[data-lightbox-slideshow="auto"][data-has-active-bottom-center="false"] .swiper-button-play-pause,
-.jzsa-album.jzsa-lightbox-active[data-lightbox-slideshow="manual"][data-has-active-bottom-center="false"] .swiper-button-play-pause {
-    bottom: calc(2px + var(--jzsa-fs-mosaic-bottom-offset));
+    bottom: calc(
+        var(--jzsa-fs-play-visual-bottom) +
+        var(--jzsa-safe-stack-gap) +
+        var(--jzsa-fs-mosaic-bottom-offset)
+    );
 }
 
 .jzsa-album.jzsa-inline-slideshow-controls:not(.jzsa-is-fullscreen) .swiper-button-play-pause {

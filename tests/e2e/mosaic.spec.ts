@@ -137,15 +137,22 @@ test.describe('Mosaic - data attributes', () => {
         )).toBe('50%');
         const visualControl = await verticalPrev.evaluate((button) => {
             const style = getComputedStyle(button, '::before');
-            return { width: style.width, height: style.height, left: style.left, top: style.top, transform: style.transform };
+            const buttonStyle = getComputedStyle(button);
+            return {
+                width: style.width,
+                height: style.height,
+                left: parseFloat(style.left),
+                top: parseFloat(style.top),
+                laneWidth: parseFloat(buttonStyle.width),
+                laneHeight: parseFloat(buttonStyle.height),
+                transform: style.transform,
+            };
         });
-        expect(visualControl).toEqual({
-            width: '30px',
-            height: '30px',
-            left: '50%',
-            top: '50%',
-            transform: 'matrix(1, 0, 0, 1, -15, -15)',
-        });
+        expect(visualControl.width).toBe('30px');
+        expect(visualControl.height).toBe('30px');
+        expect(visualControl.left).toBe(visualControl.laneWidth / 2);
+        expect(visualControl.top).toBe(visualControl.laneHeight / 2);
+        expect(visualControl.transform).toBe('matrix(1, 0, 0, 1, -15, -15)');
         expect((36 - parseFloat(visualControl.height)) / 2).toBe(3);
 
         const mosaicBox = await verticalMosaic.boundingBox();

@@ -91,7 +91,11 @@ test('gallery thumbnail text clears its visible corner action', async ({ page })
                 const restingWidth = tile.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().width;
                 tile.classList.add('jzsa-item-touched');
                 const activeWidth = tile.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().width;
-                return { gap: button.left - box.right, center: (box.left + box.right - bounds.left - bounds.right) / 2, restingWidth, activeWidth, buttonWidth: button.width, topDifference: box.top - button.top, buttonRight: bounds.right - button.right };
+                const stack = tile.querySelector('.jzsa-info-stack-top')!;
+                stack.remove();
+                const withoutInfoRight = bounds.right - tile.querySelector('button')!.getBoundingClientRect().right;
+                tile.prepend(stack);
+                return { gap: button.left - box.right, center: (box.left + box.right - bounds.left - bounds.right) / 2, restingWidth, activeWidth, buttonWidth: button.width, topDifference: box.top - button.top, buttonRight: bounds.right - button.right, withoutInfoRight };
             });
         }, width);
         for (const result of results) {
@@ -103,6 +107,7 @@ test('gallery thumbnail text clears its visible corner action', async ({ page })
                 expect(result.buttonWidth).toBeLessThan(44);
                 expect(Math.abs(result.topDifference)).toBeLessThan(1);
                 expect(result.buttonRight).toBeCloseTo(4, 0);
+                expect(result.withoutInfoRight).toBeCloseTo(10, 0);
             }
             if (width === 290) expect(result.buttonWidth).toBe(44);
         }

@@ -199,6 +199,16 @@ $pages = array(
 			)
 		),
 	),
+	'slideshow-viewer-controls-fixture' => array(
+		'title'   => 'Slideshow Viewer Controls Fixture',
+		'content' => implode(
+			"\n\n",
+			array(
+				'[jzsa-album link="' . $album_link . '" mode="slider" viewer="lightbox" slideshow="auto" slideshow-autoresume="20" corner-radius="16"]',
+				'[jzsa-album link="' . $album_link . '" mode="slider" viewer="fullscreen" slideshow="auto" slideshow-autoresume="20" corner-radius="16"]',
+			)
+		),
+	),
 	'gallery-fixture'   => array(
 		'title'   => 'Gallery Fixture',
 		'content' => implode(
