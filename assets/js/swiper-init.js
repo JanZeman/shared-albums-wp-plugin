@@ -9173,6 +9173,7 @@
             'data-fullscreen-show-navigation',
             'data-album-title',
             'data-album-url',
+            'data-album-access-token',
             'data-image-fit',
             'data-fullscreen-image-fit',
             'data-fullscreen-mosaic',

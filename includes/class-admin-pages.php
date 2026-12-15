@@ -25,7 +25,7 @@ class JZSA_Admin_Pages {
 	const SETTINGS_SLUG             = 'janzeman-shared-albums-for-google-photos-settings';
 	const GOOGLE_SOURCE_SLUG        = 'janzeman-shared-albums-for-google-photos-source-google';
 	const ICLOUD_SOURCE_SLUG        = 'janzeman-shared-albums-for-google-photos-source-icloud';
-	const ANNOUNCEMENT_VERSION      = 'activity-1';
+	const ANNOUNCEMENT_VERSION      = 'activity-2';
 	const DASHBOARD_ANNOUNCEMENT_META = 'jzsa_viewer_migration_dashboard_dismissed';
 
 	/**
@@ -3505,6 +3505,7 @@ class JZSA_Admin_Pages {
 				<div class="jzsa-dash-promo-body">
 					<h3><?php esc_html_e( 'New: show comments and likes on your photos', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 					<p><?php esc_html_e( 'Visitors now see right on the photo how many comments and likes it has in Google Photos or iCloud, and can open it there with one click. Add activity="true" to your shortcode.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<p><?php esc_html_e( 'After updating Shared Albums, clear your page cache and CDN cache if they still serve older pages. This helps visitors receive the latest gallery updates.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<a href="<?php echo esc_url( $samples_url ); ?>" class="button button-primary"><?php esc_html_e( 'See Samples', 'janzeman-shared-albums-for-google-photos' ); ?></a>
 				</div>
 			</div>

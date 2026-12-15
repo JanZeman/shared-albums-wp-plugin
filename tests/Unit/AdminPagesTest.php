@@ -670,19 +670,21 @@ class AdminPagesTest extends TestCase {
 		$this->assertStringContainsString( 'New: show comments and likes on your photos', $output );
 		$this->assertStringContainsString( 'activity=&quot;true&quot;', $output );
 		$this->assertStringContainsString( 'See Samples', $output );
+		$this->assertStringContainsString( 'clear your page cache and CDN cache', $output );
 		$this->assertStringContainsString( '#jzsa-sample-gallery-activity-comments-and-reactions-google', $output );
 		$this->assertStringNotContainsString( 'Shared Albums now has a Community', $output );
 	}
 
 	public function test_dashboard_announcement_shows_again_after_an_older_one_was_dismissed(): void {
 		$GLOBALS['jzsa_test_current_screen_id'] = 'dashboard';
-		update_user_meta( 1, JZSA_Admin_Pages::DASHBOARD_ANNOUNCEMENT_META, 'community-2' );
+		update_user_meta( 1, JZSA_Admin_Pages::DASHBOARD_ANNOUNCEMENT_META, 'activity-1' );
 
 		ob_start();
 		$this->admin_pages->render_dashboard_announcement();
 		$output = ob_get_clean();
 
 		$this->assertStringContainsString( 'New: show comments and likes on your photos', $output );
+		$this->assertStringContainsString( 'clear your page cache and CDN cache', $output );
 	}
 
 	public function test_dashboard_announcement_can_be_dismissed_per_user(): void {

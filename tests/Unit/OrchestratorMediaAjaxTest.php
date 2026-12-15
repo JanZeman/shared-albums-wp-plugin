@@ -730,6 +730,29 @@ class OrchestratorMediaAjaxTest extends TestCase {
         $this->assertSame( 1, $this->provider->fetch_calls );
     }
 
+    public function test_album_access_after_eviction_for_both_providers(): void {
+        $this->reflection->getProperty( 'icloud_provider' )->setValue( $this->orchestrator, $this->provider );
+        foreach ( array( 'https://photos.google.com/share/album?key=abc', 'https://photos.icloud.com/shared/album/0example' ) as $url ) {
+            foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+                $GLOBALS['jzsa_test_transients'] = array();
+                $GLOBALS['jzsa_test_nonce_valid'] = false;
+                $_POST = array( 'album_url' => $url, 'album_access_token' => 'invalid' );
+                $this->assertFalse( $this->callAjax( $method )->success );
+                $_POST['album_access_token'] = $this->invoke( 'create_album_access_token', $url );
+                $this->assertTrue( $this->callAjax( $method )->success );
+            }
+        }
+    }
+
+    public function test_old_cached_page_without_token_cannot_recover_after_eviction_and_nonce_expiry(): void {
+        $GLOBALS['jzsa_test_nonce_valid'] = false;
+        $_POST = array( 'nonce' => 'expired', 'album_url' => 'https://photos.google.com/share/album?key=abc' );
+        foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+            $this->assertFalse( $this->callAjax( $method )->success );
+        }
+        $this->assertSame( 0, $this->provider->fetch_calls );
+    }
+
     public function test_refresh_urls_rejects_an_album_the_site_never_rendered(): void {
         $_POST = array(
             'nonce'     => 'ok',
