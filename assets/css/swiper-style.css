@@ -1989,7 +1989,25 @@ html.jzsa-lightbox-open body {
 /* info-top-secondary: always clears the nav arrows (1 slot each side), but does not shrink
    further when link/download buttons are active because those buttons are above it in the corners. */
 .jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top .jzsa-info-top-secondary {
-    max-width: calc(100% - 2 * var(--jzsa-controls-circle-size));
+    max-width: var(--jzsa-info-top-max-width);
+}
+
+/* Corner-aligned top text fits only in the horizontal space beside corner actions. */
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-text-align="left"] .jzsa-info-stack-top .jzsa-info-top,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-secondary-text-align="left"] .jzsa-info-stack-top .jzsa-info-top-secondary,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="left"] .jzsa-info-stack-top .jzsa-info-top,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="left"] .jzsa-info-stack-top .jzsa-info-top-secondary {
+    align-self: flex-start;
+    margin-left: var(--jzsa-info-horizontal-inset);
+    max-width: var(--jzsa-info-corner-max-width);
+}
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-text-align="right"] .jzsa-info-stack-top .jzsa-info-top,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-secondary-text-align="right"] .jzsa-info-stack-top .jzsa-info-top-secondary,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="right"] .jzsa-info-stack-top .jzsa-info-top,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="right"] .jzsa-info-stack-top .jzsa-info-top-secondary {
+    align-self: flex-end;
+    margin-right: var(--jzsa-info-horizontal-inset);
+    max-width: var(--jzsa-info-corner-max-width);
 }
 
 
