@@ -452,7 +452,11 @@ class JZSA_Shortcode_Tools {
 				}
 				$value  = preg_replace( '/\{\s*(?:open-item|open-photo|open-album|download-item|download-photo|open-icon|download-icon)\s*\}/i', '', $tokens['text'] );
 				if ( '' === trim( $value ) ) {
-					unset( $attributes[ $name ] );
+					if ( in_array( $token_name, array( 'album-heading', 'album-link' ), true ) ) {
+						$attributes[ $name ] = 'true';
+					} else {
+						unset( $attributes[ $name ] );
+					}
 				} else {
 					$attributes[ $name ] = trim( $value );
 				}
@@ -554,8 +558,16 @@ class JZSA_Shortcode_Tools {
 			$is_renamed_parameter       = in_array( $name, array( 'lightbox-trigger', 'fullscreen-trigger', 'fullscreen-max-width', 'fullscreen-max-height', 'fullscreen-corner-radius' ), true );
 			$is_unsupported_box_setting = preg_match( '/^(?:fullscreen-|lightbox-)?(?:gallery-caption|album-heading|album-link|album-more-link)-/', $name );
 			$is_unsupported_box_text    = in_array( $name, array( 'gallery-caption', 'album-heading', 'album-link', 'album-more-link' ), true );
+			$supported_info_settings = array(
+				'info-top-text-align',
+				'info-top-secondary-text-align',
+				'info-bottom-text-align',
+				'info-top-halo-effect',
+				'info-top-secondary-halo-effect',
+				'info-bottom-halo-effect',
+			);
 			$is_unsupported_info_setting = preg_match( '/^(?:fullscreen-|lightbox-)?info-(?:top|top-secondary|bottom)-(?:text-align|halo-effect|wrap)$/', $name )
-				&& ! in_array( $name, array( 'info-top-text-align', 'info-bottom-text-align' ), true );
+				&& ! in_array( $name, $supported_info_settings, true );
 			if ( $is_modern_viewer_parameter || $is_unsupported_lightbox_group || $is_renamed_parameter || $is_unsupported_box_setting || $is_unsupported_box_text || $is_unsupported_info_setting ) {
 				unset( $attributes[ $name ] );
 			}

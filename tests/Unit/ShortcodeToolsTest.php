@@ -511,6 +511,33 @@ class ShortcodeToolsTest extends TestCase {
 		$this->assertStringContainsString( 'gallery-caption="{gap-8}{description}"', $result['v3_0_30'] );
 	}
 
+	public function test_community_variants_keep_all_supported_2_3_7_info_settings(): void {
+		$result = JZSA_Shortcode_Tools::community_variants(
+			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" info-top="{no-halo}{description}" info-top-secondary="{right}{halo}{camera}" info-bottom="{center}{no-halo}{date}"]',
+			'fullscreen'
+		);
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertStringContainsString( 'info-top-halo-effect="false"', $result['v2_3_7'] );
+		$this->assertStringContainsString( 'info-top-secondary-text-align="right"', $result['v2_3_7'] );
+		$this->assertStringContainsString( 'info-top-secondary-halo-effect="true"', $result['v2_3_7'] );
+		$this->assertStringContainsString( 'info-bottom-text-align="center"', $result['v2_3_7'] );
+		$this->assertStringContainsString( 'info-bottom-halo-effect="false"', $result['v2_3_7'] );
+	}
+
+	public function test_community_variants_keep_default_text_for_token_only_album_heading_and_link(): void {
+		$result = JZSA_Shortcode_Tools::community_variants(
+			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" album-heading="{center}" album-link="{top}"]',
+			'fullscreen'
+		);
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertStringContainsString( 'album-heading="true"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'album-heading-text-align="center"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'album-link="true"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'album-link-position="top"', $result['v2_4_0'] );
+	}
+
 	public function test_community_variants_preserve_historical_boolean_parsing(): void {
 		$cases = array(
 			'show-link-button'     => array(
