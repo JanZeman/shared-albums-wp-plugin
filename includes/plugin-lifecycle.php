@@ -122,7 +122,7 @@ function jzsa_initialize_controls_style( $fresh_activation, $stored_version, $st
 		|| get_option( JZSA_ADMIN_ACCESS_OPTION, $missing ) !== $missing
 		|| get_option( 'jzsa_thumbnail_files', $missing ) !== $missing
 		|| get_option( 'jzsa_thumbnail_files_limit_mb', $missing ) !== $missing;
-	$style = $fresh_activation && ! $has_history ? 'soft' : 'classic';
+	$style = $fresh_activation && ! $has_history ? 'outline' : 'classic';
 	if ( $missing === $current ) {
 		add_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, $style, '', false );
 	} else {

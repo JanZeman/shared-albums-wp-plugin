@@ -46,3 +46,57 @@ test('modern info stacks clear navigation in inline and fullscreen layouts', asy
         }
     }
 });
+
+test('carousel tile text retains its available width in modern styles', async ({ page }) => {
+    await page.goto('/?pagename=viewer-fixture');
+    const album = page.locator('.jzsa-album.swiper').first();
+    await expect(album).toBeVisible();
+    const widths = await album.evaluate((el) => {
+        const albumElement = el as HTMLElement;
+        albumElement.dataset.mode = 'carousel';
+        const tile = document.createElement('div');
+        tile.className = 'swiper-slide';
+        tile.style.cssText = 'position:relative;width:132px;height:300px';
+        tile.innerHTML = '<div class="jzsa-info-stack jzsa-info-stack-top jzsa-carousel-tile-info-stack"><div class="jzsa-info-box jzsa-info-top jzsa-carousel-tile-info-box">Photo filename</div></div>';
+        albumElement.appendChild(tile);
+        return ['soft', 'circular', 'outline'].map((style) => {
+            albumElement.dataset.jzsaControlsStyle = style;
+            return tile.querySelector('.jzsa-info-stack')!.getBoundingClientRect().width;
+        });
+    });
+    for (const width of widths) expect(width).toBeGreaterThan(110);
+});
+
+test('gallery thumbnail text clears its visible corner action', async ({ page }) => {
+    await page.goto('/?pagename=viewer-fixture');
+    const album = page.locator('.jzsa-album.swiper').first();
+    await expect(album).toBeVisible();
+    for (const width of [220, 290]) {
+        const results = await album.evaluate((el, tileWidth) => {
+            const root = el as HTMLElement;
+            root.classList.add('jzsa-gallery-album');
+            root.querySelector('.test-info-tile')?.remove();
+            const tile = document.createElement('div');
+            tile.className = 'jzsa-gallery-item jzsa-item-touched test-info-tile';
+            tile.style.cssText = `position:relative;width:${tileWidth}px;height:200px`;
+            tile.innerHTML = '<div class="jzsa-info-stack jzsa-info-stack-top"><div class="jzsa-info-box jzsa-info-top">A long photo filename for testing</div></div><button class="swiper-button-fullscreen jzsa-gallery-thumb-fs-btn"></button>';
+            root.appendChild(tile);
+            return ['soft', 'circular', 'outline'].map((style) => {
+                root.dataset.jzsaControlsStyle = style;
+                const box = tile.querySelector('.jzsa-info-box')!.getBoundingClientRect();
+                const button = tile.querySelector('button')!.getBoundingClientRect();
+                const bounds = tile.getBoundingClientRect();
+                tile.classList.remove('jzsa-item-touched');
+                const restingWidth = tile.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().width;
+                tile.classList.add('jzsa-item-touched');
+                const activeWidth = tile.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().width;
+                return { gap: button.left - box.right, center: (box.left + box.right - bounds.left - bounds.right) / 2, restingWidth, activeWidth };
+            });
+        }, width);
+        for (const result of results) {
+            expect(result.gap).toBeGreaterThanOrEqual(0);
+            expect(Math.abs(result.center)).toBeLessThan(1);
+            expect(result.restingWidth).toBe(result.activeWidth);
+        }
+    }
+});

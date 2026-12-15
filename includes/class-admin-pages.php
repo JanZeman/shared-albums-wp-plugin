@@ -3687,7 +3687,7 @@ class JZSA_Admin_Pages {
 		<?php foreach ( $styles as $style => $description ) : ?>
 			<label class="jzsa-controls-style-card"><input type="radio" name="jzsa-controls-style" value="<?php echo esc_attr( $style ); ?>" <?php checked( $style, $selected ); ?>><span class="jzsa-controls-style-preview jzsa-controls-style-preview--<?php echo esc_attr( $style ); ?>" aria-hidden="true"><i></i></span><strong><?php echo esc_html( ucfirst( $style ) ); ?></strong><span><?php echo esc_html( $description ); ?></span></label>
 		<?php endforeach; ?>
-		</fieldset><p><?php esc_html_e( 'Existing installations, including those from before December 2026, keep Classic unless you change this setting. New installations start with Soft. If a cached page keeps showing the previous appearance, clear that page or CDN cache.', 'janzeman-shared-albums-for-google-photos' ); ?></p><p><span id="jzsa-controls-style-status" aria-live="polite"></span></p><?php $this->render_settings_gallery_preview(); ?></div></div>
+		</fieldset><p><?php esc_html_e( 'Existing installations, including those from before December 2026, keep Classic unless you change this setting. New installations start with Outline. If a cached page keeps showing the previous appearance, clear that page or CDN cache.', 'janzeman-shared-albums-for-google-photos' ); ?></p><p><span id="jzsa-controls-style-status" aria-live="polite"></span></p><?php $this->render_settings_gallery_preview(); ?></div></div>
 		<?php
 	}
 

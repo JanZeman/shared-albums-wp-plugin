@@ -16,7 +16,7 @@ class PluginLifecycleTest extends TestCase {
 		jzsa_activate();
 
 		$this->assertSame( 'lightbox', get_option( JZSA_DEFAULT_VIEWER_OPTION ) );
-		$this->assertSame( 'soft', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
+		$this->assertSame( 'outline', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
 		$this->assertSame( JZSA_VERSION, get_option( JZSA_VERSION_OPTION ) );
 		$this->assertFalse( get_option( JZSA_VIEWER_MIGRATION_NOTICE_OPTION, false ) );
 		$this->assertTrue( get_transient( 'jzsa_activation_redirect' ) );

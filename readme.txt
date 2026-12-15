@@ -163,7 +163,7 @@ Contact: support@janzeman.com
 
 = 3.1.0 =
 * Fixed: Community examples now use shortcode syntax supported by the installed plugin version, following [@janzeman](https://profiles.wordpress.org/janzeman/)'s report.
-* New: Choose Classic, Soft, Circular, or Outline controls. Requested by Jan Zeman. New installations start with Soft; existing installations keep Classic until you change the setting.
+* New: Choose Classic, Soft, Circular, or Outline controls. Requested by Jan Zeman. New installations start with Outline; existing installations keep Classic until you change the setting.
 * Changed: UI redesign - calmer, more consistent look of the admin pages, the Guide banner and the Community page. Galleries, shortcodes and default values stay the same.
 * Changed: the loading spinner and the error and warning boxes are easier to see on light, dark and photo backgrounds.
 * Hardened: the public album requests of the plugin only answer for albums your site already shows.

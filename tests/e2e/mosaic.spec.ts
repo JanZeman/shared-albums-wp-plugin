@@ -122,9 +122,45 @@ test.describe('Mosaic - data attributes', () => {
         const verticalMosaic = vertical.locator('.jzsa-mosaic');
         await vertical.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'circular'));
         await verticalMosaic.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'circular'));
-        await expect.poll(() => verticalMosaic.locator('.jzsa-mosaic-arrow-prev').evaluate((button) =>
+        const verticalPrev = verticalMosaic.locator('.jzsa-mosaic-arrow-prev');
+        const verticalNext = verticalMosaic.locator('.jzsa-mosaic-arrow-next');
+        await expect.poll(() => verticalPrev.evaluate((button) =>
             getComputedStyle(button, '::after').maskImage
         )).toContain('up.svg');
+        await expect.poll(() => verticalNext.evaluate((button) =>
+            getComputedStyle(button, '::after').maskImage
+        )).toContain('down.svg');
+        await expect(verticalPrev).toHaveCSS('height', '36px');
+        await expect(verticalNext).toHaveCSS('height', '36px');
+        await expect.poll(() => verticalPrev.evaluate((button) =>
+            getComputedStyle(button, '::before').borderRadius
+        )).toBe('50%');
+        const visualControl = await verticalPrev.evaluate((button) => {
+            const style = getComputedStyle(button, '::before');
+            return { width: style.width, height: style.height, left: style.left, top: style.top, transform: style.transform };
+        });
+        expect(visualControl).toEqual({
+            width: '36px',
+            height: '36px',
+            left: '50%',
+            top: '50%',
+            transform: 'matrix(1, 0, 0, 1, -18, -18)',
+        });
+
+        const mosaicBox = await verticalMosaic.boundingBox();
+        const prevBox = await verticalPrev.boundingBox();
+        const nextBox = await verticalNext.boundingBox();
+        expect(mosaicBox).not.toBeNull();
+        expect(prevBox).not.toBeNull();
+        expect(nextBox).not.toBeNull();
+        expect(Math.abs((prevBox!.x + prevBox!.width / 2) - (mosaicBox!.x + mosaicBox!.width / 2))).toBeLessThanOrEqual(1);
+        expect(Math.abs((nextBox!.x + nextBox!.width / 2) - (mosaicBox!.x + mosaicBox!.width / 2))).toBeLessThanOrEqual(1);
+        await expect(verticalPrev).toHaveCSS('transform', 'none');
+        await expect(verticalNext).toHaveCSS('transform', 'none');
+        const prevGlyphTransform = await verticalPrev.evaluate((button) => getComputedStyle(button, '::after').transform);
+        const nextGlyphTransform = await verticalNext.evaluate((button) => getComputedStyle(button, '::after').transform);
+        expect(prevGlyphTransform).toBe('none');
+        expect(nextGlyphTransform).toBe('none');
     });
 
     test('album 1 has data-mosaic-position="left"', async ({ page }) => {
