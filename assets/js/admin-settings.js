@@ -11,16 +11,16 @@
  * @param {string} text - The text to copy to clipboard
  */
 /**
- * Flash a button green with a confirmation label, then restore.
+ * Flash a button with a confirmation label, then restore.
  */
 function jzsaFlashButton( button, label, duration ) {
 	var ms = duration || 1200;
 	var origText = button.textContent;
 	button.textContent = label;
-	button.style.background = '#46b450';
+	button.classList.add( 'jzsa-flash-success' );
 	setTimeout( function () {
 		button.textContent = origText;
-		button.style.background = '';
+		button.classList.remove( 'jzsa-flash-success' );
 	}, ms );
 }
 

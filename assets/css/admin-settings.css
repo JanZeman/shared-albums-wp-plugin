@@ -50,6 +50,12 @@
     border-color: var(--jzsa-admin-blue-hover);
 }
 
+.jzsa-settings-wrap .jzsa-flash-success {
+    background: var(--jzsa-admin-blue) !important;
+    border-color: var(--jzsa-admin-blue) !important;
+    color: var(--jzsa-admin-surface) !important;
+}
+
 #wpfooter {
     position: static;
 }

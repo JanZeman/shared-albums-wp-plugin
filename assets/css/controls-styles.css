@@ -25,13 +25,15 @@
 	--jzsa-info-style-radius: 999px;
 }
 
-/* Reserve the actual control hitboxes and their inset around centered top text. */
+/* Top text clears corner actions; bottom text only needs the navigation lane. */
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) {
 	--jzsa-info-top-max-width: calc(100% - 2 * (var(--jzsa-controls-circle-size) + var(--jzsa-control-inset)));
 	--jzsa-info-wide-max-width-fs: calc((100% - 2 * (var(--jzsa-controls-circle-size-fs) + var(--jzsa-control-inset))) / var(--jzsa-controls-fs-scale));
 	--jzsa-info-safe-edge: calc(var(--jzsa-controls-circle-size) + var(--jzsa-control-inset) + 6px);
 	--jzsa-info-safe-left: var(--jzsa-info-safe-edge);
 	--jzsa-info-safe-right: var(--jzsa-info-safe-edge);
+	--jzsa-info-viewer-safe-edge: calc(var(--jzsa-controls-circle-size-fs) + var(--jzsa-control-inset) + 6px);
+	--jzsa-info-viewer-top-edge: var(--jzsa-info-viewer-safe-edge);
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"])[data-show-link-button="true"][data-show-download-button="true"] {
 	--jzsa-info-safe-left: calc(2 * var(--jzsa-controls-circle-size) + var(--jzsa-control-inset) + 12px);
@@ -40,22 +42,55 @@
 	--jzsa-info-safe-right: calc(2 * var(--jzsa-controls-circle-size) + var(--jzsa-control-inset) + 12px);
 }
 
-/* Text stacks share the area between the actual navigation hitboxes. */
-.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > :is(.jzsa-info-stack-top, .jzsa-info-stack-bottom) {
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen):not(.jzsa-lightbox-active)[data-fullscreen-show-link-button="true"][data-fullscreen-show-download-button="true"],
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen).jzsa-lightbox-active[data-lightbox-show-link-button="true"][data-lightbox-show-download-button="true"],
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen).jzsa-lightbox-active[data-lightbox-fullscreen="button"] {
+	--jzsa-info-viewer-top-edge: calc(2 * var(--jzsa-controls-circle-size-fs) + var(--jzsa-control-inset) + 12px);
+}
+
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > .jzsa-info-stack-top {
 	left: max(var(--jzsa-info-safe-left), var(--jzsa-info-safe-right));
 	right: max(var(--jzsa-info-safe-left), var(--jzsa-info-safe-right));
+}
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > .jzsa-info-stack-bottom {
+	left: var(--jzsa-info-safe-edge);
+	right: var(--jzsa-info-safe-edge);
 }
 .jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > :is(.jzsa-info-stack-top, .jzsa-info-stack-bottom) .jzsa-info-box {
 	max-width: 100% !important;
 	margin-left: 0 !important;
 	margin-right: 0 !important;
 }
-.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > :is(.jzsa-info-stack-top, .jzsa-info-stack-bottom) {
-	left: calc(50% - (100% - 2 * (var(--jzsa-controls-circle-size-fs) + var(--jzsa-control-inset) + 6px)) / (2 * var(--jzsa-controls-fs-scale)));
-	right: calc(50% - (100% - 2 * (var(--jzsa-controls-circle-size-fs) + var(--jzsa-control-inset) + 6px)) / (2 * var(--jzsa-controls-fs-scale)));
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > .jzsa-info-stack-top {
+	left: calc(50% - (100% - 2 * var(--jzsa-info-viewer-top-edge)) / (2 * var(--jzsa-controls-fs-scale)));
+	right: calc(50% - (100% - 2 * var(--jzsa-info-viewer-top-edge)) / (2 * var(--jzsa-controls-fs-scale)));
+}
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > .jzsa-info-stack-bottom {
+	left: calc(50% - (100% - 2 * var(--jzsa-info-viewer-safe-edge)) / (2 * var(--jzsa-controls-fs-scale)));
+	right: calc(50% - (100% - 2 * var(--jzsa-info-viewer-safe-edge)) / (2 * var(--jzsa-controls-fs-scale)));
 }
 .jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > :is(.jzsa-info-stack-top, .jzsa-info-stack-bottom) .jzsa-info-box {
 	max-width: 100% !important;
+}
+/* A narrow slider with two corner actions needs a second row for readable text.
+   Query the album width, not the viewport (shortcodes can be narrow on desktop). */
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"])[data-mode="slider"] {
+	container: jzsa-slider-controls / inline-size;
+}
+@container jzsa-slider-controls (max-width: 320px) {
+	.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen):is([data-show-link-button="true"][data-show-download-button="true"], .jzsa-has-dual-expand) > .jzsa-info-stack-top {
+		top: calc(var(--jzsa-control-inset) + var(--jzsa-controls-circle-size) + 6px);
+		left: var(--jzsa-info-safe-edge);
+		right: var(--jzsa-info-safe-edge);
+	}
+}
+@container jzsa-slider-controls (max-width: 360px) {
+	.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen):not(.jzsa-lightbox-active)[data-fullscreen-show-link-button="true"][data-fullscreen-show-download-button="true"] > .jzsa-info-stack-top,
+	.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen).jzsa-lightbox-active:is([data-lightbox-fullscreen="button"], [data-lightbox-show-link-button="true"][data-lightbox-show-download-button="true"]) > .jzsa-info-stack-top {
+		top: calc(var(--jzsa-info-top-fs-offset) + var(--jzsa-fs-mosaic-top-offset) + var(--jzsa-info-viewer-safe-edge));
+		left: calc(50% - (100% - 2 * var(--jzsa-info-viewer-safe-edge)) / (2 * var(--jzsa-controls-fs-scale)));
+		right: calc(50% - (100% - 2 * var(--jzsa-info-viewer-safe-edge)) / (2 * var(--jzsa-controls-fs-scale)));
+	}
 }
 /* Keep text width stable when thumbnail actions appear or disappear. */
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item:has(.jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) .jzsa-info-stack-top {
@@ -105,7 +140,7 @@
 	translate: calc(-1 * var(--jzsa-control-inset)) var(--jzsa-control-inset);
 }
 /* Classic positions use the icon size; modern surfaces occupy the full hitbox. */
-[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"])[data-show-link-button="true"][data-show-download-button="true"] > .swiper-button-download,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-show-link-button="true"][data-show-download-button="true"] > .swiper-button-download,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn + .jzsa-gallery-thumb-download-btn,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-left-secondary {
 	translate: calc(var(--jzsa-control-inset) + 12px) var(--jzsa-control-inset);
@@ -113,6 +148,13 @@
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen)[data-fullscreen-show-link-button="true"][data-fullscreen-show-download-button="true"] > .swiper-button-download,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-lightbox-active[data-lightbox-show-link-button="true"][data-lightbox-show-download-button="true"] > .swiper-button-download {
 	translate: calc(var(--jzsa-control-inset) + 6px) var(--jzsa-control-inset);
+}
+/* The fullscreen buttons are scaled to 55px; their original left offsets
+   were calculated for the smaller Classic icons. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-pseudo-fullscreen, :fullscreen)[data-fullscreen-show-link-button="true"][data-fullscreen-show-download-button="true"] > .swiper-button-download,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-lightbox-active:is(.jzsa-pseudo-fullscreen, :fullscreen)[data-lightbox-show-link-button="true"][data-lightbox-show-download-button="true"] > .swiper-button-download {
+	left: calc(var(--jzsa-controls-circle-size-fs) + 6px);
+	translate: var(--jzsa-control-inset) var(--jzsa-control-inset);
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-has-dual-expand > .swiper-button-lightbox,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-has-dual-expand .swiper-slide .swiper-button-lightbox,
@@ -168,15 +210,18 @@
 	border-radius: var(--jzsa-new-nav-radius);
 }
 
-[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-next:active,
-[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-prev:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause:focus {
+	border: 1px solid var(--jzsa-new-border) !important;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-next:not(.jzsa-mosaic-arrow):active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-prev:not(.jzsa-mosaic-arrow):active,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause:active,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-fullscreen:active,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-lightbox:active,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-external-link:active,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-download:active,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause.playing {
-	border-color: var(--jzsa-new-control-active-border);
+	border: 1px solid var(--jzsa-new-control-active-border) !important;
 }
 
 [data-jzsa-controls-style="soft"] .swiper-button-next:hover,
@@ -333,7 +378,7 @@
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-fs-btn:active,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn:active,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-download-btn:active,
-[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn:active,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn:active { border-color: var(--jzsa-new-control-active-border) !important; }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow:active::before { border-color: var(--jzsa-new-control-active-border); }
 
 /* Lightbox close is distinct from fullscreen exit. */
@@ -342,6 +387,9 @@
 	border: 1px solid var(--jzsa-new-border);
 	border-radius: var(--jzsa-new-action-radius);
 	background: var(--jzsa-new-surface);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-lightbox-active[data-lightbox-fullscreen="button"] > .jzsa-lightbox-close {
+	right: calc(var(--jzsa-controls-circle-size-fs) + 6px);
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-lightbox-close:after {
 	background-image: none;
@@ -448,35 +496,33 @@
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-fs-btn:focus-visible,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn:focus-visible,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-download-btn:focus-visible,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-lightbox-close:focus-visible,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-overlay-btn:focus-visible {
-	outline: var(--jzsa-new-control-focus-width) solid #fff;
+	/* The Classic reset uses !important, including the Play/Pause focus state. */
+	outline: var(--jzsa-new-control-focus-width) solid #fff !important;
 	outline-offset: var(--jzsa-new-control-focus-offset);
-	box-shadow: 0 0 0 4px rgba(0,0,0,.65);
+	box-shadow: 0 0 0 4px rgba(0,0,0,.65) !important;
 }
-[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow:focus-visible { outline: 0 !important; }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-mosaic-arrow:focus-visible { outline: 0 !important; box-shadow: none !important; }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-disabled,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) [aria-disabled="true"] { opacity: var(--jzsa-new-control-disabled-opacity); }
 
 @media (prefers-reduced-motion: reduce) {
-	[data-jzsa-controls-style="soft"] .swiper-button-next,
-	[data-jzsa-controls-style="soft"] .swiper-button-prev,
-	[data-jzsa-controls-style="soft"] .swiper-button-play-pause,
-	[data-jzsa-controls-style="soft"] .swiper-button-fullscreen,
-	[data-jzsa-controls-style="soft"] .swiper-button-lightbox,
-	[data-jzsa-controls-style="soft"] .swiper-button-external-link,
-	[data-jzsa-controls-style="soft"] .swiper-button-download,
-	[data-jzsa-controls-style="circular"] .swiper-button-next,
-	[data-jzsa-controls-style="circular"] .swiper-button-prev,
-	[data-jzsa-controls-style="circular"] .swiper-button-play-pause,
-	[data-jzsa-controls-style="circular"] .swiper-button-fullscreen,
-	[data-jzsa-controls-style="circular"] .swiper-button-lightbox,
-	[data-jzsa-controls-style="circular"] .swiper-button-external-link,
-	[data-jzsa-controls-style="circular"] .swiper-button-download,
-	[data-jzsa-controls-style="outline"] .swiper-button-next,
-	[data-jzsa-controls-style="outline"] .swiper-button-prev,
-	[data-jzsa-controls-style="outline"] .swiper-button-play-pause,
-	[data-jzsa-controls-style="outline"] .swiper-button-fullscreen,
-	[data-jzsa-controls-style="outline"] .swiper-button-lightbox,
-	[data-jzsa-controls-style="outline"] .swiper-button-external-link,
-	[data-jzsa-controls-style="outline"] .swiper-button-download { transition: none; }
+	[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) :is(.swiper-button-next, .swiper-button-prev, .swiper-button-play-pause,
+		.swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link,
+		.swiper-button-download, .jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn,
+		.jzsa-gallery-thumb-download-btn, .jzsa-carousel-slide-overlay-btn, .jzsa-mosaic-arrow,
+		.jzsa-lightbox-close, .plyr__control),
+	[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) :is(.swiper-button-next, .swiper-button-prev, .swiper-button-play-pause,
+		.swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link,
+		.swiper-button-download, .jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn,
+		.jzsa-gallery-thumb-download-btn, .jzsa-carousel-slide-overlay-btn, .jzsa-mosaic-arrow,
+		.jzsa-lightbox-close, .plyr__control)::before,
+	[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) :is(.swiper-button-next, .swiper-button-prev, .swiper-button-play-pause,
+		.swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link,
+		.swiper-button-download, .jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn,
+		.jzsa-gallery-thumb-download-btn, .jzsa-carousel-slide-overlay-btn, .jzsa-mosaic-arrow,
+		.jzsa-lightbox-close, .plyr__control)::after {
+		transition: none !important;
+	}
 }
