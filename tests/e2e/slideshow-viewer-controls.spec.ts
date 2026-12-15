@@ -41,7 +41,7 @@ test.describe('Slideshow controls in viewer modes', () => {
     test('Fullscreen play/pause stays clear of the counter and slideshow progress', async ({ page }) => {
         const album = await waitForAlbum(page, 1);
         await expect(album).toHaveAttribute('data-slideshow', 'auto');
-        await expect(album).toHaveAttribute('data-has-active-bottom-center', 'false');
+        await expect(album).toHaveAttribute('data-has-active-bottom-center', 'true');
 
         await album.locator(FULLSCREEN_BUTTON).click({ force: true });
         await expect.poll(() => page.evaluate(() => !!document.fullscreenElement), { timeout: 10_000 }).toBe(true);

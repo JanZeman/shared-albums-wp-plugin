@@ -71,7 +71,7 @@ test('gallery thumbnail text clears its visible corner action', async ({ page })
     await page.goto('/?pagename=viewer-fixture');
     const album = page.locator('.jzsa-album.swiper').first();
     await expect(album).toBeVisible();
-    for (const width of [220, 290]) {
+    for (const width of [220, 290, 340]) {
         const results = await album.evaluate((el, tileWidth) => {
             const root = el as HTMLElement;
             root.classList.add('jzsa-gallery-album');
@@ -103,13 +103,13 @@ test('gallery thumbnail text clears its visible corner action', async ({ page })
             expect(Math.abs(result.center)).toBeLessThan(1);
             expect(result.restingWidth).toBe(result.activeWidth);
             expect(result.buttonWidth).toBeGreaterThanOrEqual(32);
-            if (width === 220) {
+            if (width <= 320) {
                 expect(result.buttonWidth).toBeLessThan(44);
                 expect(Math.abs(result.topDifference)).toBeLessThan(1);
                 expect(result.buttonRight).toBeCloseTo(4, 0);
                 expect(result.withoutInfoRight).toBeCloseTo(10, 0);
             }
-            if (width === 290) expect(result.buttonWidth).toBe(44);
+            if (width > 320) expect(result.buttonWidth).toBe(44);
         }
     }
 });

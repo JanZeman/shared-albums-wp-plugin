@@ -106,10 +106,21 @@
 		[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item :is(.jzsa-info-stack-top, .jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) {
 			--jzsa-gallery-action-size: clamp(32px, 16cqi, 44px);
 		}
+		[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item :is(.jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) {
+			width: var(--jzsa-gallery-action-size);
+			height: var(--jzsa-gallery-action-size);
+		}
+		[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item:has(.jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) .jzsa-info-stack-top > .jzsa-info-box {
+			max-width: 100%;
+		}
+	}
+	/* A compact inset and smaller action surface are always applied together. */
+	@container jzsa-gallery-tile (max-width: 320px) {
 		[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item:has(.jzsa-info-stack-top .jzsa-info-box) :is(.jzsa-info-stack-top, .jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) {
 			--jzsa-control-inset: 4px;
+			--jzsa-gallery-action-size: clamp(32px, 16cqi, 40px);
 		}
-		[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item :is(.jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) {
+		[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item:has(.jzsa-info-stack-top .jzsa-info-box) :is(.jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) {
 			width: var(--jzsa-gallery-action-size);
 			height: var(--jzsa-gallery-action-size);
 		}
