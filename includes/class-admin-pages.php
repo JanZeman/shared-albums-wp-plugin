@@ -3397,6 +3397,7 @@ class JZSA_Admin_Pages {
 							<p class="jzsa-sample-group__description"><?php esc_html_e( 'These samples use the same album settings and choose one modern control style each. The Classic style remains available as the original appearance.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 
 							<?php
+							$controls_style_settings_url = self::get_settings_page_url() . '#jzsa-controls-style-settings';
 							$controls_style_samples = array(
 								96 => array( 'soft', __( 'Soft Controls', 'janzeman-shared-albums-for-google-photos' ), __( 'Rounded controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ) ),
 								97 => array( 'circular', __( 'Circular Controls', 'janzeman-shared-albums-for-google-photos' ), __( 'Round controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ) ),
@@ -3408,7 +3409,13 @@ class JZSA_Admin_Pages {
 							?>
 								<div class="jzsa-sample-card">
 									<h3 data-jzsa-anchor="controls-style-<?php echo esc_attr( $controls_style ); ?>"><?php echo 'Sample ' . esc_html( (string) $sample_number ) . ': ' . esc_html( $controls_style_title ); ?></h3>
-									<p><?php echo esc_html( $controls_style_description ); ?> <?php esc_html_e( 'This shortcode sets the style for this gallery only.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+									<p class="jzsa-controls-style-sample-description">
+										<span class="jzsa-controls-style-preview jzsa-controls-style-preview--<?php echo esc_attr( $controls_style ); ?>" aria-hidden="true"><i></i></span>
+										<span>
+											<?php echo esc_html( $controls_style_description ); ?>
+											<?php echo wp_kses_post( sprintf( /* translators: %s: link to the Controls Style setting */ __( 'Set this as the default in <a href="%s">Settings</a>. This shortcode still sets the style for this gallery only.', 'janzeman-shared-albums-for-google-photos' ), esc_url( $controls_style_settings_url ) ) ); ?>
+										</span>
+									</p>
 									<div class="jzsa-code-block">
 										<code><?php echo esc_html( $controls_style_shortcode ); ?></code>
 										<button class="jzsa-copy-btn" type="button"><?php echo esc_html( $s_copy ); ?></button>
@@ -3677,7 +3684,7 @@ class JZSA_Admin_Pages {
 		$styles = array( 'classic' => __( 'Original controls.', 'janzeman-shared-albums-for-google-photos' ), 'soft' => __( 'Rounded controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ), 'circular' => __( 'Round controls with a subtle background.', 'janzeman-shared-albums-for-google-photos' ), 'outline' => __( 'Lightweight controls with a defined outline.', 'janzeman-shared-albums-for-google-photos' ) );
 		$selected = jzsa_get_default_controls_style();
 		?>
-		<div class="jzsa-section jzsa-controls-style-settings"><h2><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></h2><div class="jzsa-default-viewer-setting"><p><?php echo wp_kses_post( __( 'Choose the default style for gallery controls. A <code>controls-style</code> value in a shortcode overrides this setting.', 'janzeman-shared-albums-for-google-photos' ) ); ?></p><fieldset class="jzsa-controls-style-options"><legend class="screen-reader-text"><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></legend>
+		<div id="jzsa-controls-style-settings" class="jzsa-section jzsa-controls-style-settings"><h2><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></h2><div class="jzsa-default-viewer-setting"><p><?php echo wp_kses_post( __( 'Choose the default style for gallery controls. A <code>controls-style</code> value in a shortcode overrides this setting.', 'janzeman-shared-albums-for-google-photos' ) ); ?></p><fieldset class="jzsa-controls-style-options"><legend class="screen-reader-text"><?php esc_html_e( 'Default Controls Style', 'janzeman-shared-albums-for-google-photos' ); ?></legend>
 		<?php foreach ( $styles as $style => $description ) : ?>
 			<label class="jzsa-controls-style-card"><input type="radio" name="jzsa-controls-style" value="<?php echo esc_attr( $style ); ?>" <?php checked( $style, $selected ); ?>><span class="jzsa-controls-style-preview jzsa-controls-style-preview--<?php echo esc_attr( $style ); ?>" aria-hidden="true"><i></i></span><strong><?php echo esc_html( ucfirst( $style ) ); ?></strong><span><?php echo esc_html( $description ); ?></span></label>
 		<?php endforeach; ?>

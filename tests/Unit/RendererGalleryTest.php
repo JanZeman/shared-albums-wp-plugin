@@ -31,6 +31,12 @@ class RendererGalleryTest extends TestCase {
         $this->assertStringContainsString( 'jzsa-gallery-album', $html );
     }
 
+    public function test_gallery_renders_selected_controls_style(): void {
+        $this->assertStringContainsString( 'data-jzsa-controls-style="classic"', $this->render() );
+        $this->assertStringContainsString( 'data-jzsa-controls-style="outline"', $this->render( [ 'controls-style' => 'outline' ] ) );
+        $this->assertStringContainsString( 'data-jzsa-controls-style="classic"', $this->render( [ 'controls-style' => 'invalid' ] ) );
+    }
+
     public function test_gallery_has_jzsa_loader_pending_class(): void {
         $html = $this->render();
         $this->assertStringContainsString( 'jzsa-loader-pending', $html );

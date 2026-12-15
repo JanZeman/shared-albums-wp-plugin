@@ -1534,6 +1534,8 @@ class JZSA_Renderer {
 	 */
 	private function build_thumbnail_gallery_container( $gallery_id, $config ) {
 		$attrs = array();
+		$style = isset( $config['controls-style'] ) && in_array( $config['controls-style'], array( 'classic', 'soft', 'circular', 'outline' ), true ) ? $config['controls-style'] : 'classic';
+		$attrs[] = sprintf( 'data-jzsa-controls-style="%s"', esc_attr( $style ) );
 
 		if ( ! empty( $config['photos'] ) ) {
 			$attrs[] = sprintf( 'data-all-photos=\'%s\'', esc_attr( wp_json_encode( $config['photos'] ) ) );

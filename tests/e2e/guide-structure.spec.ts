@@ -72,6 +72,10 @@ test.describe('Admin - Guide structure', () => {
             const card = heading.locator('..');
             await expect(card.locator('.jzsa-code-block code')).toContainText(`controls-style="${style}"`);
             await expect(card.locator(`.jzsa-album[data-jzsa-controls-style="${style}"]`).first()).toBeAttached();
+            const preview = card.locator(`.jzsa-controls-style-preview--${style}`);
+            await expect(preview).toBeVisible();
+            const radius = await preview.evaluate((element) => getComputedStyle(element).borderRadius);
+            expect(radius).toBe(style === 'circular' ? '50%' : style === 'outline' ? '8px' : '10px');
         }
 
         const sampleHeadings = await samples.locator('h3[data-jzsa-anchor]').allTextContents();
@@ -86,6 +90,14 @@ test.describe('Admin - Guide structure', () => {
         await softRoot.evaluate((root) => root.style.setProperty('--jzsa-controls-color', '#e63946'));
         const customGlyphColor = await softRoot.locator('.swiper-button-next').evaluate((button) => getComputedStyle(button, '::after').backgroundColor);
         expect(customGlyphColor).toBe('rgb(230, 57, 70)');
+    });
+
+    test('each Controls Style sample links to its Settings anchor', async ({ page }) => {
+        const links = page.locator('.jzsa-controls-style-sample-description a');
+        await expect(links).toHaveCount(3);
+        await expect(links.first()).toHaveAttribute('href', /page=janzeman-shared-albums-for-google-photos-settings#jzsa-controls-style-settings$/);
+        await links.first().click();
+        await expect(page.locator('#jzsa-controls-style-settings')).toBeInViewport();
     });
 
     test('Controls Style settings expose four keyboard-operable radio choices', async ({ page }) => {

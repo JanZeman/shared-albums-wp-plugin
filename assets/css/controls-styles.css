@@ -24,6 +24,11 @@
 [data-jzsa-controls-style="circular"] {
 	--jzsa-info-style-radius: 999px;
 }
+
+/* Keep the info overlays clear of corner controls in the newer skins. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) {
+	--jzsa-info-corner-max-width: min(var(--jzsa-info-corner-max-width), 60%);
+}
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"])[data-info-background-color="transparent"] :is(.jzsa-info-box, .swiper-pagination, .swiper-album-title) {
 	box-shadow: none;
 	-webkit-backdrop-filter: none;
