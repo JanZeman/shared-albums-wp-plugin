@@ -75,6 +75,7 @@ test('gallery thumbnail text clears its visible corner action', async ({ page })
         const results = await album.evaluate((el, tileWidth) => {
             const root = el as HTMLElement;
             root.classList.add('jzsa-gallery-album');
+            root.classList.remove('swiper');
             root.querySelector('.test-info-tile')?.remove();
             const tile = document.createElement('div');
             tile.className = 'jzsa-gallery-item jzsa-item-touched test-info-tile';
@@ -90,13 +91,20 @@ test('gallery thumbnail text clears its visible corner action', async ({ page })
                 const restingWidth = tile.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().width;
                 tile.classList.add('jzsa-item-touched');
                 const activeWidth = tile.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().width;
-                return { gap: button.left - box.right, center: (box.left + box.right - bounds.left - bounds.right) / 2, restingWidth, activeWidth };
+                return { gap: button.left - box.right, center: (box.left + box.right - bounds.left - bounds.right) / 2, restingWidth, activeWidth, buttonWidth: button.width, topDifference: box.top - button.top, buttonRight: bounds.right - button.right };
             });
         }, width);
         for (const result of results) {
             expect(result.gap).toBeGreaterThanOrEqual(0);
             expect(Math.abs(result.center)).toBeLessThan(1);
             expect(result.restingWidth).toBe(result.activeWidth);
+            expect(result.buttonWidth).toBeGreaterThanOrEqual(32);
+            if (width === 220) {
+                expect(result.buttonWidth).toBeLessThan(44);
+                expect(Math.abs(result.topDifference)).toBeLessThan(1);
+                expect(result.buttonRight).toBeCloseTo(4, 0);
+            }
+            if (width === 290) expect(result.buttonWidth).toBe(44);
         }
     }
 });

@@ -59,8 +59,27 @@
 }
 /* Keep text width stable when thumbnail actions appear or disappear. */
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item:has(.jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) .jzsa-info-stack-top {
-	left: calc(var(--jzsa-controls-circle-size) + var(--jzsa-control-inset) + 4px);
-	right: calc(var(--jzsa-controls-circle-size) + var(--jzsa-control-inset) + 4px);
+	left: calc(var(--jzsa-gallery-action-size, var(--jzsa-controls-circle-size)) + var(--jzsa-control-inset) + 4px);
+	right: calc(var(--jzsa-gallery-action-size, var(--jzsa-controls-circle-size)) + var(--jzsa-control-inset) + 4px);
+}
+/* Small thumbnails need less visual weight on devices with a precise pointer. */
+@media (hover: hover) and (pointer: fine) {
+	[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item {
+		container: jzsa-gallery-tile / inline-size;
+	}
+	@container jzsa-gallery-tile (max-width: 275px) {
+		[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item :is(.jzsa-info-stack-top, .jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) {
+			--jzsa-gallery-action-size: clamp(32px, 16cqi, 44px);
+			--jzsa-control-inset: 4px;
+		}
+		[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item :is(.jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) {
+			width: var(--jzsa-gallery-action-size);
+			height: var(--jzsa-gallery-action-size);
+		}
+		[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-item:has(.jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn) .jzsa-info-stack-top > .jzsa-info-box {
+			max-width: 100%;
+		}
+	}
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"])[data-info-background-color="transparent"] :is(.jzsa-info-box, .swiper-pagination, .swiper-album-title) {
 	box-shadow: none;
