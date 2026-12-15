@@ -400,11 +400,7 @@ class JZSA_Shortcode_Tools {
 				}
 
 				if ( ! array_key_exists( $modern_name, $attributes ) ) {
-					$enabled = in_array(
-						strtolower( trim( (string) $attributes[ $legacy_name ] ) ),
-						array( 'true', '1', 'yes', 'on' ),
-						true
-					);
+					$enabled = 'true' === strtolower( (string) $attributes[ $legacy_name ] );
 					$attributes[ $modern_name ] = $enabled ? ( 'open' === $name ? 'album' : 'this' ) : 'none';
 				}
 				unset( $attributes[ $legacy_name ] );
@@ -451,6 +447,9 @@ class JZSA_Shortcode_Tools {
 			$token_name = 0 === strpos( $name, 'viewer-' ) ? substr( $name, 7 ) : $name;
 			if ( isset( $groups[ $token_name ] ) && is_scalar( $attributes[ $name ] ) && false !== strpos( (string) $attributes[ $name ], '{' ) ) {
 				$tokens = JZSA_Shared_Albums::parse_box_tokens( (string) $attributes[ $name ], $groups[ $token_name ] );
+				foreach ( self::community_box_setting_attributes( $name, $tokens['settings'], $attributes ) as $setting_name => $setting_value ) {
+					$attributes[ $setting_name ] = $setting_value;
+				}
 				$value  = preg_replace( '/\{\s*(?:open-item|open-photo|open-album|download-item|download-photo|open-icon|download-icon)\s*\}/i', '', $tokens['text'] );
 				if ( '' === trim( $value ) ) {
 					unset( $attributes[ $name ] );
@@ -461,6 +460,48 @@ class JZSA_Shortcode_Tools {
 		}
 
 		return $attributes;
+	}
+
+	/**
+	 * Materialize box-token settings as attributes supported by pre-3.0.30 plugins.
+	 *
+	 * @param string $name       Text attribute containing the tokens.
+	 * @param array  $settings   Parsed setting suffixes and values.
+	 * @param array  $attributes All current attributes, including the selected viewer.
+	 * @return array
+	 */
+	private static function community_box_setting_attributes( $name, $settings, $attributes ) {
+		$supported_suffixes = array(
+			'text-align'  => 'text-align',
+			'halo-effect' => 'halo-effect',
+			'wrap'        => 'wrap',
+			'position'    => 'position',
+			'gap'         => 'gap',
+			'indent'      => 'indent',
+		);
+		$targets = array( $name );
+
+		if ( 0 === strpos( $name, 'viewer-' ) ) {
+			$viewer = isset( $attributes['viewer'] ) ? strtolower( (string) $attributes['viewer'] ) : '';
+			$targets = array();
+			if ( in_array( $viewer, array( 'fullscreen', 'both' ), true ) ) {
+				$targets[] = 'fullscreen-' . substr( $name, 7 );
+			}
+			if ( in_array( $viewer, array( 'lightbox', 'both' ), true ) ) {
+				$targets[] = 'lightbox-' . substr( $name, 7 );
+			}
+		}
+
+		$translated = array();
+		foreach ( $targets as $target ) {
+			foreach ( $settings as $suffix => $value ) {
+				if ( isset( $supported_suffixes[ $suffix ] ) ) {
+					$translated[ $target . '-' . $supported_suffixes[ $suffix ] ] = $value;
+				}
+			}
+		}
+
+		return $translated;
 	}
 
 	/**
@@ -511,7 +552,11 @@ class JZSA_Shortcode_Tools {
 			$is_unsupported_lightbox_group = 0 === strpos( $name, 'lightbox-info-' ) || 0 === strpos( $name, 'lightbox-mosaic' );
 			$is_modern_viewer_parameter = 'viewer' === $name || 0 === strpos( $name, 'viewer-' );
 			$is_renamed_parameter       = in_array( $name, array( 'lightbox-trigger', 'fullscreen-trigger', 'fullscreen-max-width', 'fullscreen-max-height', 'fullscreen-corner-radius' ), true );
-			if ( $is_modern_viewer_parameter || $is_unsupported_lightbox_group || $is_renamed_parameter ) {
+			$is_unsupported_box_setting = preg_match( '/^(?:fullscreen-|lightbox-)?(?:gallery-caption|album-heading|album-link|album-more-link)-/', $name );
+			$is_unsupported_box_text    = in_array( $name, array( 'gallery-caption', 'album-heading', 'album-link', 'album-more-link' ), true );
+			$is_unsupported_info_setting = preg_match( '/^(?:fullscreen-|lightbox-)?info-(?:top|top-secondary|bottom)-(?:text-align|halo-effect|wrap)$/', $name )
+				&& ! in_array( $name, array( 'info-top-text-align', 'info-bottom-text-align' ), true );
+			if ( $is_modern_viewer_parameter || $is_unsupported_lightbox_group || $is_renamed_parameter || $is_unsupported_box_setting || $is_unsupported_box_text || $is_unsupported_info_setting ) {
 				unset( $attributes[ $name ] );
 			}
 		}

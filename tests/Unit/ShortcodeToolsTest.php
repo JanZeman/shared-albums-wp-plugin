@@ -490,6 +490,62 @@ class ShortcodeToolsTest extends TestCase {
 		$this->assertStringContainsString( 'show-download-button="false"', $result['v2_4_0'] );
 	}
 
+	public function test_community_variants_preserve_supported_box_settings_per_generation(): void {
+		$result = JZSA_Shortcode_Tools::community_variants(
+			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" info-bottom="{left} Camera" gallery-caption="{gap-8}{description}" album-link="{top}Open album"]',
+			'fullscreen'
+		);
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertStringContainsString( 'info-bottom="Camera"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'info-bottom-text-align="left"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'gallery-caption="{description}"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'gallery-caption-gap="8"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'album-link="Open album"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'album-link-position="top"', $result['v2_4_0'] );
+
+		// 2.3.7 supports base info alignment, but not caption or album-link attributes.
+		$this->assertStringContainsString( 'info-bottom-text-align="left"', $result['v2_3_7'] );
+		$this->assertStringNotContainsString( 'gallery-caption', $result['v2_3_7'] );
+		$this->assertStringNotContainsString( 'album-link', $result['v2_3_7'] );
+		$this->assertStringContainsString( 'gallery-caption="{gap-8}{description}"', $result['v3_0_30'] );
+	}
+
+	public function test_community_variants_preserve_historical_boolean_parsing(): void {
+		$cases = array(
+			'show-link-button'     => array(
+				'true'  => 'open="album"',
+				'TRUE'  => 'open="album"',
+				'1'     => 'open="none"',
+				'yes'   => 'open="none"',
+				'on'    => 'open="none"',
+				' true' => 'open="none"',
+				'true ' => 'open="none"',
+			),
+			'show-download-button' => array(
+				'true'  => 'download="this"',
+				'TRUE'  => 'download="this"',
+				'1'     => 'download="none"',
+				'yes'   => 'download="none"',
+				'on'    => 'download="none"',
+				' true' => 'download="none"',
+				'true ' => 'download="none"',
+			),
+		);
+
+		foreach ( $cases as $parameter => $values ) {
+			foreach ( $values as $value => $expected ) {
+				$result = JZSA_Shortcode_Tools::community_variants(
+					'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" ' . $parameter . '="' . $value . '"]',
+					'fullscreen'
+				);
+
+				$this->assertTrue( $result['ok'], 'Could not convert legacy boolean value: ' . $parameter . '=' . $value );
+				$this->assertStringContainsString( $expected, $result['v3_0_30'], 'Unexpected conversion for value: ' . $parameter . '=' . $value );
+			}
+		}
+	}
+
 	public function test_community_shortcode_generations_match_registry_and_keep_examples_current(): void {
 		$registry_json = file_get_contents( dirname( __DIR__ ) . '/fixtures/community-shortcode-generations.json' );
 		$this->assertNotFalse( $registry_json, 'The Community shortcode generation registry must be readable.' );
