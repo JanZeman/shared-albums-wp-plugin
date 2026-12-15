@@ -105,6 +105,7 @@ test('gallery thumbnail text clears its visible corner action', async ({ page })
             expect(result.buttonWidth).toBeGreaterThanOrEqual(32);
             if (width <= 320) {
                 expect(result.buttonWidth).toBeLessThan(44);
+                expect(result.buttonWidth).toBeLessThanOrEqual(36);
                 expect(Math.abs(result.topDifference)).toBeLessThan(1);
                 expect(result.buttonRight).toBeCloseTo(4, 0);
                 expect(result.withoutInfoRight).toBeCloseTo(10, 0);
