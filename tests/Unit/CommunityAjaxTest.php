@@ -218,6 +218,7 @@ class CommunityAjaxTest extends TestCase {
         $this->assertStringContainsString( 'lightbox-toggle="button-only"', $payload['shortcode'] );
         $this->assertStringContainsString( 'fullscreen-toggle="disabled"', $payload['shortcode'] );
         $this->assertStringContainsString( 'viewer="lightbox"', $payload['shortcode_2_4_0'] );
+        $this->assertStringContainsString( 'viewer="lightbox"', $payload['shortcode_3_0_30'] );
     }
 
     public function test_publish_validation_error_happens_before_http_request(): void {
@@ -409,6 +410,7 @@ class CommunityAjaxTest extends TestCase {
         $this->assertSame( JZSA_VERSION, $payload['plugin_version'] );
         $this->assertStringContainsString( 'lightbox-toggle="button-only"', $payload['shortcode'] );
         $this->assertStringContainsString( 'viewer="lightbox"', $payload['shortcode_2_4_0'] );
+        $this->assertStringContainsString( 'viewer="lightbox"', $payload['shortcode_3_0_30'] );
     }
 
     public function test_update_entry_includes_explicit_false_consent(): void {

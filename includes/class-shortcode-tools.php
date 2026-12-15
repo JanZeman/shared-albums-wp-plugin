@@ -345,10 +345,11 @@ class JZSA_Shortcode_Tools {
 	}
 
 	/**
-	 * Build the two shortcode forms stored by the Community API.
+	 * Build the shortcode forms stored by the Community API.
 	 *
-	 * The 2.3.7 form remains compatible with that exact plugin generation. The 2.4.0 form
-	 * uses explicit viewer syntax and is returned only to compatible clients.
+	 * The 2.3.7 form remains compatible with that plugin generation. The 2.4.0 form
+	 * uses explicit viewer syntax and pre-3.0.30 button syntax. The 3.0.30 form uses
+	 * the current syntax introduced in 3.0.30.
 	 *
 	 * @param string $shortcode      Submitted shortcode.
 	 * @param string $default_viewer Site default used for implicit shortcodes.
@@ -371,13 +372,95 @@ class JZSA_Shortcode_Tools {
 				'issues' => array( self::issue( 'invalid_viewer', 'error', array( 'viewer' ), __( 'The viewer parameter must use lightbox, fullscreen, both, or disabled before this shortcode can be shared.', 'janzeman-shared-albums-for-google-photos' ) ) ),
 			);
 		}
+		$current_attributes = self::v3_0_30_community_attributes( $parsed['attributes'] );
+		$current_shortcode  = self::serialize( $current_attributes );
 
 		return array(
-			'ok'      => true,
-			'v2_3_7'  => self::serialize( self::v2_3_7_community_attributes( $parsed['attributes'] ) ),
-			'v2_4_0'  => $current['shortcode'],
-			'issues'  => isset( $current['issues'] ) ? $current['issues'] : array(),
+			'ok'       => true,
+			'v2_3_7'   => self::serialize( self::v2_3_7_community_attributes( self::v2_4_0_community_attributes( $current_attributes ) ) ),
+			'v2_4_0'   => self::serialize( self::v2_4_0_community_attributes( $current_attributes ) ),
+			'v3_0_30'  => $current_shortcode,
+			'issues'   => isset( $current['issues'] ) ? $current['issues'] : array(),
 		);
+	}
+
+	/**
+	 * Emit current syntax even when the submitted shortcode uses the older button names.
+	 *
+	 * @param array $attributes Canonical attributes.
+	 * @return array
+	 */
+	private static function v3_0_30_community_attributes( $attributes ) {
+		foreach ( array( '', 'viewer-', 'lightbox-', 'fullscreen-' ) as $prefix ) {
+			foreach ( array( 'open', 'download' ) as $name ) {
+				$modern_name = $prefix . $name;
+				$legacy_name = $prefix . ( 'open' === $name ? 'show-link-button' : 'show-download-button' );
+				if ( ! array_key_exists( $legacy_name, $attributes ) ) {
+					continue;
+				}
+
+				if ( ! array_key_exists( $modern_name, $attributes ) ) {
+					$enabled = in_array(
+						strtolower( trim( (string) $attributes[ $legacy_name ] ) ),
+						array( 'true', '1', 'yes', 'on' ),
+						true
+					);
+					$attributes[ $modern_name ] = $enabled ? ( 'open' === $name ? 'album' : 'this' ) : 'none';
+				}
+				unset( $attributes[ $legacy_name ] );
+			}
+		}
+
+		return $attributes;
+	}
+
+	/**
+	 * Convert current attributes to the syntax understood before plugin 3.0.30.
+	 * New buttons degrade to the older show-* controls; item links become album
+	 * links where the older syntax cannot target one photo. Activity and inline
+	 * link tags have no equivalent in those plugin versions and are omitted.
+	 *
+	 * @param array $attributes Current canonical attributes.
+	 * @return array
+	 */
+	private static function v2_4_0_community_attributes( $attributes ) {
+		foreach ( array( '', 'viewer-', 'lightbox-', 'fullscreen-' ) as $prefix ) {
+			foreach ( array( 'open', 'download' ) as $name ) {
+				$key = $prefix . $name;
+				if ( ! isset( $attributes[ $key ] ) || ! is_scalar( $attributes[ $key ] ) ) {
+					continue;
+				}
+
+				$parsed = JZSA_Shared_Albums::parse_open_download_value( $name, (string) $attributes[ $key ] );
+				if ( null !== $parsed ) {
+					$legacy_name = $prefix . ( 'open' === $name ? 'show-link-button' : 'show-download-button' );
+					$attributes[ $legacy_name ] = 'none' === $parsed['target'] ? 'false' : 'true';
+				}
+				unset( $attributes[ $key ] );
+			}
+		}
+
+		$groups = JZSA_Shared_Albums::box_token_groups();
+		foreach ( array_keys( $attributes ) as $name ) {
+			$base_name = preg_replace( '/^(?:viewer|lightbox|fullscreen)-/', '', $name );
+			if ( 'activity' === $base_name ) {
+				unset( $attributes[ $name ] );
+				continue;
+			}
+
+			$token_name = 0 === strpos( $name, 'viewer-' ) ? substr( $name, 7 ) : $name;
+			if ( isset( $groups[ $token_name ] ) && is_scalar( $attributes[ $name ] ) && false !== strpos( (string) $attributes[ $name ], '{' ) ) {
+				$tokens = JZSA_Shared_Albums::parse_box_tokens( (string) $attributes[ $name ], $groups[ $token_name ] );
+				$value  = preg_replace( '/\{\s*(?:open-item|open-photo|open-album|download-item|download-photo|open-icon|download-icon)\s*\}/i', '', $tokens['text'] );
+				if ( '' === trim( $value ) ) {
+					unset( $attributes[ $name ] );
+				} else {
+					$attributes[ $name ] = trim( $value );
+				}
+			}
+		}
+
+		return $attributes;
 	}
 
 	/**

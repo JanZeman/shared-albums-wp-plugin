@@ -456,6 +456,78 @@ class ShortcodeToolsTest extends TestCase {
 			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="lightbox" viewer-trigger="click" viewer-max-width="1100"]',
 			$result['v2_4_0']
 		);
+		$this->assertSame( $result['v2_4_0'], $result['v3_0_30'] );
+	}
+
+	public function test_community_variants_downgrade_3_0_30_actions_for_older_plugins(): void {
+		$result = JZSA_Shortcode_Tools::community_variants(
+			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" open="this" download="this" activity="true" info-bottom="{open-item}{open-icon} View in {source}"]',
+			'fullscreen'
+		);
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertStringContainsString( 'open="this"', $result['v3_0_30'] );
+		$this->assertStringContainsString( 'download="this"', $result['v3_0_30'] );
+		$this->assertStringContainsString( 'activity="true"', $result['v3_0_30'] );
+		$this->assertStringContainsString( 'show-link-button="true"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'show-download-button="true"', $result['v2_4_0'] );
+		$this->assertStringNotContainsString( 'activity=', $result['v2_4_0'] );
+		$this->assertSame( 'View in {source}', $result['v2_4_0'] ? self::shortcode_attribute( $result['v2_4_0'], 'info-bottom' ) : '' );
+	}
+
+	public function test_community_variants_upgrade_legacy_buttons_for_current_plugins(): void {
+		$result = JZSA_Shortcode_Tools::community_variants(
+			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" show-link-button="true" show-download-button="false"]',
+			'fullscreen'
+		);
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertStringContainsString( 'open="album"', $result['v3_0_30'] );
+		$this->assertStringContainsString( 'download="none"', $result['v3_0_30'] );
+		$this->assertStringNotContainsString( 'show-link-button=', $result['v3_0_30'] );
+		$this->assertStringNotContainsString( 'show-download-button=', $result['v3_0_30'] );
+		$this->assertStringContainsString( 'show-link-button="true"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'show-download-button="false"', $result['v2_4_0'] );
+	}
+
+	public function test_community_shortcode_generations_match_registry_and_keep_examples_current(): void {
+		$registry_json = file_get_contents( dirname( __DIR__ ) . '/fixtures/community-shortcode-generations.json' );
+		$this->assertNotFalse( $registry_json, 'The Community shortcode generation registry must be readable.' );
+		$registry = json_decode( $registry_json, true );
+		$this->assertIsArray( $registry, 'The Community shortcode generation registry must be valid JSON.' );
+
+		$versions = array_column( $registry['generations'], 'version' );
+		$this->assertSame( $registry['current_generation'], end( $versions ) );
+		$current_variant = 'v' . str_replace( '.', '_', $registry['current_generation'] );
+		$expected_variants = array_column( $registry['generations'], 'variant' );
+
+		foreach ( $registry['examples'] as $example ) {
+			$result = JZSA_Shortcode_Tools::community_variants( $example['source'], 'fullscreen' );
+			$this->assertTrue( $result['ok'], $example['name'] . ' must convert for Community.' );
+
+			$actual_variants = array_values(
+				array_filter(
+					array_keys( $result ),
+					static function ( $key ) {
+						return 1 === preg_match( '/^v\d+_\d+_\d+$/', $key );
+					}
+				)
+			);
+			$this->assertSame( $expected_variants, $actual_variants, 'Update the registry after reviewing Community shortcode generations.' );
+			$this->assertSame( $example['current'], $result[ $current_variant ], $example['name'] . ' must generate the registered current syntax.' );
+
+			$formatted = JZSA_Shortcode_Tools::format( $result[ $current_variant ] );
+			$this->assertTrue( $formatted['ok'], $example['name'] . ' must pass current shortcode validation.' );
+			$this->assertFalse( $formatted['changed'], $example['name'] . ' must already use canonical formatting.' );
+			$this->assertSame( array(), $formatted['issues'], $example['name'] . ' must not produce validation issues.' );
+		}
+	}
+
+	private static function shortcode_attribute( $shortcode, $name ) {
+		if ( preg_match( '/(?:^|\\s)' . preg_quote( $name, '/' ) . '="([^"]*)"/', $shortcode, $match ) ) {
+			return $match[1];
+		}
+		return '';
 	}
 
 	public function test_community_variants_export_both_viewers_with_one_gesture_owner(): void {
