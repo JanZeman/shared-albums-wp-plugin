@@ -555,7 +555,7 @@ class ShortcodeToolsTest extends TestCase {
 		}
 	}
 
-	public function test_controls_style_is_only_added_to_the_3_1_0_community_generation(): void {
+	public function test_controls_style_uses_the_existing_current_community_generation(): void {
 		$result = JZSA_Shortcode_Tools::community_variants(
 			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" controls-style="outline"]',
 			'fullscreen'
@@ -564,14 +564,13 @@ class ShortcodeToolsTest extends TestCase {
 		$this->assertTrue( $result['ok'] );
 		$this->assertStringNotContainsString( 'controls-style=', $result['v2_3_7'] );
 		$this->assertStringNotContainsString( 'controls-style=', $result['v2_4_0'] );
-		$this->assertStringNotContainsString( 'controls-style=', $result['v3_0_30'] );
-		$this->assertStringContainsString( 'controls-style="outline"', $result['v3_1_0'] );
+		$this->assertStringContainsString( 'controls-style="outline"', $result['v3_0_30'] );
 
 		$inherited = JZSA_Shortcode_Tools::community_variants(
 			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen"]',
 			'fullscreen'
 		);
-		$this->assertStringNotContainsString( 'controls-style=', $inherited['v3_1_0'] );
+		$this->assertStringNotContainsString( 'controls-style=', $inherited['v3_0_30'] );
 	}
 
 	public function test_community_variants_preserve_historical_boolean_parsing(): void {

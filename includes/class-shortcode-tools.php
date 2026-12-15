@@ -379,22 +379,13 @@ class JZSA_Shortcode_Tools {
 			);
 		}
 		$current_attributes = self::v3_0_30_community_attributes( $parsed['attributes'] );
-		unset( $current_attributes['controls-style'] );
-		$current_shortcode  = self::serialize( $current_attributes );
-		$style_attributes = $current_attributes;
-		if ( isset( $parsed['attributes']['controls-style'] ) ) {
-			$style = strtolower( trim( (string) $parsed['attributes']['controls-style'] ) );
-			if ( in_array( $style, array( 'classic', 'soft', 'circular', 'outline' ), true ) ) {
-				$style_attributes['controls-style'] = $style;
-			}
-		}
+		$current_shortcode = self::serialize( $current_attributes );
 
 		return array(
 			'ok'       => true,
 			'v2_3_7'   => self::serialize( self::v2_3_7_community_attributes( self::v2_4_0_community_attributes( $current_attributes ) ) ),
 			'v2_4_0'   => self::serialize( self::v2_4_0_community_attributes( $current_attributes ) ),
 			'v3_0_30'  => $current_shortcode,
-			'v3_1_0'   => self::serialize( $style_attributes ),
 			'issues'   => isset( $current['issues'] ) ? $current['issues'] : array(),
 		);
 	}

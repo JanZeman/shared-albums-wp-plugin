@@ -1,10 +1,9 @@
 {
-  "current_generation": "3.1.0",
+  "current_generation": "3.0.30",
   "generations": [
     { "version": "2.3.7", "variant": "v2_3_7" },
     { "version": "2.4.0", "variant": "v2_4_0" },
-    { "version": "3.0.30", "variant": "v3_0_30" },
-    { "version": "3.1.0", "variant": "v3_1_0" }
+    { "version": "3.0.30", "variant": "v3_0_30" }
   ],
   "validator_warnings": {
     "obsolete": [
@@ -95,11 +94,6 @@
       "name": "published sample with deprecated viewer and display syntax",
       "source": "[jzsa-album link=\"https://photos.google.com/share/test?key=abc\" mode=\"slider\" fullscreen-toggle=\"click\" fullscreen-display-max-width=\"1200\"]",
       "current": "[jzsa-album link=\"https://photos.google.com/share/test?key=abc\" mode=\"slider\" viewer=\"fullscreen\" viewer-trigger=\"click\" viewer-max-width=\"1200\"]"
-    },
-    {
-      "name": "published sample with an explicit controls style",
-      "source": "[jzsa-album link=\"https://photos.google.com/share/test?key=abc\" mode=\"slider\" viewer=\"fullscreen\" controls-style=\"outline\"]",
-      "current": "[jzsa-album link=\"https://photos.google.com/share/test?key=abc\" mode=\"slider\" viewer=\"fullscreen\" controls-style=\"outline\"]"
     }
   ]
 }
