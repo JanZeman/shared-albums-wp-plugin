@@ -3405,7 +3405,7 @@ class JZSA_Admin_Pages {
 							);
 							foreach ( $controls_style_samples as $sample_number => $controls_style_sample ) :
 								list( $controls_style, $controls_style_title, $controls_style_description ) = $controls_style_sample;
-								$controls_style_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" limit="6" width="360" controls-style="' . $controls_style . '"]';
+								$controls_style_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" controls-style="' . $controls_style . '" limit="6" width="360"]';
 							?>
 								<div class="jzsa-sample-card">
 									<h3 data-jzsa-anchor="controls-style-<?php echo esc_attr( $controls_style ); ?>"><span><?php echo 'Sample ' . esc_html( (string) $sample_number ) . ': ' . esc_html( $controls_style_title ); ?></span><span class="jzsa-controls-style-preview jzsa-controls-style-preview--<?php echo esc_attr( $controls_style ); ?>" aria-hidden="true"><i></i></span></h3>

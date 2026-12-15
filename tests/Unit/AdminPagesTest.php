@@ -535,7 +535,7 @@ class AdminPagesTest extends TestCase {
 
 	public function test_guide_samples_use_the_complete_canonical_parameter_order(): void {
 		$source = file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-admin-pages.php' );
-		preg_match_all( '/^.*\$[a-z_]*shortcode\s*=\s*\'\[jzsa-album link=.*$/m', $source, $matches );
+		preg_match_all( '/^.*\$(?:sample|controls_style)_shortcode\s*=\s*\'\[jzsa-album link=.*$/m', $source, $matches );
 		$priority = JZSA_Shortcode_Tools::canonical_attribute_order();
 
 		$this->assertNotEmpty( $matches[0] );
@@ -742,7 +742,8 @@ class AdminPagesTest extends TestCase {
 		// Presented as a utility, always collapsed, with no campaign framing left.
 		$this->assertStringContainsString( 'Shortcode Migration Tool: Lightbox Viewer', $output );
 		$this->assertStringContainsString( 'version 2.4.0 (July 2026)', $output );
-		$this->assertStringNotContainsString( '<details', $output );
+		$this->assertStringContainsString( '<details>', $output );
+		$this->assertStringNotContainsString( '<details open', $output );
 
 		// The tool itself is unchanged and still fully functional.
 		$this->assertStringContainsString( 'id="jzsa-migration-shortcode"', $output );

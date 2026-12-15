@@ -25,9 +25,11 @@
 	--jzsa-info-style-radius: 999px;
 }
 
-/* Keep the info overlays clear of corner controls in the newer skins. */
+/* Reserve the actual control hitboxes and their inset around centered top text. */
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) {
-	--jzsa-info-corner-max-width: min(var(--jzsa-info-corner-max-width), 60%);
+	--jzsa-info-top-max-width: calc(100% - 2 * (var(--jzsa-controls-circle-size) + var(--jzsa-control-inset)));
+	--jzsa-info-wide-max-width-fs: calc((100% - 2 * (var(--jzsa-controls-circle-size-fs) + var(--jzsa-control-inset))) / var(--jzsa-controls-fs-scale));
+	--jzsa-info-corner-max-width: calc((100% - var(--jzsa-info-center-max-width-default)) / 2 - var(--jzsa-info-horizontal-inset) - var(--jzsa-info-min-gap) - var(--jzsa-control-inset));
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"])[data-info-background-color="transparent"] :is(.jzsa-info-box, .swiper-pagination, .swiper-album-title) {
 	box-shadow: none;
@@ -229,6 +231,7 @@
 
 /* Lightbox close is distinct from fullscreen exit. */
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-lightbox-active > .jzsa-lightbox-close {
+	translate: calc(-1 * var(--jzsa-control-inset)) var(--jzsa-control-inset);
 	border: 1px solid var(--jzsa-new-border);
 	border-radius: var(--jzsa-new-action-radius);
 	background: var(--jzsa-new-surface);

@@ -401,6 +401,7 @@ class LegacyViewerCompatibilityTest extends TestCase {
 			'lightbox-mosaic-background',
 			'lightbox-mosaic-corner-radius',
 			'fullscreen-corner-radius',
+			'jzsa-controls-style',
 			'jzsa-component',
 		);
 		foreach ( $new_attributes as $attribute ) {

@@ -33,6 +33,11 @@ function jzsa_get_default_viewer() {
     return in_array( $value, array( 'lightbox', 'fullscreen' ), true ) ? $value : 'lightbox';
 }
 
+function jzsa_get_default_controls_style() {
+    $value = get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, 'classic' );
+    return in_array( $value, array( 'classic', 'soft', 'circular', 'outline' ), true ) ? $value : 'classic';
+}
+
 // WordPress time constants.
 define( 'MINUTE_IN_SECONDS', 60 );
 define( 'HOUR_IN_SECONDS',   3600 );

@@ -85,6 +85,13 @@ test.describe('Lightbox - slider / click trigger', () => {
         const close = movedAlbum.locator('.jzsa-lightbox-close');
         await expect(close).toBeVisible();
         await expect(close).toHaveCSS('border-radius', '8px');
+        const closeInset = await close.evaluate((button) => {
+            const album = button.parentElement!.getBoundingClientRect();
+            const bounds = button.getBoundingClientRect();
+            return { top: bounds.top - album.top, right: album.right - bounds.right };
+        });
+        expect(closeInset.top).toBeGreaterThanOrEqual(8);
+        expect(closeInset.right).toBeGreaterThanOrEqual(8);
         await page.keyboard.press('Escape');
         await expect(backdrop(page)).not.toBeVisible();
     });
