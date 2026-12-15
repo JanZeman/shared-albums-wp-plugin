@@ -490,6 +490,24 @@ class ShortcodeToolsTest extends TestCase {
 		$this->assertStringContainsString( 'show-download-button="false"', $result['v2_4_0'] );
 	}
 
+	public function test_community_conversion_preserves_empty_viewer_button_inheritance(): void {
+		$method = new \ReflectionMethod( JZSA_Shortcode_Tools::class, 'v3_0_30_community_attributes' );
+		foreach ( array( 'viewer-', 'fullscreen-', 'lightbox-' ) as $prefix ) {
+			foreach ( array( 'show-link-button' => 'open', 'show-download-button' => 'download' ) as $legacy => $modern ) {
+				$converted = $method->invoke( null, array( $legacy => 'true', $prefix . $legacy => '  ' ) );
+				$this->assertSame( 'open' === $modern ? 'album' : 'this', $converted[ $modern ] );
+				$this->assertArrayNotHasKey( $prefix . $modern, $converted );
+				$this->assertArrayNotHasKey( $prefix . $legacy, $converted );
+				$disabled = $method->invoke( null, array( $legacy => 'true', $prefix . $legacy => 'false' ) );
+				$this->assertSame( 'none', $disabled[ $prefix . $modern ] );
+			}
+		}
+		$result = JZSA_Shortcode_Tools::community_variants( '[jzsa-album link="https://photos.google.com/share/test" viewer="fullscreen" show-link-button="true" fullscreen-show-link-button=""]', 'fullscreen' );
+		$this->assertTrue( $result['ok'] );
+		$this->assertStringContainsString( 'open="album"', $result['v3_0_30'] );
+		$this->assertStringNotContainsString( 'fullscreen-open="none"', $result['v3_0_30'] );
+	}
+
 	public function test_community_variants_preserve_supported_box_settings_per_generation(): void {
 		$result = JZSA_Shortcode_Tools::community_variants(
 			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" info-bottom="{left} Camera" gallery-caption="{gap-8}{description}" album-link="{top}Open album"]',
@@ -555,7 +573,7 @@ class ShortcodeToolsTest extends TestCase {
 		}
 	}
 
-	public function test_controls_style_uses_the_existing_current_community_generation(): void {
+	public function test_controls_style_is_omitted_from_existing_community_generations(): void {
 		$result = JZSA_Shortcode_Tools::community_variants(
 			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" controls-style="outline"]',
 			'fullscreen'
@@ -564,7 +582,7 @@ class ShortcodeToolsTest extends TestCase {
 		$this->assertTrue( $result['ok'] );
 		$this->assertStringNotContainsString( 'controls-style=', $result['v2_3_7'] );
 		$this->assertStringNotContainsString( 'controls-style=', $result['v2_4_0'] );
-		$this->assertStringContainsString( 'controls-style="outline"', $result['v3_0_30'] );
+		$this->assertStringNotContainsString( 'controls-style=', $result['v3_0_30'] );
 
 		$inherited = JZSA_Shortcode_Tools::community_variants(
 			'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen"]',

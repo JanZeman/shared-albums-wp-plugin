@@ -379,6 +379,7 @@ class JZSA_Shortcode_Tools {
 			);
 		}
 		$current_attributes = self::v3_0_30_community_attributes( $parsed['attributes'] );
+		unset( $current_attributes['controls-style'] );
 		$current_shortcode = self::serialize( $current_attributes );
 
 		return array(
@@ -402,6 +403,11 @@ class JZSA_Shortcode_Tools {
 				$modern_name = $prefix . $name;
 				$legacy_name = $prefix . ( 'open' === $name ? 'show-link-button' : 'show-download-button' );
 				if ( ! array_key_exists( $legacy_name, $attributes ) ) {
+					continue;
+				}
+
+				if ( '' !== $prefix && '' === trim( (string) $attributes[ $legacy_name ] ) ) {
+					unset( $attributes[ $legacy_name ] );
 					continue;
 				}
 
