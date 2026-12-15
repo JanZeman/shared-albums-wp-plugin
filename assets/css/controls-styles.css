@@ -8,9 +8,54 @@
 	--jzsa-new-action-radius: var(--jzsa-new-control-radius);
 	--jzsa-new-nav-radius: 50%;
 	--jzsa-new-color: var(--jzsa-controls-color, #fff);
+	--jzsa-control-inset: 10px;
+	--jzsa-play-visual-size: var(--jzsa-controls-circle-size);
+	--jzsa-bottom-control-gap: 6px;
 }
 
-/* Preserve the current hitboxes, placement, visibility and interaction states. */
+/* Move the complete hitbox inward, preserving existing positioning and transforms. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) > .swiper-button-prev {
+	translate: var(--jzsa-control-inset) 0;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) > .swiper-button-next {
+	translate: calc(-1 * var(--jzsa-control-inset)) 0;
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) > :is(.swiper-button-external-link, .swiper-button-download),
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) :is(.jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn, .jzsa-carousel-slide-left-primary, .jzsa-carousel-slide-left-secondary) {
+	translate: var(--jzsa-control-inset) var(--jzsa-control-inset);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) > :is(.swiper-button-fullscreen, .swiper-button-lightbox),
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) :is(.jzsa-gallery-thumb-fs-btn, .jzsa-carousel-slide-fs-btn, .swiper-slide .swiper-button-lightbox) {
+	translate: calc(-1 * var(--jzsa-control-inset)) var(--jzsa-control-inset);
+}
+/* Classic positions use the icon size; modern surfaces occupy the full hitbox. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"])[data-show-link-button="true"][data-show-download-button="true"] > .swiper-button-download,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn + .jzsa-gallery-thumb-download-btn,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-carousel-slide-left-secondary {
+	translate: calc(var(--jzsa-control-inset) + 12px) var(--jzsa-control-inset);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen)[data-fullscreen-show-link-button="true"][data-fullscreen-show-download-button="true"] > .swiper-button-download,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-lightbox-active[data-lightbox-show-link-button="true"][data-lightbox-show-download-button="true"] > .swiper-button-download {
+	translate: calc(var(--jzsa-control-inset) + 6px) var(--jzsa-control-inset);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-has-dual-expand > .swiper-button-lightbox,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-has-dual-expand .swiper-slide .swiper-button-lightbox,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-has-dual-expand .jzsa-gallery-item .swiper-button-lightbox {
+	translate: calc(-1 * (var(--jzsa-control-inset) + 6px)) var(--jzsa-control-inset);
+}
+/* Fullscreen positions this control two pixels above the album edge. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]).jzsa-pseudo-fullscreen > .swiper-button-fullscreen,
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):fullscreen > .swiper-button-fullscreen {
+	translate: calc(-1 * var(--jzsa-control-inset)) calc(var(--jzsa-control-inset) + 2px);
+}
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):-webkit-full-screen > .swiper-button-fullscreen {
+	translate: calc(-1 * var(--jzsa-control-inset)) calc(var(--jzsa-control-inset) + 2px);
+}
+@media (max-width: 480px) {
+	[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) { --jzsa-control-inset: 8px; }
+}
+
+/* Preserve the current hitbox sizes, visibility and interaction states. */
 [data-jzsa-controls-style="soft"] .swiper-button-next,
 [data-jzsa-controls-style="soft"] .swiper-button-prev,
 [data-jzsa-controls-style="soft"] .swiper-button-play-pause,

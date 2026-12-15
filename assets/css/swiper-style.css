@@ -24,7 +24,7 @@ background-color: var(--gallery-bg-color, #FFFFFF);
     --jzsa-controls-pill-radius: 20px;
     --jzsa-controls-square-radius: 4px;
     --jzsa-bottom-control-gap: 1px;
-    --jzsa-progress-safe-gap: 3px;
+    --jzsa-progress-safe-gap: 5px;
     --jzsa-safe-stack-gap: 4px;
     --jzsa-slideshow-progress-bottom: 4px;
     --jzsa-slideshow-progress-height: 2px;
