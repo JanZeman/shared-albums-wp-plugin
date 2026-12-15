@@ -509,6 +509,11 @@ test.describe('Shortcode Migration Tool', () => {
     test.beforeEach(async ({ page }) => {
         await loginAsAdmin(page);
 		await page.goto(SETTINGS_URL);
+		const migration = page.locator('#jzsa-shortcode-migration');
+		const disclosure = migration.locator('details');
+		if (await disclosure.count()) {
+			await disclosure.locator('summary').click();
+		}
         await expect(page.locator('#jzsa-migrate-shortcode')).toBeVisible();
     });
 

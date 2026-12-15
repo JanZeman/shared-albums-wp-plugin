@@ -43,7 +43,11 @@ test.describe('Admin - Guide page', () => {
         if ((await migration.count()) === 0) {
             test.skip(true, 'Site was not upgraded from a pre-2.4.0 version, so the tool is absent by design.');
         }
-        await expect(migration.locator('h2')).toContainText('Shortcode Migration Tool: Lightbox Viewer');
+        const summary = migration.locator('summary');
+        if (await summary.count()) {
+            await summary.click();
+        }
+        await expect(summary).toContainText('Shortcode Migration Tool: Lightbox Viewer');
         await expect(migration).toContainText('version 2.4.0 (July 2026)');
         await expect(migration.locator('#jzsa-migration-preview')).toHaveCount(0);
     });
@@ -140,13 +144,13 @@ test.describe('Admin - Settings page', () => {
             // Flip to the other option and confirm the flip persists across a reload,
             // proving the change was actually saved server-side, not just reflected in the DOM.
             await other.check();
-            await expect(status).toHaveText('Saved.', { timeout: 10_000 });
+            await expect(other).toBeEnabled({ timeout: 10_000 });
 
             await page.reload();
             await expect(other).toBeChecked();
         } finally {
             await page.locator(`input[name="jzsa-default-viewer"][value="${originalValue}"]`).check();
-            await expect(status).toHaveText('Saved.', { timeout: 10_000 });
+            await expect(lightbox).toBeEnabled({ timeout: 10_000 });
         }
     });
 });

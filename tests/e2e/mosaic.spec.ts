@@ -140,12 +140,13 @@ test.describe('Mosaic - data attributes', () => {
             return { width: style.width, height: style.height, left: style.left, top: style.top, transform: style.transform };
         });
         expect(visualControl).toEqual({
-            width: '36px',
-            height: '36px',
+            width: '30px',
+            height: '30px',
             left: '50%',
             top: '50%',
-            transform: 'matrix(1, 0, 0, 1, -18, -18)',
+            transform: 'matrix(1, 0, 0, 1, -15, -15)',
         });
+        expect((36 - parseFloat(visualControl.height)) / 2).toBe(3);
 
         const mosaicBox = await verticalMosaic.boundingBox();
         const prevBox = await verticalPrev.boundingBox();
@@ -157,6 +158,8 @@ test.describe('Mosaic - data attributes', () => {
         expect(Math.abs((nextBox!.x + nextBox!.width / 2) - (mosaicBox!.x + mosaicBox!.width / 2))).toBeLessThanOrEqual(1);
         await expect(verticalPrev).toHaveCSS('transform', 'none');
         await expect(verticalNext).toHaveCSS('transform', 'none');
+        await expect(verticalPrev).toHaveCSS('translate', 'none');
+        await expect(verticalNext).toHaveCSS('translate', 'none');
         const prevGlyphTransform = await verticalPrev.evaluate((button) => getComputedStyle(button, '::after').transform);
         const nextGlyphTransform = await verticalNext.evaluate((button) => getComputedStyle(button, '::after').transform);
         expect(prevGlyphTransform).toBe('none');

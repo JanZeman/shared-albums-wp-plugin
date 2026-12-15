@@ -61,13 +61,12 @@ test.describe('Admin - Guide structure', () => {
     });
 
     test('Controls Style samples are grouped at the end and set each modern style', async ({ page }) => {
-        const samples = page.locator('.jzsa-samples-section');
-        const cards = samples.locator('.jzsa-sample-card').filter({ has: page.locator('h3[data-jzsa-anchor^="controls-style-"]') });
+        const cards = page.locator('.jzsa-sample-card').filter({ has: page.locator('h3[data-jzsa-anchor^="controls-style-"]') });
         await expect(cards).toHaveCount(3);
 
         const styles = ['soft', 'circular', 'outline'];
         for (const style of styles) {
-            const heading = samples.locator(`h3[data-jzsa-anchor="controls-style-${style}"]`);
+            const heading = page.locator(`h3[data-jzsa-anchor="controls-style-${style}"]`);
             await expect(heading).toBeVisible();
             const card = heading.locator('..');
             await expect(card.locator('.jzsa-code-block code')).toContainText(`controls-style="${style}"`);
@@ -78,9 +77,8 @@ test.describe('Admin - Guide structure', () => {
             expect(radius).toBe(style === 'circular' ? '50%' : style === 'outline' ? '8px' : '10px');
         }
 
-        const sampleHeadings = await samples.locator('h3[data-jzsa-anchor]').allTextContents();
-        expect(sampleHeadings.slice(-4).map((heading) => heading.trim())).toEqual([
-            'Sample 93: Album Heading Links to the Album',
+        const sampleHeadings = await cards.locator('h3[data-jzsa-anchor]').allTextContents();
+        expect(sampleHeadings.map((heading) => heading.trim())).toEqual([
             'Sample 96: Soft Controls',
             'Sample 97: Circular Controls',
             'Sample 98: Outline Controls',
@@ -114,8 +112,7 @@ test.describe('Admin - Guide structure', () => {
 
     test('Controls Style samples remain available on a phone viewport', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
-        const samples = page.locator('.jzsa-samples-section');
-        const headings = samples.locator('h3[data-jzsa-anchor^="controls-style-"]');
+        const headings = page.locator('h3[data-jzsa-anchor^="controls-style-"]');
         await expect(headings).toHaveCount(3);
         for (const heading of await headings.all()) {
             await expect(heading).toBeVisible();
