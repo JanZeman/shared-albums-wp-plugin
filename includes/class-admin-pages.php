@@ -3408,9 +3408,8 @@ class JZSA_Admin_Pages {
 								$controls_style_shortcode = '[jzsa-album link="' . $album_sample_link . '" mode="slider" viewer="lightbox" limit="6" width="360" controls-style="' . $controls_style . '"]';
 							?>
 								<div class="jzsa-sample-card">
-									<h3 data-jzsa-anchor="controls-style-<?php echo esc_attr( $controls_style ); ?>"><?php echo 'Sample ' . esc_html( (string) $sample_number ) . ': ' . esc_html( $controls_style_title ); ?></h3>
+									<h3 data-jzsa-anchor="controls-style-<?php echo esc_attr( $controls_style ); ?>"><span><?php echo 'Sample ' . esc_html( (string) $sample_number ) . ': ' . esc_html( $controls_style_title ); ?></span><span class="jzsa-controls-style-preview jzsa-controls-style-preview--<?php echo esc_attr( $controls_style ); ?>" aria-hidden="true"><i></i></span></h3>
 									<p class="jzsa-controls-style-sample-description">
-										<span class="jzsa-controls-style-preview jzsa-controls-style-preview--<?php echo esc_attr( $controls_style ); ?>" aria-hidden="true"><i></i></span>
 										<span>
 											<?php echo esc_html( $controls_style_description ); ?>
 											<?php echo wp_kses_post( sprintf( /* translators: %s: link to the Controls Style setting */ __( 'Set this as the default in <a href="%s">Settings</a>. This shortcode still sets the style for this gallery only.', 'janzeman-shared-albums-for-google-photos' ), esc_url( $controls_style_settings_url ) ) ); ?>

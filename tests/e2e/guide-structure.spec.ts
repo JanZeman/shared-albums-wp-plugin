@@ -72,7 +72,7 @@ test.describe('Admin - Guide structure', () => {
             const card = heading.locator('..');
             await expect(card.locator('.jzsa-code-block code')).toContainText(`controls-style="${style}"`);
             await expect(card.locator(`.jzsa-album[data-jzsa-controls-style="${style}"]`).first()).toBeAttached();
-            const preview = card.locator(`.jzsa-controls-style-preview--${style}`);
+            const preview = heading.locator(`.jzsa-controls-style-preview--${style}`);
             await expect(preview).toBeVisible();
             const radius = await preview.evaluate((element) => getComputedStyle(element).borderRadius);
             expect(radius).toBe(style === 'circular' ? '50%' : style === 'outline' ? '8px' : '10px');
