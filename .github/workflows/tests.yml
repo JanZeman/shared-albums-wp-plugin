@@ -123,6 +123,7 @@ jobs:
         run: npx playwright test
         env:
           JZSA_E2E_SKIP_SETUP: '1'
+          JZSA_E2E_WP_CONTAINER: jzsa-wordpress
 
       - name: Upload Playwright report
         if: always()

@@ -1,16 +1,18 @@
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { gotoFixture } from './support/navigation';
 
-// Requires the local Docker WordPress stack and the seeded gallery fixture.
+// Requires a Docker WordPress instance and the seeded gallery fixture.
 function evictAlbum(url: string): void {
-    const php = '$album = $argv[1]; require "/var/www/html/wp-load.php"; ' +
+    const php = '$album = $argv[1]; require rtrim($argv[2], "/") . "/wp-load.php"; ' +
         'delete_transient("jzsa_album_" . md5($album)); ' +
         'delete_transient("jzsa_backup_album_" . md5($album)); ' +
         'if (false !== get_transient("jzsa_album_" . md5($album)) || false !== get_transient("jzsa_backup_album_" . md5($album))) { exit(1); }';
-    execFileSync('docker', ['compose', 'exec', '-T', 'wp', 'php', '-r', php, url], {
-        cwd: resolve(process.cwd(), '../../_docker'),
+    const container = process.env.JZSA_E2E_WP_CONTAINER;
+    const target = container
+        ? ['exec', container]
+        : ['compose', 'exec', '-T', process.env.JZSA_E2E_WP_SERVICE ?? 'wordpress'];
+    execFileSync('docker', [...target, 'php', '-r', php, url, process.env.WP_ROOT ?? '/var/www/html'], {
         stdio: 'pipe',
     });
 }

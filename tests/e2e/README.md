@@ -16,6 +16,12 @@ Default target:
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080
 ```
 
+The gallery cache recovery test runs PHP in the WordPress container. Set
+`JZSA_E2E_WP_CONTAINER` for a standalone container, or `JZSA_E2E_WP_SERVICE`
+for a Docker Compose service (default: `wordpress`). Docker Compose uses the
+current directory and its usual `COMPOSE_FILE` setting. Set `WP_ROOT` if the
+WordPress root in the container differs from `/var/www/html`.
+
 Default WordPress users:
 
 ```bash
