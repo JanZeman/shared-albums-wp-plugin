@@ -3535,7 +3535,7 @@ class JZSA_Admin_Pages {
 					<img src="<?php echo esc_url( $logo_url ); ?>" alt="" width="56" height="56">
 				</div>
 				<div class="jzsa-dash-promo-body">
-					<h3><?php esc_html_e( 'New in 3.1.0: refreshed design and Controls Styles', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+					<h3><?php esc_html_e( 'New in 3.1.0: Refreshed Design and Controls Styles', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 					<p><?php esc_html_e( 'Choose Classic, Soft, Circular, or Outline as your site default for gallery controls in Settings.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<p><?php esc_html_e( 'Comments and likes remain available with activity="true" on photos from Google Photos and Apple iCloud.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 					<a href="<?php echo esc_url( $settings_url ); ?>" class="button button-primary"><?php esc_html_e( 'See Settings', 'janzeman-shared-albums-for-google-photos' ); ?></a>

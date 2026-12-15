@@ -162,12 +162,12 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.1.0 =
-* Fixed: Community examples now use shortcode syntax supported by the installed plugin version, following [@janzeman](https://profiles.wordpress.org/janzeman/)'s report.
-* New: Choose Classic, Soft, Circular, or Outline controls. Requested by Jan Zeman. New installations start with Outline; existing installations keep Classic until you change the setting.
-* Changed: UI redesign - calmer, more consistent look of the admin pages, the Guide banner and the Community page. Galleries, shortcodes and default values stay the same.
-* Changed: the loading spinner and the error and warning boxes are easier to see on light, dark and photo backgrounds.
-* Hardened: the public album requests of the plugin only answer for albums your site already shows.
-* Fixed: galleries can still load more photos and refresh expired media URLs after cache eviction, as identified in [@janzeman](https://profiles.wordpress.org/janzeman/)'s pre-release review.
+* New: Choose from four control styles - Classic, Soft, Circular, and Outline. Set a site-wide default in Settings or override it per gallery with `controls-style`. New installations start with Outline; existing installations keep Classic unless changed.
+* Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
+* Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
+* Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
+* Fixed: Galleries can continue loading photos and refreshing expired media URLs after cache eviction.
+* Hardened: Public album requests are restricted to albums previously rendered or cached by the site.
 
 = 3.0.32 =
 * Fixed: with a transparent info background, the comment and reaction icons and the video length now get the same dark halo as the info boxes, so they stay readable on light photos.
@@ -450,7 +450,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.1.0 =
-The Guide page now opens with a short Quick Onboarding and the admin pages get a calmer look. Galleries keep their look; only the loading spinner and error boxes are slightly clearer.
+Set the site-wide controls style to Classic, Soft, Circular, or Outline in Settings; new installations start with Outline, while existing sites keep Classic. The redesigned admin pages, Guide, and Community Directory have a cleaner look, and this release improves gallery reliability and compatibility.
 
 = 3.0.32 =
 Comment and reaction icons stay readable on light photos with a transparent info background.

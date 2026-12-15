@@ -689,7 +689,7 @@ class AdminPagesTest extends TestCase {
 
 		// Deliberately not gated on JZSA_VIEWER_MIGRATION_NOTICE_OPTION: the announcement
 		// is for every site, fresh installs too.
-		$this->assertStringContainsString( 'New in 3.1.0: refreshed design and Controls Styles', $output );
+		$this->assertStringContainsString( 'New in 3.1.0: Refreshed Design and Controls Styles', $output );
 		$this->assertStringContainsString( 'Classic, Soft, Circular, or Outline', $output );
 		$this->assertStringContainsString( 'activity=&quot;true&quot;', $output );
 		$this->assertStringContainsString( 'See Settings', $output );
@@ -706,7 +706,7 @@ class AdminPagesTest extends TestCase {
 		$this->admin_pages->render_dashboard_announcement();
 		$output = ob_get_clean();
 
-		$this->assertStringContainsString( 'New in 3.1.0: refreshed design and Controls Styles', $output );
+		$this->assertStringContainsString( 'New in 3.1.0: Refreshed Design and Controls Styles', $output );
 	}
 
 	public function test_dashboard_announcement_can_be_dismissed_per_user(): void {
