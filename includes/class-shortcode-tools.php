@@ -463,6 +463,18 @@ class JZSA_Shortcode_Tools {
 			}
 		}
 
+		foreach ( array( 'album-heading' => '{album-title}', 'album-link' => 'Open album in {source}' ) as $name => $default_text ) {
+			if ( ! isset( $attributes[ $name ] ) || ! is_scalar( $attributes[ $name ] ) ) {
+				continue;
+			}
+			$value = strtolower( trim( (string) $attributes[ $name ] ) );
+			if ( 'true' === $value ) {
+				$attributes[ $name ] = $default_text;
+			} elseif ( in_array( $value, array( '', 'false', 'none' ), true ) ) {
+				unset( $attributes[ $name ] );
+			}
+		}
+
 		return $attributes;
 	}
 

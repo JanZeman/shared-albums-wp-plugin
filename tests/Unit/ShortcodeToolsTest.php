@@ -532,10 +532,27 @@ class ShortcodeToolsTest extends TestCase {
 		);
 
 		$this->assertTrue( $result['ok'] );
-		$this->assertStringContainsString( 'album-heading="true"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'album-heading="{album-title}"', $result['v2_4_0'] );
 		$this->assertStringContainsString( 'album-heading-text-align="center"', $result['v2_4_0'] );
-		$this->assertStringContainsString( 'album-link="true"', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'album-link="Open album in {source}"', $result['v2_4_0'] );
 		$this->assertStringContainsString( 'album-link-position="top"', $result['v2_4_0'] );
+	}
+
+	public function test_community_variants_export_album_text_boolean_values(): void {
+		foreach ( array( 'true', 'TRUE', 'false', 'FALSE', 'none' ) as $value ) {
+			$result = JZSA_Shortcode_Tools::community_variants(
+				'[jzsa-album link="https://photos.google.com/share/test" mode="slider" viewer="fullscreen" album-heading="' . $value . '" album-link="' . $value . '"]',
+				'fullscreen'
+			);
+			$this->assertTrue( $result['ok'] );
+			if ( 'true' === strtolower( $value ) ) {
+				$this->assertStringContainsString( 'album-heading="{album-title}"', $result['v2_4_0'] );
+				$this->assertStringContainsString( 'album-link="Open album in {source}"', $result['v2_4_0'] );
+			} else {
+				$this->assertStringNotContainsString( 'album-heading=', $result['v2_4_0'] );
+				$this->assertStringNotContainsString( 'album-link=', $result['v2_4_0'] );
+			}
+		}
 	}
 
 	public function test_community_variants_preserve_historical_boolean_parsing(): void {
