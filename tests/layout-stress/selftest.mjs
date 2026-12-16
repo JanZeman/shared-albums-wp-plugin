@@ -8,6 +8,8 @@ import { generate,coverage,shortcode,WIDTHS } from './cases.mjs';
 import { intersection,inspect } from './oracle.mjs';
 import { classifyGalleryState,compareGeometry,GEOMETRY_TOLERANCE } from './contracts.mjs';
 import { movePointerToReveal,activateControlAtPoint } from './interactions.mjs';
+import { RUN_LEVELS,selectRunLevel,selectShard,viewerPairKey } from './profiles.mjs';
+import { aggregateIssues,buildRunSummary } from './reports.mjs';
 const r=(left,top,right,bottom)=>({left,top,right,bottom});
 const item=(id,rect,related=[])=>({id,rect,related});
 test('seeded generation is deterministic, unique and reproducible',()=>{
@@ -65,14 +67,67 @@ test('touch-capable reveal moves the pointer while control activation uses touch
   assert.equal(await activateControlAtPoint(page,{click:async options=>{clicked=options.timeout===10000;}},false),true);
   assert.equal(clicked,true);
 });
+test('stress levels are deterministic, nested, balanced and preserve viewer parity pairs',()=>{
+  const manifest=generate(20261216,1000,'quick');
+  const smoke=selectRunLevel(manifest,'smoke');
+  const focused=selectRunLevel(manifest,'focused');
+  const broad=selectRunLevel(manifest,'broad');
+  const full=selectRunLevel(manifest,'full');
+  const ids=value=>new Set(value.cases.map(testCase=>testCase.id));
+  const smokeIds=ids(smoke),focusedIds=ids(focused),broadIds=ids(broad),fullIds=ids(full);
+  assert.deepEqual(RUN_LEVELS,{smoke:400,focused:1200,broad:3600,full:null});
+  assert.deepEqual([...smokeIds],[...ids(selectRunLevel(manifest,'smoke'))]);
+  assert.equal(smokeIds.size,400);assert.equal(focusedIds.size,1200);assert.equal(broadIds.size,3600);assert.equal(fullIds.size,7192);
+  assert.ok([...smokeIds].every(id=>focusedIds.has(id)));
+  assert.ok([...focusedIds].every(id=>broadIds.has(id)));
+  assert.ok([...broadIds].every(id=>fullIds.has(id)));
+  for(const key of ['style','mode','path'])assert.equal(new Set(smoke.cases.map(testCase=>testCase[key])).size,{style:4,mode:3,path:4}[key]);
+  const pairs=new Map();
+  for(const testCase of focused.cases){
+    if(!['fullscreen','via-lightbox'].includes(testCase.path))continue;
+    const key=viewerPairKey(testCase),pair=pairs.get(key)??new Set();pair.add(testCase.path);pairs.set(key,pair);
+  }
+  assert.ok([...pairs.values()].filter(pair=>pair.size===2).length>=252);
+  for(let shard=1;shard<=8;shard++){
+    const shardCases=selectShard(focused.cases,shard,8),shardIds=new Set(shardCases.map(testCase=>testCase.id));
+    for(const [key,pairPaths] of pairs){
+      if(pairPaths.size!==2)continue;
+      const members=focused.cases.filter(testCase=>viewerPairKey(testCase)===key&&['fullscreen','via-lightbox'].includes(testCase.path));
+      assert.equal(members.length,2);
+      const shardMembers=members.filter(testCase=>shardIds.has(testCase.id)).length;
+      assert.ok(shardMembers===0||shardMembers===2);
+    }
+  }
+});
+test('run report distinguishes finding occurrences, affected cases and runner errors',()=>{
+  const rows=[
+    {id:'a',group:'g1',status:'issues',issues:[{rule:'GEO-05',phase:'inline'},{rule:'GEO-05',phase:'lightbox'}]},
+    {id:'b',group:'g1',status:'issues',issues:[{rule:'GEO-05',phase:'inline'}]},
+    {id:'c',group:'g2',status:'clean',issues:[]},
+    {id:'d',group:'g2',status:'error',issues:[]},
+  ];
+  const findings=aggregateIssues(rows);
+  assert.equal(findings.issueOccurrences,3);
+  assert.equal(findings.scenariosWithFindings,2);
+  assert.deepEqual(findings.byRule['GEO-05'],{occurrences:3,scenarios:2});
+  const report=buildRunSummary({status:'complete',level:'smoke',startedAt:'start',finishedAt:'finish',elapsedMs:8000,
+    expectedCases:4,recordedCases:rows,plannedCases:rows,runnerErrors:0,coverage:{coveredTargetedPairs:4},metadata:{runnerVersion:3}});
+  assert.equal(report.casesPerSecond,0.5);
+  assert.equal(report.candidateCases,2);
+  assert.equal(report.errors,1);
+  assert.equal(report.caseErrors,1);
+  assert.equal(report.runnerErrors,0);
+  assert.equal(report.groups.g1.expected,2);
+  assert.equal(report.findings.byRule['GEO-05'].scenarios,2);
+});
 test('comparison rejects mismatched environments and inconsistent run summaries',()=>{
   const dir=mkdtempSync(join(tmpdir(),'jzsa-layout-compare-'));
   const runner=resolve('tests/layout-stress/run.mjs');
   const makeRun=(environment='same',summaryOverride={},reverseEnvironment=false)=>{
     const env=reverseEnvironment?{php:'same',wordpress:environment}:{wordpress:environment,php:'same'};
-    const header={type:'header',version:1,runnerVersion:2,manifestHash:'manifest',commit:'commit',browser:'chromium',browserVersion:'1',expected:1,environment:env,runnerConfig:{caseIsolation:'one-page-and-context-per-case'}};
+    const header={type:'header',version:1,runnerVersion:3,level:'smoke',sourceManifestHash:'source',manifestHash:'manifest',commit:'commit',browser:'chromium',browserVersion:'1',expected:1,environment:env,runnerConfig:{caseIsolation:'one-page-and-context-per-case'}};
     const row={type:'case',id:'case-1',status:'clean',issues:[],snapshots:[],case:{id:'case-1',group:'g',path:'inline'}};
-    const summary={type:'summary',cases:1,issues:0,errors:0,clean:1,...summaryOverride};
+    const summary={type:'summary',schemaVersion:1,status:'complete',expected:1,recorded:1,cases:1,issues:0,errors:0,runnerErrors:0,caseErrors:0,clean:1,elapsedMs:1000,findings:{issueOccurrences:0,scenariosWithFindings:0,byRule:{},byPhase:{}},...summaryOverride};
     return [header,row,summary].map(value=>JSON.stringify(value)).join('\n')+'\n';
   };
   const baseline=join(dir,'baseline.jsonl'),candidate=join(dir,'candidate.jsonl'),out=join(dir,'comparison.json');

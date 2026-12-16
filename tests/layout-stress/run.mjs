@@ -6,6 +6,8 @@ import { generate,coverage,shortcode,ALBUM,VERSION } from './cases.mjs';
 import { collect,inspect } from './oracle.mjs';
 import { classifyGalleryState,compareGeometry } from './contracts.mjs';
 import { movePointerToReveal,activateControlAtPoint } from './interactions.mjs';
+import { RUN_LEVELS,selectRunLevel,selectShard } from './profiles.mjs';
+import { buildRunSummary } from './reports.mjs';
 
 const args=process.argv.slice(2), command=args.shift();
 function option(name, fallback) { const i=args.indexOf('--'+name); return i<0?fallback:args[i+1]; }
@@ -26,7 +28,11 @@ async function run() {
   if(process.env.JZSA_LAYOUT_STRESS_ALLOW_FIXTURES!=='1') throw Error('Explicit disposable local test database opt-in is required.');
   const manifestPath=option('manifest','layout-stress-manifest.json');const raw=readFileSync(manifestPath,'utf8'),manifest=JSON.parse(raw);
   if(manifest.version!==VERSION||!Array.isArray(manifest.cases)) throw Error('Manifest version mismatch');
-  const hash=digest(raw);const browserName=option('browser','chromium');
+  const level=option('level',null);
+  if(!level||!Object.hasOwn(RUN_LEVELS,level))throw Error(`Use --level ${Object.keys(RUN_LEVELS).join('|')}`);
+  const startedAt=new Date().toISOString(),startedMonotonic=process.hrtime.bigint();
+  const sourceManifestHash=digest(raw),levelManifest=selectRunLevel(manifest,level);
+  const browserName=option('browser','chromium');
   if(!['chromium','firefox','webkit'].includes(browserName)) throw Error('Invalid browser');
   const shard=option('shard','1/1').split('/').map(Number);
   if(shard.length!==2||!shard.every(Number.isSafeInteger)||shard[0]<1||shard[0]>shard[1])throw Error('Use --shard N/M');
@@ -34,7 +40,7 @@ async function run() {
   const base=new URL(baseURL);
   if(!['localhost','127.0.0.1','[::1]'].includes(base.hostname))throw Error('Only local disposable WordPress targets are supported');
   const wanted=option('case',null);
-  let cases=manifest.cases.filter((c,i)=>(i%shard[1])===shard[0]-1&&(!wanted||c.id===wanted));
+  let cases=selectShard(levelManifest.cases,shard[0],shard[1]).filter(c=>!wanted||c.id===wanted);
   if(args.includes('--pilot')){
     const representatives=new Map();
     for(const c of cases){const key=[c.style,c.mode,c.path].join(':');if(!representatives.has(key))representatives.set(key,c);}
@@ -61,16 +67,23 @@ async function run() {
   }catch(error){try{fixtureCall({action:'release',run_token:runToken});}catch{}throw error;}
   let commit='unknown';try{commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();}catch{}
   let browser=null;
-  const header={type:'header',version:VERSION,runnerVersion:2,manifestHash:hash,commit,browser:browserName,shard,expected:cases.length,runToken,environment:fixture.environment,runnerConfig:{caseIsolation:'one-page-and-context-per-case',actionTimeoutMs:10000,initializationTimeoutMs:10000,geometryTolerance:0.75}};
+  const manifestHash=digest(JSON.stringify({version:VERSION,sourceManifestHash,level,shard,wanted,pilot:args.includes('--pilot'),caseIds:cases.map(testCase=>testCase.id)}));
+  const startedMonotonicMs=Number(startedMonotonic)/1e6;
+  const header={type:'header',version:VERSION,runnerVersion:3,level,sourceManifestHash,manifestHash,startedAt,commit,browser:browserName,shard,expected:cases.length,runToken,environment:fixture.environment,runnerConfig:{caseIsolation:'one-page-and-context-per-case',actionTimeoutMs:10000,initializationTimeoutMs:10000,geometryTolerance:0.75,touchReveal:'pointer-move',touchActivation:'touchscreen-tap'}};
   write(out,'');
   const record=row=>appendFileSync(out,JSON.stringify(row)+'\n');
   const summary={cases:0,issues:0,errors:0,clean:0};
   let runError=null,releaseError=null;
+  let interruptedBy=null;
+  const interrupt=signal=>{interruptedBy??=signal;};
+  process.on('SIGINT',interrupt);
+  process.on('SIGTERM',interrupt);
   let lastHeartbeat=Date.now();
   try {
     browser=await playwright[browserName].launch({headless:true});
     header.browserVersion=browser.version();write(out,JSON.stringify(header)+'\n');
     for(let index=0;index<batches.length;index++){
+      if(interruptedBy)break;
       const batch=batches[index],c=batch.cases[0], [width,height]=c.screen, touch=c.pointer==='touch';
       const context=await browser.newContext({viewport:{width,height},hasTouch:touch,deviceScaleFactor:1,locale:'en-US',reducedMotion:'reduce'});
       const row={type:'case',id:c.id,group:c.group,case:c,status:'clean',issues:[],snapshots:[]};
@@ -165,19 +178,39 @@ async function run() {
         if(heartbeat.heartbeat!==true)throw Error('Fixture database lock heartbeat was not confirmed');
         lastHeartbeat=Date.now();
       }
+      if(interruptedBy)break;
     }
   }catch(error){runError=String(error);summary.errors++;}
   finally{
     if(browser){try{await browser.close();}catch(error){summary.errors++;runError??=`Browser cleanup failed: ${error}`;}}
     try{fixtureCall({action:'release',run_token:runToken});}catch(error){releaseError=String(error);summary.errors++;}
+    process.off('SIGINT',interrupt);
+    process.off('SIGTERM',interrupt);
   }
   if(runError)record({type:'run-error',error:runError});
   if(releaseError)record({type:'run-lock-release-error',error:releaseError});
-  record({type:'summary',...summary});console.log(JSON.stringify({out,...summary},null,2));
+  const casesRecorded=readFileSync(out,'utf8').trim().split('\n').slice(1).map(line=>JSON.parse(line)).filter(row=>row.type==='case');
+  const caseErrorCount=casesRecorded.filter(row=>row.status==='error').length;
+  const finishedAt=new Date().toISOString();
+  const elapsedMs=Math.round(Number(process.hrtime.bigint())/1e6-startedMonotonicMs);
+  const status=interruptedBy?'interrupted':runError||releaseError?'failed':'complete';
+  const report=buildRunSummary({
+    status,level,startedAt,finishedAt,elapsedMs,expectedCases:cases.length,recordedCases:casesRecorded,
+    plannedCases:cases,runnerErrors:summary.errors-caseErrorCount,coverage:coverage({...manifest,cases}),
+    metadata:{runnerVersion:header.runnerVersion,manifestHash:header.manifestHash,sourceManifestHash,
+      commit,browser:browserName,browserVersion:header.browserVersion,shard,environment:fixture.environment,
+      runnerConfig:header.runnerConfig},
+    runError,releaseError,interruptedBy,
+  });
+  const summaryPath=out.replace(/\.jsonl$/,'')+'.summary.json';
+  record(report);write(summaryPath,JSON.stringify(report,null,2));
+  console.log(JSON.stringify({out,summary:summaryPath,...report},null,2));
   // Diagnostic benchmark: report everything instead of aborting at first defect.
   // Infrastructure failures remain nonzero. Existing layout defects are data.
-  if(summary.errors)process.exitCode=2;
+  if(interruptedBy)process.exitCode=interruptedBy==='SIGINT'?130:143;
+  else if(summary.errors)process.exitCode=2;
 }
+
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});await page.waitForTimeout(180);}
 async function reveal(page,locator){
   await locator.scrollIntoViewIfNeeded({timeout:5000});
@@ -265,6 +298,7 @@ function readRun(file){
   const headers=rows.filter(r=>r.type==='header'),summaries=rows.filter(r=>r.type==='summary');
   const header=headers[0],cases=rows.filter(r=>r.type==='case'),summary=summaries[0];
   if(headers.length!==1||summaries.length!==1||!header||!summary)throw Error(`Incomplete or ambiguous run: ${file}`);
+  if(summary.status!=='complete'||summary.recorded!==cases.length||summary.expected!==cases.length)throw Error(`Run did not complete: ${file}`);
   if(rows.some(r=>r.type==='run-error'||r.type==='run-lock-release-error'))throw Error(`Runner-level failure: ${file}`);
   if(new Set(cases.map(c=>c.id)).size!==cases.length)throw Error(`Duplicate IDs: ${file}`);
   if(header.expected!==cases.length||summary.cases!==cases.length)throw Error(`Incomplete case coverage: ${file}`);
@@ -272,19 +306,36 @@ function readRun(file){
   if(cases.some(c=>!c.id||!['clean','issues','error'].includes(c.status)||!Array.isArray(c.issues)||!Array.isArray(c.snapshots)))throw Error(`Malformed case record: ${file}`);
   const errorCount=cases.filter(c=>c.status==='error').length,cleanCount=cases.filter(c=>c.status==='clean').length;
   const issueCount=cases.reduce((sum,c)=>sum+c.issues.length,0);
-  if(summary.errors<errorCount||summary.clean!==cleanCount||summary.issues!==issueCount)throw Error(`Run summary does not match case records: ${file}`);
+  if(summary.caseErrors!==errorCount||summary.errors!==summary.runnerErrors+errorCount||
+      summary.clean!==cleanCount||summary.issues!==issueCount)throw Error(`Run summary does not match case records: ${file}`);
   if(cases.some(c=>c.status==='clean'&&c.issues.length||c.status==='issues'&&!c.issues.length))throw Error(`Case status does not match findings: ${file}`);
   return {header,summary,cases:new Map(cases.map(c=>[c.id,c]))};
 }
 function compare(){
   const a=readRun(option('baseline','baseline.jsonl')),b=readRun(option('candidate','candidate.jsonl'));
   const canonical=value=>Array.isArray(value)?`[${value.map(canonical).join(',')}]`:value&&typeof value==='object'?`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`:JSON.stringify(value);
-  for(const k of ['version','runnerVersion','manifestHash','browser','browserVersion'])if(a.header[k]!==b.header[k])throw Error(`Incomparable ${k}`);
+  for(const k of ['version','runnerVersion','level','sourceManifestHash','manifestHash','browser','browserVersion'])if(a.header[k]!==b.header[k])throw Error(`Incomparable ${k}`);
   for(const k of ['environment','runnerConfig'])if(canonical(a.header[k])!==canonical(b.header[k]))throw Error(`Incomparable ${k}`);
   const repeatability=args.includes('--repeatability');
   if(repeatability&&a.header.commit!==b.header.commit)throw Error('Repeatability mode requires the same plugin commit');
   if(a.cases.size!==b.cases.size||[...a.cases.keys()].some(id=>!b.cases.has(id)))throw Error('Different case coverage; compare identical shards/ranges');
-  const result={baseline:a.header.commit,candidate:b.header.commit,total:a.cases.size,comparable:0,baselineClean:0,candidateClean:0,baselineErrors:0,candidateErrors:0,improved:[],regressed:[],unchanged:0,notComparable:[],geometry:{comparedCases:0,changedCases:0,changedElements:0,maxDelta:0,details:[]}};
+  const runStats=run=>({
+    level:run.header.level,commit:run.header.commit,elapsedMs:run.summary.elapsedMs,
+    casesPerSecond:run.summary.casesPerSecond,expected:run.summary.expected,recorded:run.summary.recorded,
+    missing:run.summary.missing,clean:run.summary.clean,candidateCases:run.summary.candidateCases,
+    candidateScenarios:run.summary.findings?.scenariosWithFindings??null,
+    issueOccurrences:run.summary.findings?.issueOccurrences??run.summary.issues,
+    runnerErrors:run.summary.runnerErrors,caseErrors:run.summary.caseErrors,
+    groups:run.summary.groups,coverage:run.summary.coverage,
+    findingsByRule:run.summary.findings?.byRule??{},
+  });
+  const result={baseline:a.header.commit,candidate:b.header.commit,level:a.header.level,total:a.cases.size,comparable:0,baselineClean:0,candidateClean:0,baselineErrors:0,candidateErrors:0,improved:[],regressed:[],unchanged:0,notComparable:[],runs:{baseline:runStats(a),candidate:runStats(b)},findingsByRule:{},geometry:{comparedCases:0,changedCases:0,changedElements:0,maxDelta:0,details:[]}};
+  const rules=new Set([...Object.keys(a.summary.findings?.byRule??{}),...Object.keys(b.summary.findings?.byRule??{})]);
+  for(const rule of rules){
+    const old=a.summary.findings?.byRule?.[rule]??{occurrences:0,scenarios:0};
+    const next=b.summary.findings?.byRule?.[rule]??{occurrences:0,scenarios:0};
+    result.findingsByRule[rule]={baseline:old,candidate:next,deltaOccurrences:next.occurrences-old.occurrences,deltaScenarios:next.scenarios-old.scenarios};
+  }
   const sig=i=>canonical([i.phase,i.rule,...[i.a,i.b].filter(Boolean).sort(),i.by??null,i.details??null]);
   const parityA=viewerParity(a.cases),parityB=viewerParity(b.cases);result.viewerParity={baseline:parityA,candidate:parityB};
   for(const [id,x] of a.cases){const y=b.cases.get(id);if(x.status==='error')result.baselineErrors++;if(y.status==='error')result.candidateErrors++;

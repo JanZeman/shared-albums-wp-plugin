@@ -19,11 +19,34 @@ Apply the patch in a separate test worktree for each revision (not as a producti
 code change). Do not merge the new engine until the comparison is understood.
 
 The opt-in entry point from the plugin repository root is `./test.sh
---layout-stress`. It always runs the full selected manifest unless a shard is
-configured. It requires the dedicated disposable WordPress/MariaDB stack, an
+--layout-stress <level>`. Every level deterministically selects cases from the
+same frozen manifest. Levels are nested: each higher level includes every case
+from the level below it. The smoke level covers all styles, gallery modes and
+viewer paths; the focused level adds every dedicated direct-versus-via-Lightbox
+Fullscreen pair. The wider levels add balanced samples from the remaining
+groups. Full runs the complete manifest.
+
+| Level | Cases | Approximate duration | Use |
+| --- | ---: | ---: | --- |
+| `smoke` | 400 | 13-15 minutes | Development checks and first branch comparison |
+| `focused` | 1,200 | About 45 minutes | Broader comparison with all viewer-parity pairs |
+| `broad` | 3,600 | About 2 hours 15 minutes | Pre-merge stress comparison |
+| `full` | 7,192 | About 4-4.5 hours | Complete corpus audit |
+
+Durations are estimates from completed runs on the current local setup; the
+summary records actual elapsed time and throughput. The runner reports selected
+and completed case counts, clean cases, cases with candidate findings, case
+errors and runner-level errors as separate counts, finding occurrences and
+affected scenarios by rule and phase, group
+coverage, targeted pair coverage, and the environment and revision. Candidate
+findings are not automatically confirmed plugin defects.
+
+Every level requires the dedicated disposable WordPress/MariaDB stack, an
 explicit disposable-database confirmation, and a container mounting this exact
-plugin checkout. It refuses the normal local WordPress port 8082 and any
-container that does not use its isolated `mariadb` service.
+plugin checkout. The runner refuses the normal local WordPress port 8082 and
+any container that does not use its isolated `mariadb` service. Keep the same
+manifest, level, shard, runner version, browser and environment for both branch
+runs. A changed selected case set or runner version makes runs incomparable.
 
 Example for the dedicated stress stack:
 
@@ -31,7 +54,7 @@ Example for the dedicated stress stack:
 JZSA_LAYOUT_STRESS_DISPOSABLE=1 \
 JZSA_E2E_WP_CONTAINER=sa-layout-stress-wordpress-1 \
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:8083 \
-./test.sh --layout-stress
+./test.sh --layout-stress smoke
 ```
 
 The first run generates `/tmp/sa-layout-manifest.json` if it is missing, using
@@ -46,13 +69,15 @@ node --test tests/layout-stress/selftest.mjs
 node tests/layout-stress/run.mjs generate --profile quick --random 1000 \
   --seed 20261216 --out /tmp/sa-layout-manifest.json
 
-# Pilot: confirm local WP fixture generation, actual media and selectors work.
+# Short plumbing check: run one deterministic case from the smoke profile.
 JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1 node tests/layout-stress/run.mjs run \
-  --manifest /tmp/sa-layout-manifest.json --pilot --out /tmp/sa-pilot.jsonl
+  --manifest /tmp/sa-layout-manifest.json --level smoke --limit 1 \
+  --out /tmp/sa-pilot.jsonl
 
-# Full baseline: omit --pilot and --limit. Use this same manifest file on the engine branch.
+# Smoke baseline: use the same manifest and level on the engine branch.
 JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1 node tests/layout-stress/run.mjs run \
-  --manifest /tmp/sa-layout-manifest.json --out /tmp/sa-baseline.jsonl
+  --manifest /tmp/sa-layout-manifest.json --level smoke \
+  --out /tmp/sa-baseline.jsonl
 
 # Repeat the exact main run before trusting it as a comparison baseline.
 JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1 node tests/layout-stress/run.mjs run \
@@ -62,7 +87,8 @@ node tests/layout-stress/run.mjs compare --repeatability \
 
 # After switching to the engine branch AND switching the mounted plugin / WP DB:
 JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1 node tests/layout-stress/run.mjs run \
-  --manifest /tmp/sa-layout-manifest.json --out /tmp/sa-engine.jsonl
+  --manifest /tmp/sa-layout-manifest.json --level smoke \
+  --out /tmp/sa-engine.jsonl
 node tests/layout-stress/run.mjs compare --baseline /tmp/sa-baseline.jsonl \
   --candidate /tmp/sa-engine.jsonl --out /tmp/sa-comparison.json
 ```
@@ -74,7 +100,8 @@ corpus. The generator explicitly reports coverage of its normalized targeted
 pair set, not coverage of every valid combination in the enormous product
 space. A finite browser run cannot prove that no overlap is possible.
 
-To scale: use `--shard 1/8` through `--shard 8/8` with identical manifests,
+For wider comparisons, pass `focused`, `broad` or `full` as the level. To scale:
+use `--shard 1/8` through `--shard 8/8` with identical manifests,
 one isolated Docker database per parallel process, and compare each matching
 shard. The fixture seeder takes an atomic database lock and refuses a second
 simultaneous run against the same database. The runner refreshes the lock every
@@ -82,8 +109,11 @@ five minutes so long full-corpus runs remain protected. Never work around that
 refusal by sharing the database. `--browser chromium|firefox|webkit` runs each
 independently; compare like for like. `--case ID` reproduces a single failure.
 `--max-screenshots 30` limits screenshot storage; all case geometry and issues
-are still saved. Record the exact git revision and the environment recorded in
-each JSONL header.
+are still saved. Shards keep matched direct/via-Lightbox Fullscreen cases
+together. Every run writes JSONL case records and a companion
+`*.summary.json`; `compare` writes per-run summary statistics and finding
+deltas. Runner version 3 deliberately rejects earlier-runner output because
+touch reveal and profile selection semantics changed.
 
 Each case gets its own published fixture page and fresh browser context. The
 seeder reuses only pages marked as its own fixture, so repeating the same run

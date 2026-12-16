@@ -114,12 +114,17 @@ run_e2e() {
 }
 
 run_layout_stress() {
+    local level="${1:-}"
     local container="${JZSA_E2E_WP_CONTAINER:-}"
     local base_url="${PLAYWRIGHT_BASE_URL:-}"
     local manifest="${JZSA_LAYOUT_STRESS_MANIFEST:-/tmp/sa-layout-manifest.json}"
     local output="${JZSA_LAYOUT_STRESS_OUTPUT:-}"
     local db_host mount_source published_port url_port
 
+    case "$level" in
+        smoke|focused|broad|full) ;;
+        *) echo "ERROR: Choose one layout stress level: smoke, focused, broad or full." >&2; return 1 ;;
+    esac
     if [[ "${JZSA_LAYOUT_STRESS_DISPOSABLE:-}" != "1" ]]; then
         echo "ERROR: This suite writes published fixtures and cache entries. Confirm a disposable database with JZSA_LAYOUT_STRESS_DISPOSABLE=1." >&2
         return 1
@@ -181,25 +186,26 @@ NODE
         node tests/layout-stress/run.mjs generate --profile quick --random 1000 --seed 20261216 --out "$manifest"
     fi
     if [[ -z "$output" ]]; then
-        output="/tmp/sa-layout-stress-$(date -u +%Y%m%d-%H%M%S)-$$.jsonl"
+        output="/tmp/sa-layout-stress-$level-$(date -u +%Y%m%d-%H%M%S)-$$.jsonl"
     fi
 
     export JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1
-    echo "Running layout stress on $base_url using manifest $manifest."
+    echo "Running layout stress level '$level' on $base_url using manifest $manifest."
     echo "Results: $output"
     node tests/layout-stress/run.mjs run \
         --manifest "$manifest" \
+        --level "$level" \
         --shard "${JZSA_LAYOUT_STRESS_SHARD:-1/1}" \
         --max-screenshots "${JZSA_LAYOUT_STRESS_MAX_SCREENSHOTS:-30}" \
         --out "$output"
 }
 
 if [[ "${1:-}" == "--layout-stress" ]]; then
-    if [[ $# -ne 1 ]]; then
-        echo "Usage: $0 --layout-stress" >&2
+    if [[ $# -ne 2 ]]; then
+        echo "Usage: $0 --layout-stress <smoke|focused|broad|full>" >&2
         exit 1
     fi
-    run_layout_stress
+    run_layout_stress "$2"
     exit $?
 fi
 
@@ -223,7 +229,7 @@ case "${1:-}" in
         run_e2e
         ;;
     *)
-        echo "Usage: $0 [--unit | --js | --e2e | --layout-stress]" >&2
+        echo "Usage: $0 [--unit | --js | --e2e | --layout-stress <smoke|focused|broad|full>]" >&2
         exit 1
         ;;
 esac
