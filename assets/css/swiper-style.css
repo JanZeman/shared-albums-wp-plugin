@@ -1933,7 +1933,7 @@ html.jzsa-lightbox-open body {
 .jzsa-info-top { top: 9px; left: 50%; transform: translateX(-50%); bottom: auto; max-width: var(--jzsa-info-center-max-width-default); }
 .jzsa-info-top-secondary { top: 9px; left: 50%; transform: translateX(-50%); bottom: auto; max-width: var(--jzsa-info-center-max-width-default); }
 
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-has-active-bottom-center="true"] .jzsa-info-stack-bottom {
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-has-active-bottom-center="true"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     bottom: calc(
         var(--jzsa-inline-bottom-pill-bottom) +
         var(--jzsa-info-pill-height) +
@@ -1941,7 +1941,7 @@ html.jzsa-lightbox-open body {
     );
 }
 
-.jzsa-album.swiper.jzsa-inline-slideshow-controls:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-has-active-bottom-center="true"] .jzsa-info-stack-bottom {
+.jzsa-album.swiper.jzsa-inline-slideshow-controls:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-has-active-bottom-center="true"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     bottom: calc(
         var(--jzsa-inline-play-visual-bottom) +
         var(--jzsa-play-visual-size) +
@@ -1949,7 +1949,7 @@ html.jzsa-lightbox-open body {
     );
 }
 
-.jzsa-album.swiper.jzsa-inline-slideshow-controls:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-has-active-bottom-center="false"] .jzsa-info-stack-bottom {
+.jzsa-album.swiper.jzsa-inline-slideshow-controls:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-has-active-bottom-center="false"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     bottom: calc(
         var(--jzsa-inline-play-visual-bottom-no-pill) +
         var(--jzsa-play-visual-size) +
@@ -1960,7 +1960,7 @@ html.jzsa-lightbox-open body {
 /* Top stack is always a vertical column - all top zones are centred, never side-by-side.
    Boxes are positioned relative within the flex container, so info-top-secondary always
    renders below info-top. When info-top is hidden it naturally rises to top. */
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top {
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
     position: absolute;
     left: 0;
     right: 0;
@@ -1973,7 +1973,7 @@ html.jzsa-lightbox-open body {
     z-index: 10;
 }
 
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top .jzsa-info-box {
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-box {
     position: relative;
     top: auto;
     right: auto;
@@ -1984,28 +1984,28 @@ html.jzsa-lightbox-open body {
 }
 
 /* info-top: narrows with active corner buttons (link/download add slots). */
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top .jzsa-info-top {
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top {
     max-width: var(--jzsa-info-top-max-width);
 }
 /* info-top-secondary: always clears the nav arrows (1 slot each side), but does not shrink
    further when link/download buttons are active because those buttons are above it in the corners. */
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top .jzsa-info-top-secondary {
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top-secondary {
     max-width: var(--jzsa-info-top-max-width);
 }
 
 /* Corner-aligned top text fits only in the horizontal space beside corner actions. */
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-text-align="left"] .jzsa-info-stack-top .jzsa-info-top,
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-secondary-text-align="left"] .jzsa-info-stack-top .jzsa-info-top-secondary,
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="left"] .jzsa-info-stack-top .jzsa-info-top,
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="left"] .jzsa-info-stack-top .jzsa-info-top-secondary {
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-text-align="left"] .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-secondary-text-align="left"] .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top-secondary,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="left"] .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="left"] .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top-secondary {
     align-self: flex-start;
     margin-left: var(--jzsa-info-horizontal-inset);
     max-width: var(--jzsa-info-corner-max-width);
 }
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-text-align="right"] .jzsa-info-stack-top .jzsa-info-top,
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-secondary-text-align="right"] .jzsa-info-stack-top .jzsa-info-top-secondary,
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="right"] .jzsa-info-stack-top .jzsa-info-top,
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="right"] .jzsa-info-stack-top .jzsa-info-top-secondary {
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-text-align="right"] .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-top-secondary-text-align="right"] .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top-secondary,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="right"] .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top,
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen)[data-info-text-align="right"] .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top-secondary {
     align-self: flex-end;
     margin-right: var(--jzsa-info-horizontal-inset);
     max-width: var(--jzsa-info-corner-max-width);
@@ -2014,7 +2014,7 @@ html.jzsa-lightbox-open body {
 
 /* Bottom stack is always a vertical column -  is centred, stacked above the pill.
    Positioning adjusts based on whether the pill (info-bottom) is active. */
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-bottom {
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     position: absolute;
     left: 0;
     right: 0;
@@ -2027,7 +2027,7 @@ html.jzsa-lightbox-open body {
     z-index: 10;
 }
 
-.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-bottom .jzsa-info-box {
+.jzsa-album.swiper:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) .jzsa-info-box {
     position: relative;
     top: auto;
     right: auto;
@@ -2038,10 +2038,10 @@ html.jzsa-lightbox-open body {
 }
 
 /* Fullscreen: top stack is a vertical column; scale applied to the container. */
-.jzsa-album:fullscreen .jzsa-info-stack-top,
-.jzsa-album:-webkit-full-screen .jzsa-info-stack-top,
-.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top,
-.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top {
+.jzsa-album:fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])),
+.jzsa-album:-webkit-full-screen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
     position: absolute;
     left: 0;
     right: 0;
@@ -2056,10 +2056,10 @@ html.jzsa-lightbox-open body {
     transform-origin: top center;
 }
 
-.jzsa-album:fullscreen .jzsa-info-stack-top .jzsa-info-box,
-.jzsa-album:-webkit-full-screen .jzsa-info-stack-top .jzsa-info-box,
-.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top .jzsa-info-box,
-.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top .jzsa-info-box {
+.jzsa-album:fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-box,
+.jzsa-album:-webkit-full-screen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-box,
+.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-box,
+.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-box {
     position: relative;
     top: auto;
     right: auto;
@@ -2070,25 +2070,25 @@ html.jzsa-lightbox-open body {
 }
 
 /* Fullscreen: info-top narrows with active corner buttons. */
-.jzsa-album:fullscreen .jzsa-info-stack-top .jzsa-info-top,
-.jzsa-album:-webkit-full-screen .jzsa-info-stack-top .jzsa-info-top,
-.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top .jzsa-info-top,
-.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top .jzsa-info-top {
+.jzsa-album:fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top,
+.jzsa-album:-webkit-full-screen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top,
+.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top,
+.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top {
     max-width: var(--jzsa-info-top-max-width-fs);
 }
 /* Fullscreen: info-top-secondary clears nav arrows only (1 slot each side, fixed). */
-.jzsa-album:fullscreen .jzsa-info-stack-top .jzsa-info-top-secondary,
-.jzsa-album:-webkit-full-screen .jzsa-info-stack-top .jzsa-info-top-secondary,
-.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top .jzsa-info-top-secondary,
-.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top .jzsa-info-top-secondary {
+.jzsa-album:fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top-secondary,
+.jzsa-album:-webkit-full-screen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top-secondary,
+.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top-secondary,
+.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-top-secondary {
     max-width: calc((100% - 2 * var(--jzsa-controls-circle-size-fs)) / var(--jzsa-controls-fs-scale));
 }
 
 /* Fullscreen: bottom stack is a vertical column; scale applied to the container. */
-.jzsa-album:fullscreen .jzsa-info-stack-bottom,
-.jzsa-album:-webkit-full-screen .jzsa-info-stack-bottom,
-.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-bottom,
-.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-bottom {
+.jzsa-album:fullscreen .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
+.jzsa-album:-webkit-full-screen .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     position: absolute;
     left: 0;
     right: 0;
@@ -2104,10 +2104,10 @@ html.jzsa-lightbox-open body {
 }
 
 /* Push info-stack-bottom above the play/pause button when a fullscreen slideshow is active */
-.jzsa-album.jzsa-is-fullscreen[data-fullscreen-slideshow="auto"] .jzsa-info-stack-bottom,
-.jzsa-album.jzsa-is-fullscreen[data-fullscreen-slideshow="manual"] .jzsa-info-stack-bottom,
-.jzsa-album.jzsa-is-fullscreen[data-slideshow="auto"] .jzsa-info-stack-bottom,
-.jzsa-album.jzsa-is-fullscreen[data-slideshow="manual"] .jzsa-info-stack-bottom {
+.jzsa-album.jzsa-is-fullscreen[data-fullscreen-slideshow="auto"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-is-fullscreen[data-fullscreen-slideshow="manual"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-is-fullscreen[data-slideshow="auto"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-is-fullscreen[data-slideshow="manual"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     bottom: calc(
         var(--jzsa-fs-play-visual-bottom) - 10px +
         var(--jzsa-controls-circle-size-fs) +
@@ -2115,10 +2115,10 @@ html.jzsa-lightbox-open body {
         var(--jzsa-fs-mosaic-bottom-offset)
     );
 }
-.jzsa-album.jzsa-is-fullscreen[data-fullscreen-slideshow="auto"][data-has-active-bottom-center="false"] .jzsa-info-stack-bottom,
-.jzsa-album.jzsa-is-fullscreen[data-fullscreen-slideshow="manual"][data-has-active-bottom-center="false"] .jzsa-info-stack-bottom,
-.jzsa-album.jzsa-is-fullscreen[data-slideshow="auto"][data-has-active-bottom-center="false"] .jzsa-info-stack-bottom,
-.jzsa-album.jzsa-is-fullscreen[data-slideshow="manual"][data-has-active-bottom-center="false"] .jzsa-info-stack-bottom {
+.jzsa-album.jzsa-is-fullscreen[data-fullscreen-slideshow="auto"][data-has-active-bottom-center="false"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-is-fullscreen[data-fullscreen-slideshow="manual"][data-has-active-bottom-center="false"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-is-fullscreen[data-slideshow="auto"][data-has-active-bottom-center="false"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
+.jzsa-album.jzsa-is-fullscreen[data-slideshow="manual"][data-has-active-bottom-center="false"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     bottom: calc(
         2px +
         var(--jzsa-controls-circle-size-fs) +
@@ -2127,10 +2127,10 @@ html.jzsa-lightbox-open body {
     );
 }
 
-.jzsa-album:fullscreen .jzsa-info-stack-bottom .jzsa-info-box,
-.jzsa-album:-webkit-full-screen .jzsa-info-stack-bottom .jzsa-info-box,
-.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-bottom .jzsa-info-box,
-.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-bottom .jzsa-info-box {
+.jzsa-album:fullscreen .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) .jzsa-info-box,
+.jzsa-album:-webkit-full-screen .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) .jzsa-info-box,
+.jzsa-album.jzsa-pseudo-fullscreen .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) .jzsa-info-box,
+.jzsa-album.jzsa-is-fullscreen .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) .jzsa-info-box {
     position: relative;
     top: auto;
     right: auto;
@@ -2158,7 +2158,7 @@ html.jzsa-lightbox-open body {
     max-width: 66%;
 }
 
-.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-stack {
+.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-stack:where(:not([data-jzsa-layout-active])) {
     position: absolute;
     left: 0;
     right: 0;
@@ -2170,11 +2170,11 @@ html.jzsa-lightbox-open body {
     z-index: 11;
 }
 
-.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-top {
+.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
     top: 9px;
 }
 
-.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-bottom {
+.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     bottom: 9px;
 }
 
@@ -2200,11 +2200,11 @@ html.jzsa-lightbox-open body {
 }
 
 /* Carousel + inline slideshow: push bottom stack above the play button. */
-.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen).jzsa-inline-slideshow-controls[data-has-active-bottom-center="true"] .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-bottom {
+.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen).jzsa-inline-slideshow-controls[data-has-active-bottom-center="true"] .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     bottom: calc(var(--jzsa-inline-play-visual-bottom) + var(--jzsa-play-visual-size) + var(--jzsa-bottom-control-gap));
 }
 
-.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen).jzsa-inline-slideshow-controls[data-has-active-bottom-center="false"] .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-bottom {
+.jzsa-album[data-mode="carousel"]:not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen).jzsa-inline-slideshow-controls[data-has-active-bottom-center="false"] .swiper-slide .jzsa-carousel-tile-info-stack.jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     bottom: calc(var(--jzsa-inline-play-visual-bottom-no-pill) + var(--jzsa-play-visual-size) + var(--jzsa-bottom-control-gap));
 }
 
@@ -2217,8 +2217,8 @@ html.jzsa-lightbox-open body {
 
 /* Gallery thumbnail-specific info box constraints */
 /* z-index: 12 so info stacks sit above .jzsa-video-wrapper (z-index: 11) for video tiles */
-.jzsa-gallery-item .jzsa-info-stack-top,
-.jzsa-gallery-item .jzsa-info-stack-bottom {
+.jzsa-gallery-item .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])),
+.jzsa-gallery-item .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
     position: absolute;
     left: 0;
     right: 0;
@@ -2229,8 +2229,8 @@ html.jzsa-lightbox-open body {
     pointer-events: none;
     z-index: 12;
 }
-.jzsa-gallery-item .jzsa-info-stack-top    { top: 4px; }
-.jzsa-gallery-item .jzsa-info-stack-bottom { bottom: 4px; }
+.jzsa-gallery-item .jzsa-info-stack-top:where(:not([data-jzsa-layout-active]))    { top: 4px; }
+.jzsa-gallery-item .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) { bottom: 4px; }
 .jzsa-gallery-item .jzsa-info-box {
     position: relative;
     top: auto;
@@ -2551,7 +2551,7 @@ html.jzsa-lightbox-open body {
         pointer-events: auto;
     }
 
-    .jzsa-gallery-album .jzsa-gallery-item:hover .jzsa-info-stack-top {
+    .jzsa-gallery-album .jzsa-gallery-item:hover .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
         position: absolute;
         left: 0;
         right: 0;
@@ -2563,11 +2563,11 @@ html.jzsa-lightbox-open body {
         z-index: 10;
     }
 
-    .jzsa-gallery-album .jzsa-gallery-item:hover .jzsa-info-stack-top {
+    .jzsa-gallery-album .jzsa-gallery-item:hover .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
         top: 4px;
     }
 
-    .jzsa-gallery-album .jzsa-gallery-item:hover .jzsa-info-stack-top .jzsa-info-box {
+    .jzsa-gallery-album .jzsa-gallery-item:hover .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-box {
         position: relative;
         top: auto;
         right: auto;
@@ -2584,7 +2584,7 @@ html.jzsa-lightbox-open body {
     pointer-events: auto;
 }
 
-.jzsa-gallery-album .jzsa-gallery-item:has(:focus-visible) .jzsa-info-stack-top {
+.jzsa-gallery-album .jzsa-gallery-item:has(:focus-visible) .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
     position: absolute;
     left: 0;
     right: 0;
@@ -2596,11 +2596,11 @@ html.jzsa-lightbox-open body {
     z-index: 10;
 }
 
-.jzsa-gallery-album .jzsa-gallery-item:has(:focus-visible) .jzsa-info-stack-top {
+.jzsa-gallery-album .jzsa-gallery-item:has(:focus-visible) .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
     top: 4px;
 }
 
-.jzsa-gallery-album .jzsa-gallery-item:has(:focus-visible) .jzsa-info-stack-top .jzsa-info-box {
+.jzsa-gallery-album .jzsa-gallery-item:has(:focus-visible) .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) .jzsa-info-box {
     position: relative;
     top: auto;
     right: auto;

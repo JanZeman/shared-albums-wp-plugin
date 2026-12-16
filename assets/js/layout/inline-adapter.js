@@ -1,0 +1,406 @@
+/** Measure an inline slider without changing its layout. */
+(function (root, factory) {
+    'use strict';
+    var api = factory();
+    if (typeof module === 'object' && module.exports) module.exports = api;
+    else root.JZSALayoutInlineAdapter = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    'use strict';
+    var documents = new WeakMap();
+    var CONTROL_SELECTOR = ':scope > .swiper-button-prev, :scope > .swiper-button-next, ' +
+        ':scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, ' +
+        ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, ' +
+        ':scope > .swiper-pagination, :scope > .jzsa-activity-container, ' +
+        ':scope > .jzsa-lightbox-close, :scope > .swiper-slideshow-progress';
+    var TILE_CONTROL_SELECTOR = ':scope > .jzsa-gallery-thumb-fs-btn, :scope > .jzsa-gallery-thumb-link-btn, ' +
+        ':scope > .jzsa-gallery-thumb-download-btn, :scope > .jzsa-carousel-slide-overlay-btn, ' +
+        ':scope > .jzsa-carousel-tile-info-box.jzsa-info-bottom, :scope > .jzsa-activity-tile';
+
+    function rect(element) {
+        var r = element.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }
+
+    function measurable(element) {
+        var style = element.ownerDocument.defaultView.getComputedStyle(element);
+        var r = rect(element);
+        // Opacity does not exclude a control: hover and keyboard can reveal it.
+        return style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+    }
+
+    /** Measure wrapped text at a requested visual width without changing the box. */
+    function measureAtWidth(box, width) {
+        if (!box || !box.parentElement || !Number.isFinite(width) || width <= 0 || !box.offsetWidth) return null;
+        var current = rect(box);
+        var scale = current.width / box.offsetWidth;
+        if (!Number.isFinite(scale) || scale <= 0) return null;
+        var clone = box.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.setAttribute('aria-hidden', 'true');
+        clone.setAttribute('inert', '');
+        var css = clone.style;
+        css.setProperty('position', 'absolute', 'important');
+        css.setProperty('visibility', 'hidden', 'important');
+        css.setProperty('pointer-events', 'none', 'important');
+        css.setProperty('left', '-10000px', 'important');
+        css.setProperty('top', '0', 'important');
+        css.setProperty('right', 'auto', 'important');
+        css.setProperty('bottom', 'auto', 'important');
+        css.setProperty('box-sizing', 'border-box', 'important');
+        css.setProperty('width', width / scale + 'px', 'important');
+        css.setProperty('max-width', 'none', 'important');
+        css.setProperty('height', 'auto', 'important');
+        box.parentElement.appendChild(clone);
+        try {
+            var measured = rect(clone);
+            return measured.width > 0 && measured.height > 0 ?
+                { state: 'known', width: current.width, height: measured.height, measuredAtWidth: width } : null;
+        } finally {
+            clone.remove();
+        }
+    }
+
+    function snapshot(host, allowViewer) {
+        if (!host) return null;
+        var slider = host.getAttribute('data-mode') === 'slider';
+        var galleryTile = host.classList.contains('jzsa-gallery-item');
+        var carouselTile = host.classList.contains('swiper-slide');
+        var album = host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album');
+        var viewer = album && (album.classList.contains('jzsa-is-fullscreen') || album.classList.contains('jzsa-pseudo-fullscreen') ||
+            album.classList.contains('jzsa-lightbox-active') || album.ownerDocument.fullscreenElement === album ||
+            album.ownerDocument.webkitFullscreenElement === album);
+        if (viewer && allowViewer && host === album && album.getAttribute('data-mode') === 'carousel') slider = true;
+        if (!album || (!slider && !galleryTile && !carouselTile) ||
+                (galleryTile && album.getAttribute('data-mode') !== 'gallery') ||
+                (carouselTile && album.getAttribute('data-mode') !== 'carousel') ||
+                ['soft', 'circular', 'outline'].indexOf(album.getAttribute('data-jzsa-controls-style')) < 0 ||
+                (viewer && (!allowViewer || !slider)) || host.querySelector('.plyr:not(.plyr--stopped)')) {
+            return null;
+        }
+        var stage = rect(host);
+        if (!(stage.width > 0 && stage.height > 0)) return null;
+        var obstacles = Array.prototype.filter.call(host.querySelectorAll(slider ? CONTROL_SELECTOR : TILE_CONTROL_SELECTOR), measurable).map(rect);
+        if (carouselTile) {
+            obstacles = obstacles.concat(Array.prototype.filter.call(album.querySelectorAll(CONTROL_SELECTOR), measurable).map(rect));
+        }
+        if (viewer) {
+            var wrapper = album.closest('.jzsa-gallery-wrapper');
+            if (wrapper) obstacles = obstacles.concat(Array.prototype.filter.call(wrapper.querySelectorAll('.jzsa-mosaic'), measurable).map(rect));
+        }
+        var boxes = host.querySelectorAll(':scope > .jzsa-info-stack-top > .jzsa-info-box, :scope > .jzsa-info-stack-bottom > .jzsa-info-box');
+        var items = [];
+        var previousTop;
+        Array.prototype.forEach.call(boxes, function (box, index) {
+            if (!measurable(box)) return;
+            var r = rect(box);
+            var style = box.ownerDocument.defaultView.getComputedStyle(box);
+            var align = style.alignSelf === 'flex-start' ? 'left' : style.alignSelf === 'flex-end' ? 'right' : 'center';
+            var naturalWidth = r.width;
+            if (style.whiteSpace === 'nowrap' && box.offsetWidth > 0) {
+                // scrollWidth includes clipped text and padding but not borders.
+                var scale = r.width / box.offsetWidth;
+                naturalWidth = Math.max(r.width, (box.scrollWidth + box.offsetWidth - box.clientWidth) * scale);
+            }
+            var item = { id: 'info-' + index, anchor: align, y: r.y, order: index,
+                minWidth: Math.min(120, r.width), wrap: style.whiteSpace !== 'nowrap',
+                allowVerticalShift: true,
+                measurement: { state: 'known', width: naturalWidth, height: r.height } };
+            if (box.parentElement.classList.contains('jzsa-info-stack-top')) {
+                if (previousTop) item.after = previousTop;
+                previousTop = item.id;
+                item.alternativeY = obstacles.map(function (obstacle) { return obstacle.y + obstacle.height + 6; })
+                    .filter(function (y) { return y > r.y && y + r.height <= stage.y + stage.height; })
+                    .sort(function (a, b) { return a - b; }).slice(0, 8);
+            }
+            items.push(item);
+        });
+        var input = { stage: stage, obstacles: obstacles, items: items, gap: 6 };
+        if (carouselTile) input.visibleRect = rect(album);
+        if (viewer) input.visibleRect = { x: 0, y: 0, width: host.ownerDocument.defaultView.innerWidth, height: host.ownerDocument.defaultView.innerHeight };
+        return input;
+    }
+
+    /** Resolve at most eight text remeasurements before falling back to CSS. */
+    function plan(host, engine, allowViewer) {
+        var input = snapshot(host, allowViewer);
+        if (!input || !engine || typeof engine.computeLayout !== 'function') return null;
+        var boxes = host.querySelectorAll(':scope > .jzsa-info-stack-top > .jzsa-info-box, :scope > .jzsa-info-stack-bottom > .jzsa-info-box');
+        var measuredRequests = new Set();
+        for (var pass = 0; pass < 8; pass++) {
+            var result = engine.computeLayout(input);
+            if (result.status !== 'needs-measurement' || !result.unresolvedMeasurements.length) return result;
+            for (var i = 0; i < result.unresolvedMeasurements.length; i++) {
+                var request = result.unresolvedMeasurements[i];
+                var key = request.id + ':' + request.width;
+                if (measuredRequests.has(key)) return { status: 'unfit', placements: [], reason: 'measurement-cycle', unresolvedMeasurements: [] };
+                measuredRequests.add(key);
+                var index = Number(request.id.slice(5));
+                var item = input.items.find(function (entry) { return entry.id === request.id; });
+                if (!item || !Number.isInteger(index) || !boxes[index]) return result;
+                var measured = measureAtWidth(boxes[index], request.width);
+                if (!measured) return result;
+                item.measurement = measured;
+            }
+        }
+        return { status: 'unfit', placements: [], reason: 'measurement-limit', unresolvedMeasurements: [] };
+    }
+
+    /** Apply a complete plan atomically; return a function restoring authored styles. */
+    function apply(host, result) {
+        if (!host || !result || result.status !== 'ok' || !Array.isArray(result.placements)) return null;
+        var boxes = host.querySelectorAll(':scope > .jzsa-info-stack-top > .jzsa-info-box, :scope > .jzsa-info-stack-bottom > .jzsa-info-box');
+        var entries = [];
+        for (var i = 0; i < result.placements.length; i++) {
+            var placement = result.placements[i];
+            var index = /^info-\d+$/.test(placement.id) ? Number(placement.id.slice(5)) : -1;
+            if (!boxes[index] || !placement.rect || ![placement.rect.x, placement.rect.y, placement.rect.width, placement.rect.height].every(Number.isFinite) ||
+                    placement.rect.width <= 0 || placement.rect.height <= 0) return null;
+            entries.push({ box: boxes[index], rect: placement.rect });
+        }
+        var saved = [];
+        var attributes = [];
+        function set(element, property, value) {
+            saved.push({ element: element, property: property, value: element.style.getPropertyValue(property),
+                priority: element.style.getPropertyPriority(property) });
+            element.style.setProperty(property, value, 'important');
+        }
+        function restore() {
+            saved.reverse().forEach(function (item) {
+                if (item.value) item.element.style.setProperty(item.property, item.value, item.priority);
+                else item.element.style.removeProperty(item.property);
+            });
+            saved.length = 0;
+            attributes.forEach(function (item) {
+                if (item.value === null) item.element.removeAttribute('data-jzsa-layout-active');
+                else item.element.setAttribute('data-jzsa-layout-active', item.value);
+            });
+            attributes.length = 0;
+        }
+        var stacks = [];
+        entries.forEach(function (entry) {
+            var stack = entry.box.parentElement;
+            if (stacks.indexOf(stack) >= 0) return;
+            stacks.push(stack);
+            var computed = stack.ownerDocument.defaultView.getComputedStyle(stack);
+            var visual = { transform: computed.transform, origin: computed.transformOrigin,
+                pointerEvents: computed.pointerEvents, zIndex: computed.zIndex };
+            attributes.push({ element: stack, value: stack.getAttribute('data-jzsa-layout-active') });
+            stack.setAttribute('data-jzsa-layout-active', 'v1');
+            set(stack, 'transform', visual.transform);
+            set(stack, 'transform-origin', visual.origin);
+            set(stack, 'pointer-events', visual.pointerEvents);
+            set(stack, 'z-index', visual.zIndex);
+            ['top', 'right', 'bottom', 'left'].forEach(function (property) { set(stack, property, '0px'); });
+            set(stack, 'position', 'absolute');
+            set(stack, 'display', 'block');
+        });
+        var metrics = new Map();
+        var invalidStack = stacks.some(function (stack) {
+            var bounds = rect(stack);
+            var xScale = bounds.width / stack.offsetWidth;
+            var yScale = bounds.height / stack.offsetHeight;
+            if (!Number.isFinite(xScale) || xScale <= 0 || !Number.isFinite(yScale) || yScale <= 0) return true;
+            metrics.set(stack, { bounds: bounds, xScale: xScale, yScale: yScale });
+            return false;
+        });
+        if (invalidStack) { restore(); return null; }
+        entries.forEach(function (entry) {
+            var box = entry.box;
+            var stack = box.parentElement;
+            var m = metrics.get(stack);
+            set(box, 'position', 'absolute');
+            set(box, 'box-sizing', 'border-box');
+            set(box, 'left', ((entry.rect.x - m.bounds.x) / m.xScale - stack.clientLeft) + 'px');
+            set(box, 'top', ((entry.rect.y - m.bounds.y) / m.yScale - stack.clientTop) + 'px');
+            set(box, 'right', 'auto');
+            set(box, 'bottom', 'auto');
+            set(box, 'width', entry.rect.width / m.xScale + 'px');
+            set(box, 'max-width', 'none');
+            set(box, 'min-width', '0');
+            ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'].forEach(function (property) {
+                set(box, property, '0px');
+            });
+            set(box, 'transform', 'none');
+        });
+        // A theme's transforms or unsupported geometry must never yield a partial plan.
+        var mismatch = entries.some(function (entry) {
+            var actual = rect(entry.box);
+            return Math.abs(actual.x - entry.rect.x) > 1 || Math.abs(actual.y - entry.rect.y) > 1 ||
+                Math.abs(actual.width - entry.rect.width) > 1 || Math.abs(actual.height - entry.rect.height) > 1;
+        });
+        if (mismatch) { restore(); return null; }
+        return restore;
+    }
+
+    // Swipers can be removed by page builders without receiving destroy().
+    // Share one observer per document rather than one per gallery.
+    function trackAttachment(host, dispose) {
+        var doc = host.ownerDocument;
+        var view = doc.defaultView;
+        if (typeof view.MutationObserver !== 'function') return function () {};
+        var registry = documents.get(doc);
+        if (!registry) {
+            registry = { controllers: new Map(), observer: null };
+            registry.observer = new view.MutationObserver(function (records) {
+                if (!records.some(function (record) { return record.removedNodes.length > 0; })) return;
+                registry.controllers.forEach(function (stops, element) {
+                    if (!element.isConnected && records.some(function (record) {
+                        return Array.prototype.some.call(record.removedNodes, function (node) {
+                            return node === element || (typeof node.contains === 'function' && node.contains(element));
+                        });
+                    })) Array.from(stops).forEach(function (stop) { stop(); });
+                });
+            });
+            registry.observer.observe(doc.documentElement, { childList: true, subtree: true });
+            documents.set(doc, registry);
+        }
+        var stops = registry.controllers.get(host);
+        if (!stops) { stops = new Set(); registry.controllers.set(host, stops); }
+        stops.add(dispose);
+        return function () {
+            stops.delete(dispose);
+            if (!stops.size) registry.controllers.delete(host);
+            if (!registry.controllers.size) {
+                registry.observer.disconnect();
+                documents.delete(doc);
+            }
+        };
+    }
+
+    /** One controller per host; callers invalidate it when text or mode changes. */
+    function createController(host, engine, allowViewer) {
+        var view = host.ownerDocument.defaultView;
+        var restore = null;
+        var frame = null;
+        var disposed = false;
+        function refresh() {
+            frame = null;
+            if (disposed) return;
+            if (restore) { restore(); restore = null; }
+            if (!host.isConnected) return;
+            var result = plan(host, engine, allowViewer);
+            if (result && result.status === 'ok') restore = apply(host, result);
+        }
+        function schedule() {
+            if (!disposed && frame === null) frame = view.requestAnimationFrame(refresh);
+        }
+        var observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
+        if (observer) observer.observe(host);
+        var stateObserver = typeof view.MutationObserver === 'function' ? new view.MutationObserver(schedule) : null;
+        if (stateObserver) stateObserver.observe(host, { attributes: true, attributeFilter: ['class', 'data-jzsa-controls-style'] });
+        view.addEventListener('resize', schedule);
+        if (host.ownerDocument.fonts && host.ownerDocument.fonts.ready) host.ownerDocument.fonts.ready.then(schedule);
+        schedule();
+        var untrack = function () {};
+        function dispose() {
+            if (disposed) return;
+            disposed = true;
+            if (frame !== null) view.cancelAnimationFrame(frame);
+            if (observer) observer.disconnect();
+            if (stateObserver) stateObserver.disconnect();
+            view.removeEventListener('resize', schedule);
+            if (restore) restore();
+            restore = null;
+            untrack();
+        }
+        untrack = trackAttachment(host, dispose);
+        return Object.freeze({ schedule: schedule, dispose: dispose });
+    }
+
+    /** One scheduler per album, even when it contains many thumbnail tiles. */
+    function createTileController(album, engine, selector) {
+        var view = album.ownerDocument.defaultView;
+        var restores = new Map();
+        var known = new Set();
+        var visible = new Set();
+        var frame = null;
+        var disposed = false;
+        var intersection = typeof view.IntersectionObserver === 'function' ? new view.IntersectionObserver(function (entries) {
+            if (disposed) return;
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) visible.add(entry.target);
+                else visible.delete(entry.target);
+            });
+            schedule();
+        }) : null;
+        function syncTiles() {
+            var current = new Set(album.querySelectorAll(selector));
+            known.forEach(function (tile) {
+                if (current.has(tile)) return;
+                if (intersection) intersection.unobserve(tile);
+                known.delete(tile);
+                visible.delete(tile);
+            });
+            current.forEach(function (tile) {
+                if (known.has(tile)) return;
+                known.add(tile);
+                if (intersection) intersection.observe(tile);
+                else visible.add(tile);
+            });
+        }
+        function clear() {
+            restores.forEach(function (restore) { restore(); });
+            restores.clear();
+        }
+        function refresh() {
+            frame = null;
+            if (disposed) return;
+            clear();
+            if (!album.isConnected) return;
+            var viewport = { x: 0, y: 0, right: view.innerWidth, bottom: view.innerHeight };
+            visible.forEach(function (tile) {
+                var r = rect(tile);
+                if (r.x >= viewport.right || r.y >= viewport.bottom || r.x + r.width <= viewport.x ||
+                        r.y + r.height <= viewport.y) return;
+                var result = plan(tile, engine);
+                if (!result || result.status !== 'ok') return;
+                var restore = apply(tile, result);
+                if (restore) restores.set(tile, restore);
+            });
+        }
+        function schedule() {
+            if (!disposed && frame === null) frame = view.requestAnimationFrame(refresh);
+        }
+        var observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
+        if (observer) observer.observe(album);
+        var stateObserver = typeof view.MutationObserver === 'function' ? new view.MutationObserver(schedule) : null;
+        if (stateObserver) stateObserver.observe(album, { attributes: true, attributeFilter: ['class', 'data-jzsa-controls-style'] });
+        var mutation = typeof view.MutationObserver === 'function' ? new view.MutationObserver(function (records) {
+            var changed = records.some(function (record) {
+                return Array.prototype.some.call(record.addedNodes, hasTile) || Array.prototype.some.call(record.removedNodes, hasTile);
+            });
+            if (changed) { syncTiles(); schedule(); }
+        }) : null;
+        function hasTile(node) {
+            return node.nodeType === 1 && (node.matches('.jzsa-gallery-item, .swiper-slide') ||
+                !!node.querySelector('.jzsa-gallery-item, .swiper-slide'));
+        }
+        if (mutation) mutation.observe(album, { childList: true, subtree: true });
+        view.addEventListener('resize', schedule);
+        if (!intersection) view.addEventListener('scroll', schedule, true);
+        if (album.ownerDocument.fonts && album.ownerDocument.fonts.ready) album.ownerDocument.fonts.ready.then(schedule);
+        syncTiles();
+        schedule();
+        var untrack = function () {};
+        function dispose() {
+            if (disposed) return;
+            disposed = true;
+            if (frame !== null) view.cancelAnimationFrame(frame);
+            if (observer) observer.disconnect();
+            if (stateObserver) stateObserver.disconnect();
+            if (intersection) intersection.disconnect();
+            if (mutation) mutation.disconnect();
+            view.removeEventListener('resize', schedule);
+            if (!intersection) view.removeEventListener('scroll', schedule, true);
+            clear();
+            known.clear();
+            visible.clear();
+            untrack();
+        }
+        untrack = trackAttachment(album, dispose);
+        return Object.freeze({ schedule: schedule, dispose: dispose });
+    }
+
+    return Object.freeze({ snapshot: snapshot, measureAtWidth: measureAtWidth, plan: plan, apply: apply,
+        createController: createController, createTileController: createTileController });
+}));

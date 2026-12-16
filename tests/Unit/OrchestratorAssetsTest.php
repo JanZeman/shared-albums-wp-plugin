@@ -36,16 +36,18 @@ class OrchestratorAssetsTest extends TestCase {
 			array_column( $GLOBALS['jzsa_test_enqueued_styles'], 'handle' )
 		);
 		$this->assertSame(
-			array( 'swiper-js', 'plyr-js', 'jzsa-init' ),
+			array( 'swiper-js', 'plyr-js', 'jzsa-layout-geometry', 'jzsa-layout-engine', 'jzsa-layout-inline-adapter', 'jzsa-init' ),
 			array_column( $GLOBALS['jzsa_test_enqueued_scripts'], 'handle' )
 		);
 		$this->assertSame( array( 'swiper-css', 'plyr-css' ), $GLOBALS['jzsa_test_enqueued_styles'][2]['deps'] );
 		$this->assertSame( array( 'jzsa-style' ), $GLOBALS['jzsa_test_enqueued_styles'][3]['deps'] );
 		$this->assertSame( array( 'jzsa-controls-tokens' ), $GLOBALS['jzsa_test_enqueued_styles'][4]['deps'] );
-		$this->assertSame( array( 'jquery', 'swiper-js', 'plyr-js' ), $GLOBALS['jzsa_test_enqueued_scripts'][2]['deps'] );
+		$this->assertSame( array( 'jzsa-layout-geometry' ), $GLOBALS['jzsa_test_enqueued_scripts'][3]['deps'] );
+		$this->assertSame( array( 'jzsa-layout-engine' ), $GLOBALS['jzsa_test_enqueued_scripts'][4]['deps'] );
+		$this->assertSame( array( 'jquery', 'swiper-js', 'plyr-js', 'jzsa-layout-inline-adapter' ), $GLOBALS['jzsa_test_enqueued_scripts'][5]['deps'] );
 		$this->assertStringStartsWith( JZSA_VERSION . '.', (string) $GLOBALS['jzsa_test_enqueued_styles'][2]['ver'] );
 		$this->assertStringStartsWith( JZSA_VERSION . '.', (string) $GLOBALS['jzsa_test_enqueued_styles'][4]['ver'] );
-		$this->assertStringStartsWith( JZSA_VERSION . '.', (string) $GLOBALS['jzsa_test_enqueued_scripts'][2]['ver'] );
+		$this->assertStringStartsWith( JZSA_VERSION . '.', (string) $GLOBALS['jzsa_test_enqueued_scripts'][5]['ver'] );
 	}
 
 	public function test_enqueue_assets_localizes_frontend_ajax_config(): void {

@@ -4536,26 +4536,18 @@
             return;
         }
 
-        function placeOnRow() {
-            var pillHeight = pill.getBoundingClientRect().height;
-            pill.style.bottom = (hostRect.bottom - counterRect.bottom + (counterRect.height - pillHeight) / 2) + 'px';
-        }
-        function clearOfCounter() {
-            var pillRect = pill.getBoundingClientRect();
-            return pillRect.right + GAP <= counterRect.left || pillRect.left >= counterRect.right + GAP;
-        }
-
-        placeOnRow();
-        if (clearOfCounter()) {
-            return;
-        }
+        var normalRect = pill.getBoundingClientRect();
         pill.classList.add('jzsa-activity-compact');
-        placeOnRow();
-        if (clearOfCounter()) {
+        var compactRect = pill.getBoundingClientRect();
+        pill.classList.remove('jzsa-activity-compact');
+        var plan = window.JZSALayoutEngine.computeActivityLayout({
+            host: hostRect, counter: counterRect, normal: normalRect, compact: compactRect, gap: GAP
+        });
+        if (plan.status !== 'ok') {
             return;
         }
-        pill.classList.remove('jzsa-activity-compact');
-        pill.style.bottom = (hostRect.bottom - counterRect.top + GAP) + 'px';
+        pill.classList.toggle('jzsa-activity-compact', plan.variant === 'compact');
+        pill.style.bottom = plan.bottom + 'px';
     }
 
     function realignActivity($container) {
@@ -8580,6 +8572,17 @@
                 $container.append($bottomInfoStack);
             }
 
+            // Development-only gate while comparing the new planner against the
+            // existing inline layout. It is not a public shortcode setting.
+            var inlineLayoutController = null;
+            var layoutViewerTest = window.__JZSA_LAYOUT_ENGINE_VIEWER_TEST__ === true;
+            if (window.__JZSA_LAYOUT_ENGINE_TEST__ === true &&
+                    (mode === 'slider' || (layoutViewerTest && (mode === 'slideshow' || mode === 'carousel'))) && containerBoxes.length &&
+                    window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
+                inlineLayoutController = window.JZSALayoutInlineAdapter.createController($container[0], window.JZSALayoutEngine, layoutViewerTest);
+                swiper.on('destroy', function() { inlineLayoutController.dispose(); });
+            }
+
             function updateAllInfoBoxes() {
                 var isFs = $container.hasClass('jzsa-is-fullscreen') || $container.hasClass('jzsa-pseudo-fullscreen');
                 var isLb = isLightboxPresentationActive($container[0]);
@@ -8597,6 +8600,7 @@
                     cb.$el.text(text).toggle(text !== '');
                 }
                 refreshOpenDownloadButtons($container, photo);
+                if (inlineLayoutController) inlineLayoutController.schedule();
             }
 
             if (containerBoxes.length || $container.children('.swiper-button-external-link, .swiper-button-download').length) {
@@ -8635,6 +8639,19 @@
 
             if (mode === 'carousel') {
                 updateCarouselTileInfoBoxes($container, swiper, zoneFormats);
+                if (window.__JZSA_LAYOUT_ENGINE_TEST__ === true && window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
+                    var carouselLayoutController = window.JZSALayoutInlineAdapter.createTileController(
+                        $container[0], window.JZSALayoutEngine, ':scope > .swiper-wrapper > .swiper-slide'
+                    );
+                    swiper.on('setTranslate', carouselLayoutController.schedule);
+                    swiper.on('slideChangeTransitionEnd', carouselLayoutController.schedule);
+                    swiper.on('resize', carouselLayoutController.schedule);
+                    swiper.on('destroy', function() {
+                        carouselLayoutController.dispose();
+                        $container.off('.jzsaLayoutTiles');
+                    });
+                    $container.on('jzsa:fullscreen-state.jzsaLayoutTiles jzsa:exif-update.jzsaLayoutTiles', carouselLayoutController.schedule);
+                }
                 swiper.on('slideChange', function() {
                     updateCarouselTileInfoBoxes($container, swiper, zoneFormats);
                 });
@@ -9610,6 +9627,14 @@
         initPlyrInContainer($container);
         scheduleDurationPrefetch($container);
         showGalleryThumbsWhenLoaded($container);
+        if (window.__JZSA_LAYOUT_ENGINE_TEST__ === true && window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
+            var host = $container[0];
+            if (host._jzsaLayoutTileController) host._jzsaLayoutTileController.dispose();
+            host._jzsaLayoutTileController = window.JZSALayoutInlineAdapter.createTileController(
+                host, window.JZSALayoutEngine, '.jzsa-gallery-item'
+            );
+            $container.off('.jzsaLayoutTiles').on('jzsa:exif-update.jzsaLayoutTiles', host._jzsaLayoutTileController.schedule);
+        }
     }
 
     // While a thumbnail loads, its tile shows a soft grey area instead of empty page;

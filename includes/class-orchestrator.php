@@ -420,9 +420,30 @@ class JZSA_Shared_Albums {
 		);
 
 		wp_enqueue_script(
+			'jzsa-layout-geometry',
+			plugins_url( 'assets/js/layout/geometry.js', $this->plugin_file ),
+			array(),
+			$this->get_asset_version( 'assets/js/layout/geometry.js' ),
+			true
+		);
+		wp_enqueue_script(
+			'jzsa-layout-engine',
+			plugins_url( 'assets/js/layout/layout-engine.js', $this->plugin_file ),
+			array( 'jzsa-layout-geometry' ),
+			$this->get_asset_version( 'assets/js/layout/layout-engine.js' ),
+			true
+		);
+		wp_enqueue_script(
+			'jzsa-layout-inline-adapter',
+			plugins_url( 'assets/js/layout/inline-adapter.js', $this->plugin_file ),
+			array( 'jzsa-layout-engine' ),
+			$this->get_asset_version( 'assets/js/layout/inline-adapter.js' ),
+			true
+		);
+		wp_enqueue_script(
 			'jzsa-init',
 			plugins_url( 'assets/js/swiper-init.js', $this->plugin_file ),
-			array( 'jquery', 'swiper-js', 'plyr-js' ),
+			array( 'jquery', 'swiper-js', 'plyr-js', 'jzsa-layout-inline-adapter' ),
 			$script_version,
 			true
 		);

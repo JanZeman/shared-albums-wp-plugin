@@ -48,28 +48,28 @@
 	--jzsa-info-viewer-top-edge: calc(2 * var(--jzsa-controls-circle-size-fs) + var(--jzsa-control-inset) + 12px);
 }
 
-.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > .jzsa-info-stack-top {
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
 	left: max(var(--jzsa-info-safe-left), var(--jzsa-info-safe-right));
 	right: max(var(--jzsa-info-safe-left), var(--jzsa-info-safe-right));
 }
-.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > .jzsa-info-stack-bottom {
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
 	left: var(--jzsa-info-safe-edge);
 	right: var(--jzsa-info-safe-edge);
 }
-.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > :is(.jzsa-info-stack-top, .jzsa-info-stack-bottom) .jzsa-info-box {
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen) > :is(.jzsa-info-stack-top:where(:not([data-jzsa-layout-active])), .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active]))) .jzsa-info-box {
 	max-width: 100% !important;
 	margin-left: 0 !important;
 	margin-right: 0 !important;
 }
-.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > .jzsa-info-stack-top {
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
 	left: calc(50% - (100% - 2 * var(--jzsa-info-viewer-top-edge)) / (2 * var(--jzsa-controls-fs-scale)));
 	right: calc(50% - (100% - 2 * var(--jzsa-info-viewer-top-edge)) / (2 * var(--jzsa-controls-fs-scale)));
 }
-.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > .jzsa-info-stack-bottom {
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])) {
 	left: calc(50% - (100% - 2 * var(--jzsa-info-viewer-safe-edge)) / (2 * var(--jzsa-controls-fs-scale)));
 	right: calc(50% - (100% - 2 * var(--jzsa-info-viewer-safe-edge)) / (2 * var(--jzsa-controls-fs-scale)));
 }
-.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > :is(.jzsa-info-stack-top, .jzsa-info-stack-bottom) .jzsa-info-box {
+.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) > :is(.jzsa-info-stack-top:where(:not([data-jzsa-layout-active])), .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active]))) .jzsa-info-box {
 	max-width: 100% !important;
 }
 /* A narrow slider with two corner actions needs a second row for readable text.
@@ -78,15 +78,15 @@
 	container: jzsa-slider-controls / inline-size;
 }
 @container jzsa-slider-controls (max-width: 320px) {
-	.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen):is([data-show-link-button="true"][data-show-download-button="true"], .jzsa-has-dual-expand) > .jzsa-info-stack-top {
+	.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):not(.jzsa-is-fullscreen):not(.jzsa-pseudo-fullscreen):is([data-show-link-button="true"][data-show-download-button="true"], .jzsa-has-dual-expand) > .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
 		top: calc(var(--jzsa-control-inset) + var(--jzsa-controls-circle-size) + 6px);
 		left: var(--jzsa-info-safe-edge);
 		right: var(--jzsa-info-safe-edge);
 	}
 }
 @container jzsa-slider-controls (max-width: 360px) {
-	.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen):not(.jzsa-lightbox-active)[data-fullscreen-show-link-button="true"][data-fullscreen-show-download-button="true"] > .jzsa-info-stack-top,
-	.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen).jzsa-lightbox-active:is([data-lightbox-fullscreen="button"], [data-lightbox-show-link-button="true"][data-lightbox-show-download-button="true"]) > .jzsa-info-stack-top {
+	.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen):not(.jzsa-lightbox-active)[data-fullscreen-show-link-button="true"][data-fullscreen-show-download-button="true"] > .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])),
+	.jzsa-album.swiper[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]):is(.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen).jzsa-lightbox-active:is([data-lightbox-fullscreen="button"], [data-lightbox-show-link-button="true"][data-lightbox-show-download-button="true"]) > .jzsa-info-stack-top:where(:not([data-jzsa-layout-active])) {
 		top: calc(var(--jzsa-info-top-fs-offset) + var(--jzsa-fs-mosaic-top-offset) + var(--jzsa-info-viewer-safe-edge));
 		left: calc(50% - (100% - 2 * var(--jzsa-info-viewer-safe-edge)) / (2 * var(--jzsa-controls-fs-scale)));
 		right: calc(50% - (100% - 2 * var(--jzsa-info-viewer-safe-edge)) / (2 * var(--jzsa-controls-fs-scale)));

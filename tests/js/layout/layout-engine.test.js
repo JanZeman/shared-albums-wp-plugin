@@ -1,0 +1,160 @@
+import { describe, expect, test } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { computeLayout } = require('../../../assets/js/layout/layout-engine.js');
+
+describe('measured information box layout', () => {
+    const stage = { x: 0, y: 0, width: 400, height: 300 };
+    const box = { id: 'top', anchor: 'center', y: 10, order: 0, minWidth: 40, wrap: false,
+        measurement: { state: 'known', width: 200, height: 25 } };
+    const control = { x: 0, y: 0, width: 80, height: 50 };
+    const run = (overrides = {}) => computeLayout({ stage, gap: 6, obstacles: [control], items: [box], ...overrides });
+
+    test('keeps a centered box centered and clear of an asymmetric control', () => {
+        expect(run()).toMatchObject({ status: 'ok', placements: [{ id: 'top', rect: { x: 100, width: 200 }, overflow: 'none' }] });
+    });
+
+    test('clips an overlong line without shifting its centered anchor', () => {
+        const result = run({ items: [{ ...box, measurement: { ...box.measurement, width: 380 } }] });
+        expect(result).toMatchObject({ status: 'ok', placements: [{ overflow: 'ellipsis' }] });
+        expect(result.placements[0].rect.x).toBe(86);
+        expect(result.placements[0].rect.width).toBe(228);
+    });
+
+    test('does not reserve a top control for a lower box', () => {
+        const result = run({ items: [{ ...box, y: 100, measurement: { ...box.measurement, width: 380 } }] });
+        expect(result.placements[0].rect).toMatchObject({ x: 10, width: 380 });
+    });
+
+    test('respects the visible area without shifting the original center', () => {
+        const result = run({ obstacles: [], visibleRect: { x: 120, y: 0, width: 280, height: 300 } });
+        expect(result).toMatchObject({ status: 'ok', placements: [{ rect: { x: 120, width: 160 } }] });
+        expect(run({ visibleRect: { x: 500, y: 0, width: 50, height: 50 } }))
+            .toMatchObject({ status: 'unfit', reason: 'outside-visible-area' });
+    });
+
+    test('requests another measurement when a wrapped box would narrow', () => {
+        expect(run({ items: [{ ...box, wrap: true, measurement: { ...box.measurement, width: 380 } }] }))
+            .toMatchObject({ status: 'needs-measurement', unresolvedMeasurements: [{ id: 'top', width: 228 }] });
+    });
+
+    test('reports impossible space without emitting a partial plan', () => {
+        expect(run({ items: [{ ...box, minWidth: 300 }] })).toMatchObject({ status: 'unfit', placements: [] });
+    });
+
+    test('rejects duplicate IDs and invalid geometry', () => {
+        expect(run({ items: [box, box] }).status).toBe('invalid');
+        expect(run({ stage: { ...stage, width: NaN } }).status).toBe('invalid');
+    });
+
+    test('does not treat unknown measurements as empty boxes', () => {
+        expect(run({ items: [{ ...box, measurement: { state: 'unknown' } }] }))
+            .toMatchObject({ status: 'needs-measurement', unresolvedMeasurements: [{ id: 'top', width: null }] });
+    });
+
+    test('is deterministic across obstacle and independent item permutations', () => {
+        const second = { id: 'bottom', anchor: 'center', y: 200, order: 1, minWidth: 20, wrap: false,
+            measurement: { state: 'known', width: 70, height: 20 } };
+        const anotherControl = { x: 350, y: 0, width: 50, height: 50 };
+        const first = run({ items: [box, second], obstacles: [control, anotherControl] });
+        const secondResult = run({ items: [second, box], obstacles: [anotherControl, control] });
+        expect(first).toEqual(secondResult);
+    });
+
+    test('tries an alternative row when the preferred row is blocked', () => {
+        const blocked = { x: 0, y: 0, width: 400, height: 50 };
+        const result = run({ obstacles: [blocked], items: [{ ...box, alternativeY: [60] }] });
+        expect(result).toMatchObject({ status: 'ok', placements: [{ rect: { x: 100, y: 60, width: 200 } }] });
+    });
+
+    test('backtracks to make room for a later box', () => {
+        const second = { ...box, id: 'second', order: 1 };
+        const result = run({ obstacles: [], items: [{ ...box, alternativeY: [60] }, second] });
+        expect(result).toMatchObject({ status: 'ok', placements: [
+            { id: 'top', rect: { y: 60 } }, { id: 'second', rect: { y: 10 } }
+        ] });
+    });
+
+    test('tries another horizontal interval when the first one blocks a later box', () => {
+        const first = { ...box, anchor: 'left', y: 40, measurement: { state: 'known', width: 100, height: 20 } };
+        const second = { ...box, id: 'second', anchor: 'left', y: 10, order: 1, minWidth: 150,
+            measurement: { state: 'known', width: 150, height: 25 } };
+        const result = run({ items: [first, second], obstacles: [
+            { x: 170, y: 0, width: 60, height: 100 },
+            { x: 230, y: 0, width: 170, height: 25 },
+        ] });
+        expect(result).toMatchObject({ status: 'ok', placements: [
+            { id: 'top', rect: { x: 236 } }, { id: 'second', rect: { x: 0 } }
+        ] });
+    });
+
+    test('keeps stacked boxes ordered when the preceding text grows', () => {
+        const first = { ...box, measurement: { state: 'known', width: 200, height: 55 } };
+        const second = { ...box, id: 'secondary', y: 40, order: 1, after: 'top' };
+        const result = run({ obstacles: [], items: [first, second] });
+        expect(result).toMatchObject({ status: 'ok', placements: [
+            { id: 'top', rect: { y: 10 } }, { id: 'secondary', rect: { y: 71 } }
+        ] });
+        expect(run({ items: [{ ...box, after: 'missing' }] }))
+            .toMatchObject({ status: 'invalid', reason: 'invalid-predecessor' });
+    });
+
+    test('finds a nearby row when a growing box blocks another zone', () => {
+        const first = { ...box, measurement: { state: 'known', width: 200, height: 80 } };
+        const second = { ...box, id: 'bottom', y: 70, order: 1, allowVerticalShift: true };
+        expect(run({ obstacles: [], items: [first, second] })).toMatchObject({ status: 'ok', placements: [
+            { id: 'top', rect: { y: 10 } }, { id: 'bottom', rect: { y: 96 } }
+        ] });
+    });
+
+    test('requests wrapping measurements before abandoning a preferred row', () => {
+        const wrapped = { ...box, wrap: true, alternativeY: [100], measurement: { state: 'known', width: 380, height: 25 } };
+        expect(run({ items: [wrapped] })).toMatchObject({ status: 'needs-measurement', unresolvedMeasurements: [{ id: 'top', width: 228 }] });
+    });
+
+    test('uses the remeasured height and rechecks the complete wrapped band', () => {
+        const item = { ...box, wrap: true, measurement: {
+            state: 'known', width: 380, height: 50, measuredAtWidth: 228
+        } };
+        expect(run({ items: [item] })).toMatchObject({ status: 'ok', placements: [{
+            rect: { width: 228, height: 50 }, overflow: 'none'
+        }] });
+        const lowerObstacle = { x: 200, y: 45, width: 30, height: 30 };
+        expect(run({ items: [item], obstacles: [control, lowerObstacle] }).status).toBe('unfit');
+    });
+
+    test('rejects invalid or unbounded alternative rows', () => {
+        expect(run({ items: [{ ...box, alternativeY: [NaN] }] }).status).toBe('invalid');
+        expect(run({ items: [{ ...box, alternativeY: Array(9).fill(10) }] }).status).toBe('invalid');
+        expect(run({ items: Array.from({ length: 65 }, (_, i) => ({ ...box, id: String(i) })) }))
+            .toMatchObject({ status: 'invalid', reason: 'input-limit' });
+        expect(run({ items: [{ ...box, measurement: { ...box.measurement, measuredAtWidth: -1 } }] }).status)
+            .toBe('invalid');
+    });
+
+    test('never returns a rectangle outside the stage or in a reserved region', () => {
+        // A fixed seed makes failures reproducible without a property-test dependency.
+        let seed = 7463;
+        const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+        for (let i = 0; i < 1000; i++) {
+            const obstruction = { x: random() * 350, y: random() * 270, width: random() * 50, height: random() * 30 };
+            const item = { ...box, y: random() * 250, anchor: ['left', 'center', 'right'][i % 3],
+                measurement: { state: 'known', width: 10 + random() * 300, height: 10 + random() * 30 } };
+            const result = run({ obstacles: [obstruction], items: [item] });
+            if (result.status !== 'ok') continue;
+            const rect = result.placements[0].rect;
+            expect(rect.x).toBeGreaterThanOrEqual(stage.x);
+            expect(rect.x + rect.width).toBeLessThanOrEqual(stage.x + stage.width);
+            expect(rect.y).toBeGreaterThanOrEqual(stage.y);
+            expect(rect.y + rect.height).toBeLessThanOrEqual(stage.y + stage.height);
+            const verticallyOverlapping = rect.y < obstruction.y + obstruction.height + 6 &&
+                rect.y + rect.height > obstruction.y - 6;
+            if (verticallyOverlapping) {
+                expect(rect.x + rect.width <= obstruction.x - 6 ||
+                    rect.x >= obstruction.x + obstruction.width + 6).toBe(true);
+            }
+            if (item.anchor === 'center') expect(rect.x + rect.width / 2).toBeCloseTo(200, 8);
+        }
+    });
+});
