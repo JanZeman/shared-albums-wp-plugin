@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { generate,coverage,shortcode,WIDTHS } from './cases.mjs';
 import { intersection,inspect } from './oracle.mjs';
 import { classifyGalleryState,compareGeometry,GEOMETRY_TOLERANCE } from './contracts.mjs';
+import { movePointerToReveal,activateControlAtPoint } from './interactions.mjs';
 const r=(left,top,right,bottom)=>({left,top,right,bottom});
 const item=(id,rect,related=[])=>({id,rect,related});
 test('seeded generation is deterministic, unique and reproducible',()=>{
@@ -47,6 +48,22 @@ test('geometry comparison tolerates subpixel noise and reports real movement',()
   assert.equal(moved.changedElements,1);
   assert.equal(moved.maxDelta,2);
   assert.equal(compareGeometry(row(0),{snapshots:[]}).changes[0].kind,'removed');
+});
+test('touch-capable reveal moves the pointer while control activation uses touch',async()=>{
+  const calls=[];
+  const page={
+    mouse:{move:async(x,y)=>calls.push(['move',x,y])},
+    touchscreen:{tap:async(x,y)=>calls.push(['tap',x,y])},
+  };
+  await movePointerToReveal(page,{x:12,y:34});
+  assert.deepEqual(calls,[['move',12,34]]);
+  const locator={boundingBox:async()=>({x:10,y:20,width:40,height:30})};
+  assert.equal(await activateControlAtPoint(page,locator,true),true);
+  assert.deepEqual(calls,[['move',12,34],['tap',30,35]]);
+  assert.equal(await activateControlAtPoint(page,{boundingBox:async()=>null},true),false);
+  let clicked=false;
+  assert.equal(await activateControlAtPoint(page,{click:async options=>{clicked=options.timeout===10000;}},false),true);
+  assert.equal(clicked,true);
 });
 test('comparison rejects mismatched environments and inconsistent run summaries',()=>{
   const dir=mkdtempSync(join(tmpdir(),'jzsa-layout-compare-'));

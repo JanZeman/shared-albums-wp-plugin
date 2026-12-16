@@ -115,6 +115,10 @@ carousel slides are not treated as active. Rest/revealed states are captured;
 up to three visible tiles are explicitly revealed. A missing expected control
 is reported separately to discourage hiding elements as a way to pass.
 
+In touch-capable contexts, reveal uses pointer movement so it does not tap a
+photo and accidentally open a viewer before the intended state is captured.
+Control activation itself uses a real touchscreen tap.
+
 Every scenario is recorded. Missing shortcode output, an uncompleted gallery
 initialization, zero-size roots, empty galleries and unavailable viewer
 transitions are SUT findings, not runner errors. Fixture/navigation failures

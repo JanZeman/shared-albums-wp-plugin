@@ -5,6 +5,7 @@ import { resolve,dirname } from 'node:path';
 import { generate,coverage,shortcode,ALBUM,VERSION } from './cases.mjs';
 import { collect,inspect } from './oracle.mjs';
 import { classifyGalleryState,compareGeometry } from './contracts.mjs';
+import { movePointerToReveal,activateControlAtPoint } from './interactions.mjs';
 
 const args=process.argv.slice(2), command=args.shift();
 function option(name, fallback) { const i=args.indexOf('--'+name); return i<0?fallback:args[i+1]; }
@@ -116,38 +117,38 @@ async function run() {
           await root.scrollIntoViewIfNeeded();
           if(!touch)await page.mouse.move(1,1);
           await capture(page,root,'inline-rest',row);
-          if(!await reveal(page,root,touch))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
+          if(!await reveal(page,root))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
           await capture(page,root,'inline-revealed',row);
           if(c.mode!=='slider'){
             const tiles=root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide');
             const visible=await tiles.evaluateAll(nodes=>nodes.map((n,i)=>({i,r:n.getBoundingClientRect()})).filter(({r})=>r.width>0&&r.height>0&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight).map(v=>v.i));
             for(const i of [...new Set([visible[0],visible[Math.floor(visible.length/2)],visible.at(-1)].filter(x=>x!==undefined))]){
-              if(!await reveal(page,tiles.nth(i),touch))row.issues.push({phase:`tile-${i}-revealed`,rule:'REVEAL-POINT-MISSING'});
+              if(!await reveal(page,tiles.nth(i)))row.issues.push({phase:`tile-${i}-revealed`,rule:'REVEAL-POINT-MISSING'});
               await capture(page,root,`tile-${i}-revealed`,row);
             }
           }
           if(c.path!=='inline'){
             const expand=(kind,scope)=>scope.locator(`.swiper-button-${kind}`).filter({visible:true}).first();
-            if(c.mode!=='slider'&&!await reveal(page,root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide-active').first(),touch))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
+            if(c.mode!=='slider'&&!await reveal(page,root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide-active').first()))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
             if(c.path==='lightbox'||c.path==='via-lightbox'){
-              if(await clickControl(page,expand('lightbox',root),row,'inline-revealed','lightbox')){
+              if(await clickControl(page,expand('lightbox',root),row,'inline-revealed','lightbox',touch)){
                 const lb=page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
                 if(await waitVisible(lb,row,'lightbox','LIGHTBOX-TRANSITION-NOT-OBSERVED')){
-                  if(!await reveal(page,lb,touch))row.issues.push({phase:'lightbox',rule:'REVEAL-POINT-MISSING'});
+                  if(!await reveal(page,lb))row.issues.push({phase:'lightbox',rule:'REVEAL-POINT-MISSING'});
                   await capture(page,lb,'lightbox',row);
-                  if(c.path==='via-lightbox'&&await clickControl(page,expand('fullscreen',lb),row,'lightbox','fullscreen')){
+                  if(c.path==='via-lightbox'&&await clickControl(page,expand('fullscreen',lb),row,'lightbox','fullscreen',touch)){
                     const fs=fullscreenRoot(page);
                     if(await waitVisible(fs,row,'fullscreen','FULLSCREEN-TRANSITION-NOT-OBSERVED')){
-                      if(!await reveal(page,fs,touch))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
+                      if(!await reveal(page,fs))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
                       await capture(page,fs,'fullscreen',row);
                     }
                   }
                 }
               }
-            }else if(await clickControl(page,expand('fullscreen',root),row,'inline-revealed','fullscreen')){
+            }else if(await clickControl(page,expand('fullscreen',root),row,'inline-revealed','fullscreen',touch)){
               const fs=fullscreenRoot(page);
               if(await waitVisible(fs,row,'fullscreen','FULLSCREEN-TRANSITION-NOT-OBSERVED')){
-                if(!await reveal(page,fs,touch))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
+                if(!await reveal(page,fs))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
                 await capture(page,fs,'fullscreen',row);
               }
             }
@@ -178,7 +179,7 @@ async function run() {
   if(summary.errors)process.exitCode=2;
 }
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});await page.waitForTimeout(180);}
-async function reveal(page,locator,touch){
+async function reveal(page,locator){
   await locator.scrollIntoViewIfNeeded({timeout:5000});
   const point=await locator.evaluate(el=>{
     const r=el.getBoundingClientRect();
@@ -192,14 +193,17 @@ async function reveal(page,locator,touch){
     return null;
   });
   if(!point)return false;
-  if(touch)await page.touchscreen.tap(point.x,point.y);else await page.mouse.move(point.x,point.y);
+  // A tap on the photo can open its viewer and move the album out of its
+  // fixture wrapper. Mouse movement reveals controls in touch-capable contexts
+  // without navigating; actual touch activation is exercised below.
+  await movePointerToReveal(page,point);
   return true;
 }
 async function waitVisible(locator,row,phase,rule){
   try{await locator.waitFor({state:'visible',timeout:10000});return true;}
   catch(error){if(error.name==='TimeoutError'){row.issues.push({phase,rule});return false;}throw error;}
 }
-async function clickControl(page,locator,row,phase,role){
+async function clickControl(page,locator,row,phase,role,touch=false){
   if(!await locator.count()||!await locator.isVisible()){
     row.issues.push({phase,rule:'CONTROL-NOT-ACTIONABLE',a:role});return false;
   }
@@ -213,7 +217,11 @@ async function clickControl(page,locator,row,phase,role){
   let blockedBy;
   try { blockedBy=await blocker(); } catch { blockedBy=null; }
   if(blockedBy){row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:blockedBy});return false;}
-  try {await locator.click({timeout:10000});return true;}
+  try {
+    const activated=await activateControlAtPoint(page,locator,touch);
+    if(!activated)row.issues.push({phase,rule:'CONTROL-NOT-ACTIONABLE',a:role});
+    return activated;
+  }
   catch(error){
     if(String(error).includes('intercepts pointer events')){
       row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:'pointer-intercept'});return false;
