@@ -450,7 +450,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.1.0 =
-Set the site-wide controls style to Classic, Soft, Circular, or Outline in Settings; new installations start with Outline, while existing sites keep Classic. The redesigned admin pages, Guide, and Community Directory have a cleaner look, and this release improves gallery reliability and compatibility. After updating, clear any page or CDN cache that stores galleries so old cached markup is replaced.
+Set the controls style in Settings: Classic, Soft, Circular, or Outline. Existing sites keep Classic; new installations use Outline. This release improves the admin, Guide, Community, and gallery reliability.
 
 = 3.0.32 =
 Comment and reaction icons stay readable on light photos with a transparent info background.

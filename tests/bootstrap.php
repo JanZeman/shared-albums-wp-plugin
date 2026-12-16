@@ -420,6 +420,10 @@ if ( ! function_exists( 'wp_create_nonce' ) ) {
 }
 if ( ! function_exists( 'wp_verify_nonce' ) ) {
     function wp_verify_nonce( $nonce, $action = -1 ) {
+        if ( isset( $GLOBALS['jzsa_test_nonce_actions'] ) && is_array( $GLOBALS['jzsa_test_nonce_actions'] ) ) {
+	            return isset( $GLOBALS['jzsa_test_nonce_actions'][ $nonce ] )
+	                && $GLOBALS['jzsa_test_nonce_actions'][ $nonce ] === $action ? 1 : false;
+        }
         return ( $GLOBALS['jzsa_test_nonce_valid'] ?? true ) ? 1 : false;
     }
 }

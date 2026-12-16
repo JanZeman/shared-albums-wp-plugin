@@ -11,6 +11,7 @@ use JZSA_Shared_Albums;
 class OrchestratorMediaAjaxFakeProvider {
     public int $fetch_calls = 0;
     public array $album_result;
+    public $fetch_callback;
 
     public function __construct() {
         $this->album_result = array(
@@ -28,6 +29,9 @@ class OrchestratorMediaAjaxFakeProvider {
 
     public function fetch_album( string $url ): array {
         $this->fetch_calls++;
+        if ( is_callable( $this->fetch_callback ) ) {
+            return call_user_func( $this->fetch_callback, $url );
+        }
         return $this->album_result;
     }
 
@@ -65,6 +69,7 @@ class OrchestratorMediaAjaxTest extends TestCase {
 
         $_POST = array();
         $GLOBALS['jzsa_test_nonce_valid']    = true;
+		unset( $GLOBALS['jzsa_test_nonce_actions'] );
 	        $GLOBALS['jzsa_test_transients']     = array();
 	        $GLOBALS['jzsa_test_options']        = array();
 	        $GLOBALS['jzsa_test_filters']        = array();
@@ -75,6 +80,7 @@ class OrchestratorMediaAjaxTest extends TestCase {
     protected function tearDown(): void {
         $_POST = array();
         $GLOBALS['jzsa_test_nonce_valid'] = true;
+		unset( $GLOBALS['jzsa_test_nonce_actions'] );
     }
 
     private function invoke( string $method, mixed ...$args ): mixed {
@@ -118,6 +124,96 @@ class OrchestratorMediaAjaxTest extends TestCase {
         // Simulate transient expiration or eviction after the cached page was rendered.
         $GLOBALS['jzsa_test_transients'] = array();
         return $matches[1];
+    }
+
+    /**
+     * Use a test orchestrator whose lock wait yields to another Fiber.
+     */
+    private function useFiberAwareOrchestrator(): void {
+        if ( ! class_exists( \Fiber::class ) ) {
+            $this->markTestSkipped( 'Concurrent refresh behavior requires PHP 8.1 Fibers in the test runtime.' );
+        }
+
+        $this->orchestrator = new class( JZSA_PLUGIN_FILE ) extends JZSA_Shared_Albums {
+            protected function pause_for_album_refresh_wait() {
+                \Fiber::suspend();
+            }
+        };
+        $this->reflection = new ReflectionClass( JZSA_Shared_Albums::class );
+        $this->reflection->getProperty( 'provider' )->setValue( $this->orchestrator, $this->provider );
+    }
+
+    /**
+     * Build the same valid refresh request for an album.
+     */
+    private function setRefreshRequest( string $album_url ): void {
+        $_POST = array(
+            'nonce'     => 'ok',
+            'album_url' => $album_url,
+        );
+    }
+
+    /**
+     * Reproduce the pre-token frontend request contract from 3.0.32.
+     *
+     * @param string $method    AJAX handler method.
+     * @param string $album_url Album URL.
+     * @param string $nonce     Action-specific nonce.
+     */
+    private function setLegacyAjaxRequest( string $method, string $album_url, string $nonce = 'legacy-valid-nonce' ): void {
+        if ( 'handle_fetch_album_chunk' === $method ) {
+            $_POST = array(
+                'action'                   => 'jzsa_fetch_album_chunk',
+                'nonce'                    => $nonce,
+                'album_url'                => $album_url,
+                'offset'                   => '0',
+                'count'                    => '1',
+                'limit'                    => '10',
+                'show_videos'              => 'true',
+                'source_width'             => '800',
+                'source_height'            => '600',
+                'fullscreen_source_width'  => '1920',
+                'fullscreen_source_height' => '1440',
+                'shuffle_seed'             => '0',
+                'order'                    => '',
+            );
+            return;
+        }
+
+        $_POST = array(
+            'action'        => 'jzsa_refresh_urls',
+            'nonce'         => $nonce,
+            'album_url'     => $album_url,
+            'force_refresh' => '0',
+        );
+    }
+
+    /**
+     * Run two overlapping refresh requests against one fake provider call.
+     *
+     * @return array{0: JZSA_Test_JSON_Response, 1: JZSA_Test_JSON_Response}
+     */
+    private function runConcurrentRefreshRequests( string $album_url ): array {
+        $owner_response  = null;
+        $waiter_response = null;
+        $owner = new \Fiber( function () use ( &$owner_response ) {
+            $owner_response = $this->callAjax( 'handle_refresh_urls' );
+        } );
+        $waiter = new \Fiber( function () use ( &$waiter_response ) {
+            $waiter_response = $this->callAjax( 'handle_refresh_urls' );
+        } );
+
+        $this->setRefreshRequest( $album_url );
+        $owner->start();
+        $waiter->start();
+        $this->assertTrue( $waiter->isSuspended(), 'The second request should wait only for the in-flight provider call.' );
+
+        $owner->resume();
+        $waiter->resume();
+
+        $this->assertTrue( $owner->isTerminated() );
+        $this->assertTrue( $waiter->isTerminated() );
+        return array( $owner_response, $waiter_response );
     }
 
     public function test_build_photo_page_url_requires_share_key_and_encodes_media_id(): void {
@@ -647,22 +743,24 @@ class OrchestratorMediaAjaxTest extends TestCase {
 	        $this->assertArrayNotHasKey( $this->invoke( 'get_cache_key', $album_url ), $GLOBALS['jzsa_test_transients'] );
 	    }
 
-    public function test_fetch_album_chunk_rejects_an_album_the_site_never_rendered(): void {
-        $_POST = array(
-            'nonce'     => 'ok',
-            'album_url' => 'https://photos.google.com/share/AF1QipStranger?key=abc',
-        );
+    public function test_legacy_frontend_requests_recover_after_upgrade_and_album_cache_eviction(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipLegacy?key=abc';
 
-        $response = $this->callAjax( 'handle_fetch_album_chunk' );
+        foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+            $GLOBALS['jzsa_test_transients'] = array();
+            $GLOBALS['jzsa_test_options']    = array();
+            $this->provider->fetch_calls     = 0;
+            $this->setLegacyAjaxRequest( $method, $album_url );
+            $this->assertArrayNotHasKey( 'album_access_token', $_POST, '3.0.32 did not send an album access token.' );
 
-        $this->assertFalse( $response->success );
-        $this->assertSame( 404, $response->status_code );
-        $this->assertSame( 'Unknown album', $response->data );
-        $this->assertSame( 0, $this->provider->fetch_calls );
-        $this->assertSame( array(), $GLOBALS['jzsa_test_http_requests'] );
+            $response = $this->callAjax( $method );
+
+            $this->assertTrue( $response->success, $method . ' should accept a valid legacy nonce without album cache data.' );
+            $this->assertSame( 1, $this->provider->fetch_calls );
+        }
     }
 
-    public function test_fetch_album_chunk_accepts_an_album_known_only_from_its_backup(): void {
+    public function test_fetch_album_chunk_accepts_a_valid_nonce_with_only_backup_cache_present(): void {
         $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
         $this->rememberAlbum( $album_url );
         $this->assertArrayNotHasKey( $this->invoke( 'get_cache_key', $album_url ), $GLOBALS['jzsa_test_transients'] );
@@ -673,7 +771,7 @@ class OrchestratorMediaAjaxTest extends TestCase {
 
         $response = $this->callAjax( 'handle_fetch_album_chunk' );
 
-        $this->assertNotSame( 'Unknown album', $response->data );
+        $this->assertTrue( $response->success );
         $this->assertSame( 1, $this->provider->fetch_calls );
     }
 
@@ -713,21 +811,25 @@ class OrchestratorMediaAjaxTest extends TestCase {
         $this->assertSame( 2, $this->provider->fetch_calls );
     }
 
-    public function test_album_access_token_does_not_authorize_a_different_album(): void {
+    public function test_token_for_another_album_does_not_authorize_either_ajax_endpoint(): void {
         $rendered_album = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
         $access_token = $this->renderAlbumAndGetAccessToken( $rendered_album );
-        $_POST = array(
-            'nonce'              => 'ok',
-            'album_url'          => 'https://photos.google.com/share/AF1QipStranger?key=xyz',
-            'album_access_token' => $access_token,
-        );
+        $other_album = 'https://photos.google.com/share/AF1QipStranger?key=xyz';
+        $GLOBALS['jzsa_test_nonce_valid'] = false;
+        $this->provider->fetch_calls = 0;
 
-        $response = $this->callAjax( 'handle_fetch_album_chunk' );
+        foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+            $GLOBALS['jzsa_test_transients'] = array();
+            $this->provider->fetch_calls     = 0;
+            $this->setLegacyAjaxRequest( $method, $other_album, 'expired' );
+            $_POST['album_access_token'] = $access_token;
 
-        $this->assertFalse( $response->success );
-        $this->assertSame( 404, $response->status_code );
-        $this->assertSame( 'Unknown album', $response->data );
-        $this->assertSame( 1, $this->provider->fetch_calls );
+            $response = $this->callAjax( $method );
+
+            $this->assertFalse( $response->success );
+            $this->assertSame( 'Invalid nonce', $response->data );
+            $this->assertSame( 0, $this->provider->fetch_calls );
+        }
     }
 
     public function test_album_access_after_eviction_for_both_providers(): void {
@@ -744,27 +846,103 @@ class OrchestratorMediaAjaxTest extends TestCase {
         }
     }
 
-    public function test_old_cached_page_without_token_cannot_recover_after_eviction_and_nonce_expiry(): void {
+    public function test_old_cached_page_without_token_still_requires_a_valid_nonce(): void {
         $GLOBALS['jzsa_test_nonce_valid'] = false;
-        $_POST = array( 'nonce' => 'expired', 'album_url' => 'https://photos.google.com/share/album?key=abc' );
+        $album_url = 'https://photos.google.com/share/album?key=abc';
+
         foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
-            $this->assertFalse( $this->callAjax( $method )->success );
+            $this->setLegacyAjaxRequest( $method, $album_url, 'expired' );
+            $response = $this->callAjax( $method );
+            $this->assertFalse( $response->success );
+            $this->assertSame( 'Invalid nonce', $response->data );
         }
         $this->assertSame( 0, $this->provider->fetch_calls );
     }
 
-    public function test_refresh_urls_rejects_an_album_the_site_never_rendered(): void {
-        $_POST = array(
-            'nonce'     => 'ok',
-            'album_url' => 'https://photos.icloud.com/shared/album/0strangerstranger000000000',
+    public function test_missing_or_invalid_nonce_without_a_valid_token_is_rejected_by_both_endpoints(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipNoAuthorization?key=abc';
+        $GLOBALS['jzsa_test_nonce_valid'] = false;
+
+        foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+            foreach ( array( 'missing', 'invalid' ) as $nonce_state ) {
+                $this->setLegacyAjaxRequest( $method, $album_url, 'invalid' );
+                if ( 'missing' === $nonce_state ) {
+                    unset( $_POST['nonce'] );
+                }
+                $response = $this->callAjax( $method );
+
+                $this->assertFalse( $response->success );
+                $this->assertSame( 'Invalid nonce', $response->data );
+            }
+        }
+        $this->assertSame( 0, $this->provider->fetch_calls );
+    }
+
+    public function test_album_cache_presence_does_not_authorize_either_ajax_endpoint(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipCached?key=abc';
+        $GLOBALS['jzsa_test_nonce_valid'] = false;
+
+        foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+            $this->rememberAlbum( $album_url );
+            $this->setLegacyAjaxRequest( $method, $album_url, 'expired' );
+            $response = $this->callAjax( $method );
+
+            $this->assertFalse( $response->success );
+            $this->assertSame( 'Invalid nonce', $response->data );
+            $this->assertSame( 0, $this->provider->fetch_calls );
+        }
+    }
+
+    public function test_valid_nonce_authorizes_both_endpoints_even_with_an_invalid_token(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipNonce?key=abc';
+
+        foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+            $GLOBALS['jzsa_test_transients'] = array();
+            $GLOBALS['jzsa_test_options']    = array();
+            $this->provider->fetch_calls     = 0;
+            $this->setLegacyAjaxRequest( $method, $album_url );
+            $_POST['album_access_token'] = 'tampered-token';
+
+            $response = $this->callAjax( $method );
+
+            $this->assertTrue( $response->success );
+            $this->assertSame( 1, $this->provider->fetch_calls );
+        }
+    }
+
+    public function test_unrelated_action_nonce_does_not_authorize_album_requests(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipWrongNonce?key=abc';
+        $GLOBALS['jzsa_test_nonce_actions'] = array( 'legacy-valid-nonce' => 'jzsa_download_nonce' );
+
+        foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+            $this->setLegacyAjaxRequest( $method, $album_url );
+            $response = $this->callAjax( $method );
+
+            $this->assertFalse( $response->success );
+            $this->assertSame( 'Invalid nonce', $response->data );
+            $this->assertSame( 0, $this->provider->fetch_calls );
+        }
+    }
+
+    public function test_invalid_provider_urls_are_rejected_without_upstream_requests(): void {
+        $this->reflection->getProperty( 'provider' )->setValue( $this->orchestrator, new \JZSA_Data_Provider() );
+        $invalid_urls = array(
+            'https://example.com/share/album',
+            'http://127.0.0.1/private',
+            'https://photos.google.com.evil.example/share/album',
         );
 
-        $response = $this->callAjax( 'handle_refresh_urls' );
+        foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+            foreach ( $invalid_urls as $album_url ) {
+                $GLOBALS['jzsa_test_http_requests'] = array();
+                $this->setLegacyAjaxRequest( $method, $album_url );
 
-        $this->assertFalse( $response->success );
-        $this->assertSame( 404, $response->status_code );
-        $this->assertSame( 'Unknown album', $response->data );
-        $this->assertSame( 0, $this->provider->fetch_calls );
+                $response = $this->callAjax( $method );
+
+                $this->assertFalse( $response->success );
+                $this->assertSame( array(), $GLOBALS['jzsa_test_http_requests'], $album_url );
+            }
+        }
     }
 
     public function test_refresh_urls_rejects_invalid_nonce(): void {
@@ -833,6 +1011,89 @@ class OrchestratorMediaAjaxTest extends TestCase {
 	        $this->assertSame( 'Existing', $GLOBALS['jzsa_test_transients'][ $cache_key ]['title'] );
 	        $this->assertArrayNotHasKey( $this->invoke( 'get_backup_cache_key', $album_url ), $GLOBALS['jzsa_test_transients'] );
 	    }
+
+    public function test_refresh_urls_returns_fresh_cached_result_immediately_during_cooldown(): void {
+        $this->useFiberAwareOrchestrator();
+        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $this->rememberAlbum( $album_url );
+        $this->setRefreshRequest( $album_url );
+
+        $first = $this->callAjax( 'handle_refresh_urls' );
+        $this->setRefreshRequest( $album_url );
+        $second = $this->callAjax( 'handle_refresh_urls' );
+
+        $this->assertTrue( $first->success );
+        $this->assertTrue( $second->success );
+        $this->assertSame( $first->data, $second->data );
+        $this->assertSame( 1, $this->provider->fetch_calls );
+    }
+
+    public function test_refresh_urls_coalesces_concurrent_requests_for_the_same_album(): void {
+        $this->useFiberAwareOrchestrator();
+        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $this->rememberAlbum( $album_url );
+        $provider = $this->provider;
+        $this->provider->fetch_callback = function ( $url ) use ( $provider ) {
+            \Fiber::suspend();
+            return $provider->album_result;
+        };
+
+        list( $owner, $waiter ) = $this->runConcurrentRefreshRequests( $album_url );
+
+        $this->assertTrue( $owner->success );
+        $this->assertTrue( $waiter->success );
+        $this->assertSame( $owner->data, $waiter->data );
+        $this->assertSame( 1, $this->provider->fetch_calls );
+    }
+
+    public function test_failed_concurrent_refresh_is_shared_but_does_not_block_a_retry(): void {
+        $this->useFiberAwareOrchestrator();
+        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $this->rememberAlbum( $album_url );
+        $failed_result = array(
+            'success' => false,
+            'error'   => 'Refresh failed',
+        );
+        $this->provider->fetch_callback = function () use ( $failed_result ) {
+            \Fiber::suspend();
+            return $failed_result;
+        };
+
+        list( $owner, $waiter ) = $this->runConcurrentRefreshRequests( $album_url );
+
+        $this->assertFalse( $owner->success );
+        $this->assertFalse( $waiter->success );
+        $this->assertSame( 'Refresh failed', $owner->data );
+        $this->assertSame( $owner->data, $waiter->data );
+        $this->assertSame( 1, $this->provider->fetch_calls );
+
+        $this->provider->fetch_callback = null;
+        $this->setRefreshRequest( $album_url );
+        $retry = $this->callAjax( 'handle_refresh_urls' );
+
+        $this->assertTrue( $retry->success );
+        $this->assertSame( 2, $this->provider->fetch_calls );
+    }
+
+    public function test_refresh_cooldown_is_isolated_per_album(): void {
+        $first_album  = 'https://photos.google.com/share/AF1QipFirst?key=abc';
+        $second_album = 'https://photos.google.com/share/AF1QipSecond?key=xyz';
+        $this->rememberAlbum( $first_album );
+        $this->rememberAlbum( $second_album );
+
+        $this->setRefreshRequest( $first_album );
+        $first = $this->callAjax( 'handle_refresh_urls' );
+        $this->setRefreshRequest( $second_album );
+        $second = $this->callAjax( 'handle_refresh_urls' );
+
+        $this->assertTrue( $first->success );
+        $this->assertTrue( $second->success );
+        $this->assertSame( 2, $this->provider->fetch_calls );
+        $this->assertNotSame(
+            $this->invoke( 'get_album_refresh_result_key', $first_album ),
+            $this->invoke( 'get_album_refresh_result_key', $second_album )
+        );
+    }
 
     public function test_download_rejects_invalid_nonce_before_http_request(): void {
         $GLOBALS['jzsa_test_nonce_valid'] = false;

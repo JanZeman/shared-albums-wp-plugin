@@ -17,6 +17,63 @@ function evictAlbum(url: string): void {
     });
 }
 
+test('legacy 3.0.32 AJAX requests recover after cache eviction with a valid nonce', async ({ page }) => {
+    await gotoFixture(page, '/?pagename=gallery-fixture');
+    const album = page.locator('.jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)').nth(5);
+    await album.scrollIntoViewIfNeeded();
+    await expect(album).not.toHaveClass(/jzsa-loader-pending/);
+    const albumUrl = await album.getAttribute('data-album-url');
+    expect(albumUrl).toBeTruthy();
+
+    // A cached 3.0.32 page has the album URL and AJAX nonces, but no access-token attributes.
+    await page.locator('[data-album-url]').evaluateAll((elements, url) => {
+        for (const element of elements) {
+            if (element.getAttribute('data-album-url') === url) {
+                element.removeAttribute('data-album-access-token');
+            }
+        }
+    }, albumUrl);
+
+    evictAlbum(albumUrl!);
+    const refresh = await page.evaluate(async (url) => {
+        const config = (window as any).jzsaAjax;
+        const data = new URLSearchParams({
+            action: 'jzsa_refresh_urls',
+            nonce: config.refreshNonce,
+            album_url: url,
+            force_refresh: '0',
+        });
+        const result = await fetch(config.ajaxUrl, { method: 'POST', body: data });
+        return result.json();
+    }, albumUrl);
+    expect(refresh.success).toBe(true);
+    expect(refresh.data.photos.length).toBeGreaterThan(0);
+
+    evictAlbum(albumUrl!);
+    const chunk = await page.evaluate(async (url) => {
+        const config = (window as any).jzsaAjax;
+        const data = new URLSearchParams({
+            action: 'jzsa_fetch_album_chunk',
+            nonce: config.chunkNonce,
+            album_url: url,
+            offset: '0',
+            count: '1',
+            limit: '6',
+            show_videos: 'true',
+            source_width: '800',
+            source_height: '600',
+            fullscreen_source_width: '1920',
+            fullscreen_source_height: '1440',
+            shuffle_seed: '0',
+            order: '',
+        });
+        const result = await fetch(config.ajaxUrl, { method: 'POST', body: data });
+        return result.json();
+    }, albumUrl);
+    expect(chunk.success).toBe(true);
+    expect(chunk.data.photos.length).toBeGreaterThan(0);
+});
+
 for (const mode of ['lightbox', 'fullscreen'] as const) {
     test(`gallery ${mode} can refresh after album cache eviction`, async ({ page }) => {
         await gotoFixture(page, '/?pagename=gallery-fixture');
