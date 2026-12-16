@@ -8,11 +8,12 @@ Only the media content is deterministic. Existing E2E tests remain unchanged.
 
 ## Run (disposable local Docker WordPress only)
 
-Requirements: existing npm dependencies, Playwright browsers, project Docker
-stack, active plugin, mounted plugin repository, same WordPress/theme/settings
-and browser versions in both branches. **Never run the fixture seeder against a
-production database.** It creates published test pages and a synthetic album
-cache entry. Use a disposable DB snapshot and discard it after the experiment.
+Requirements: existing npm dependencies, Playwright browsers, a disposable
+WordPress database, active plugin and mounted plugin repository. Keep the
+WordPress, PHP, theme, site settings and browser versions identical for runs
+being compared. **Never run the fixture seeder against production or a human's
+working local database.** It creates published test pages and a synthetic album
+cache entry. Use a disposable DB and discard it after the experiment.
 
 Apply the patch in a separate test worktree for each revision (not as a production
 code change). Do not merge the new engine until the comparison is understood.
@@ -30,6 +31,12 @@ JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1 node tests/layout-stress/run.mjs run \
 JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1 node tests/layout-stress/run.mjs run \
   --manifest /tmp/sa-layout-manifest.json --out /tmp/sa-baseline.jsonl
 
+# Repeat the exact main run before trusting it as a comparison baseline.
+JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1 node tests/layout-stress/run.mjs run \
+  --manifest /tmp/sa-layout-manifest.json --out /tmp/sa-baseline-repeat.jsonl
+node tests/layout-stress/run.mjs compare --repeatability \
+  --baseline /tmp/sa-baseline.jsonl --candidate /tmp/sa-baseline-repeat.jsonl
+
 # After switching to the engine branch AND switching the mounted plugin / WP DB:
 JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1 node tests/layout-stress/run.mjs run \
   --manifest /tmp/sa-layout-manifest.json --out /tmp/sa-engine.jsonl
@@ -45,11 +52,21 @@ pair set, not coverage of every valid combination in the enormous product
 space. A finite browser run cannot prove that no overlap is possible.
 
 To scale: use `--shard 1/8` through `--shard 8/8` with identical manifests,
-separate isolated Docker databases for parallel jobs, and compare each matching
-shard. `--browser chromium|firefox|webkit` runs each independently; compare
-like for like. `--case ID` reproduces a single failure. `--max-screenshots 30`
-limits screenshot storage; all case geometry and all issues are still saved.
-Record the exact git revision and theme/WordPress configuration for each run.
+one isolated Docker database per parallel process, and compare each matching
+shard. The fixture seeder takes an atomic database lock and refuses a second
+simultaneous run against the same database. The runner refreshes the lock every
+five minutes so long full-corpus runs remain protected. Never work around that
+refusal by sharing the database. `--browser chromium|firefox|webkit` runs each
+independently; compare like for like. `--case ID` reproduces a single failure.
+`--max-screenshots 30` limits screenshot storage; all case geometry and issues
+are still saved. Record the exact git revision and the environment recorded in
+each JSONL header.
+
+Each case gets its own published fixture page and fresh browser context. The
+seeder reuses only pages marked as its own fixture, so repeating the same run
+updates those pages and resets the synthetic album cache. The database lock is
+released after the run; if the runner is forcibly terminated, discard its
+disposable database rather than manually deleting the lock.
 Use `PLAYWRIGHT_BASE_URL` for the local home URL, `JZSA_E2E_WP_CONTAINER` for a
 standalone container or `JZSA_E2E_WP_SERVICE` for a Compose service. `WP_ROOT`
 and `JZSA_LAYOUT_STRESS_SEED_SCRIPT` override container paths. The source must be
@@ -75,25 +92,32 @@ carousel slides are not treated as active. Rest/revealed states are captured;
 up to three visible tiles are explicitly revealed. A missing expected control
 is reported separately to discourage hiding elements as a way to pass.
 
-Every scenario is recorded, including initialization/interaction errors; a case
-with an error is not silently counted as clean. `compare` requires matching
-manifest hashes, browser versions and case IDs. It reports fixed/new issue
-signatures, clean scenario counts and not-comparable cases. It separately
-compares matching direct/via-lightbox fullscreen geometries when presentation
-and surface size match. Diagnostic issues are **candidates**, not necessarily
-confirmed defects. Review screenshots and actual UX policy before treating
-rectangular intersections or intentionally hidden controls as bugs.
+Every scenario is recorded. Missing shortcode output, an uncompleted gallery
+initialization, zero-size roots, empty galleries and unavailable viewer
+transitions are SUT findings, not runner errors. Fixture/navigation failures
+and unexpected Playwright exceptions remain errors and make their cases
+non-comparable. `compare` requires one complete run header and summary, matching
+manifest hashes, runner version, browser versions, environment and case IDs. It
+rejects inconsistent summary counts. Issue signatures include recorded details;
+it reports issue changes and root-relative geometry changes above 0.75 CSS px,
+plus clean counts and
+not-comparable cases. `--repeatability` requires the same plugin commit and
+fails on any changed issue, geometry or runner error. It separately compares
+matching direct/via-lightbox fullscreen geometry. Diagnostic issues are
+**candidates**, not necessarily confirmed defects. Review screenshots and UX
+intent before treating rectangular intersections or intentionally hidden
+controls as bugs.
 
 ## Known limitations and pilot acceptance
 
-This version has not yet been executed against the project's running WordPress
-stack. The first pilot must verify that the shortcode configuration takes effect,
-that the synthetic album cache is used without upstream requests, and that
-measurement observes real controls in each style and mode. A theme can cap an
-album's requested width; actual measured root sizes are recorded. Fixture
+The first pilot must verify that shortcode configuration takes effect, that the
+synthetic album cache is used without upstream requests, and that measurements
+observe real controls in each style and mode. A theme can cap an album's
+requested width; actual root sizes and the theme identity are recorded. Fixture
 cache-key conventions are specific to the current branch; if they change, keep
 the media fixture equivalent across both branches. Never adjust the oracle to
-favor one implementation.
+favor one implementation. Before using a full run as a branch baseline, run the
+same pilot or full shard twice and require a clean `--repeatability` comparison.
 
 This first benchmark covers core photo/control geometry. Dedicated coverage for
 actual video playback/Plyr, activity counts, separate mosaic rail geometry,

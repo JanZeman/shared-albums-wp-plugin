@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync,writeFileSync,rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join,resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { generate,coverage,shortcode,WIDTHS } from './cases.mjs';
 import { intersection,inspect } from './oracle.mjs';
+import { classifyGalleryState,compareGeometry,GEOMETRY_TOLERANCE } from './contracts.mjs';
 const r=(left,top,right,bottom)=>({left,top,right,bottom});
 const item=(id,rect,related=[])=>({id,rect,related});
 test('seeded generation is deterministic, unique and reproducible',()=>{
@@ -25,4 +30,42 @@ test('related geometry is exempt, independent controls are not',()=>{
   assert.deepEqual(inspect({items:[a,b]}),[]);
   assert.equal(inspect({items:[a,b,c]}).filter(i=>i.rule==='GEO-05').length,1);
   assert.equal(inspect({items:[{...a,hitBlocked:'info'}]})[0].rule,'HIT-BLOCKED');
+});
+test('gallery initialization distinguishes SUT findings from missing fixtures',()=>{
+  assert.equal(classifyGalleryState({wrapperFound:false,rootFound:false}).kind,'runner-error');
+  assert.deepEqual(classifyGalleryState({wrapperFound:true,rootFound:false}),{kind:'sut-issue',rule:'SHORTCODE_NOT_RENDERED'});
+  assert.deepEqual(classifyGalleryState({wrapperFound:true,rootFound:true,loading:true}),{kind:'sut-issue',rule:'SUT_INIT_INCOMPLETE'});
+  assert.deepEqual(classifyGalleryState({wrapperFound:true,rootFound:true,loading:false,rootRect:{width:384,height:0},slideCount:0}),{kind:'sut-issue',rule:'ZERO_SIZE_ROOT'});
+  assert.deepEqual(classifyGalleryState({wrapperFound:true,rootFound:true,loading:false,rootRect:{width:384,height:240},slideCount:0}),{kind:'sut-issue',rule:'SUT_EMPTY_GALLERY'});
+  assert.deepEqual(classifyGalleryState({wrapperFound:true,rootFound:true,loading:false,rootRect:{width:384,height:240},slideCount:8}),{kind:'ready'});
+});
+test('geometry comparison tolerates subpixel noise and reports real movement',()=>{
+  const row=left=>({snapshots:[{phase:'inline',root:{left:10,top:20,right:410,bottom:320},items:[{id:'root:next',raw:{left:350+left,top:250,right:390+left,bottom:290}}]}]});
+  assert.equal(compareGeometry(row(0),row(GEOMETRY_TOLERANCE-0.01)).changed,false);
+  const moved=compareGeometry(row(0),row(2));
+  assert.equal(moved.changed,true);
+  assert.equal(moved.changedElements,1);
+  assert.equal(moved.maxDelta,2);
+  assert.equal(compareGeometry(row(0),{snapshots:[]}).changes[0].kind,'removed');
+});
+test('comparison rejects mismatched environments and inconsistent run summaries',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'jzsa-layout-compare-'));
+  const runner=resolve('tests/layout-stress/run.mjs');
+  const makeRun=(environment='same',summaryOverride={},reverseEnvironment=false)=>{
+    const env=reverseEnvironment?{php:'same',wordpress:environment}:{wordpress:environment,php:'same'};
+    const header={type:'header',version:1,runnerVersion:2,manifestHash:'manifest',commit:'commit',browser:'chromium',browserVersion:'1',expected:1,environment:env,runnerConfig:{caseIsolation:'one-page-and-context-per-case'}};
+    const row={type:'case',id:'case-1',status:'clean',issues:[],snapshots:[],case:{id:'case-1',group:'g',path:'inline'}};
+    const summary={type:'summary',cases:1,issues:0,errors:0,clean:1,...summaryOverride};
+    return [header,row,summary].map(value=>JSON.stringify(value)).join('\n')+'\n';
+  };
+  const baseline=join(dir,'baseline.jsonl'),candidate=join(dir,'candidate.jsonl'),out=join(dir,'comparison.json');
+  const compare=()=>execFileSync(process.execPath,[runner,'compare','--baseline',baseline,'--candidate',candidate,'--out',out],{stdio:'pipe'});
+  try{
+    writeFileSync(baseline,makeRun());writeFileSync(candidate,makeRun('same',{},true));
+    assert.doesNotThrow(compare);
+    writeFileSync(candidate,makeRun('different'));
+    assert.throws(compare,/Incomparable environment/);
+    writeFileSync(candidate,makeRun('same',{clean:0}));
+    assert.throws(compare,/Run summary does not match case records/);
+  }finally{rmSync(dir,{recursive:true,force:true});}
 });

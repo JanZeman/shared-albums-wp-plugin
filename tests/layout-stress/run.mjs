@@ -1,9 +1,10 @@
 import { readFileSync,writeFileSync,mkdirSync,appendFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash,randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { resolve,dirname } from 'node:path';
 import { generate,coverage,shortcode,ALBUM,VERSION } from './cases.mjs';
 import { collect,inspect } from './oracle.mjs';
+import { classifyGalleryState,compareGeometry } from './contracts.mjs';
 
 const args=process.argv.slice(2), command=args.shift();
 function option(name, fallback) { const i=args.indexOf('--'+name); return i<0?fallback:args[i+1]; }
@@ -42,61 +43,85 @@ async function run() {
   const out=option('out',`layout-stress-${browserName}-${shard.join('-')}.jsonl`);
   const screenshotDir=option('screenshots',out.replace(/\.jsonl$/,'')+'-screenshots');
   const maxScreens=numeric('max-screenshots',30);let screenshots=0;
-  const groups=new Map();
-  for(const c of cases){const k=JSON.stringify([c.screen,c.pointer]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c);}
-  const batches=[];const batchSize=8;
-  for(const group of groups.values())for(let i=0;i<group.length;i+=batchSize){const batch=group.slice(i,i+batchSize);const slug='jzsa-layout-stress-'+digest(batch.map(c=>c.id).join(',')).slice(0,16);batches.push({slug,cases:batch,content:batch.map(c=>`<div id="ls-${c.id}">\n${shortcode(c)}\n</div>`).join('\n\n')});}
+  const batches=cases.map(c=>({slug:'jzsa-layout-stress-'+digest(c.id).slice(0,16),cases:[c],content:`<div id="ls-${c.id}">\n${shortcode(c)}\n</div>`}));
   // Dedicated fixture script, existing Docker convention, no production PHP changes.
   const container=process.env.JZSA_E2E_WP_CONTAINER;
   const wpRoot=process.env.WP_ROOT??'/var/www/html';
   const script=process.env.JZSA_LAYOUT_STRESS_SEED_SCRIPT??`${wpRoot}/wp-content/plugins/janzeman-shared-albums-for-google-photos/tests/layout-stress/seed.php`;
   const dockerArgs=container?['exec','-i']:['compose','exec','-T'];
   dockerArgs.push('-e','JZSA_LAYOUT_STRESS_ALLOW_FIXTURES=1','-e',`WP_ROOT=${wpRoot}`,container??process.env.JZSA_E2E_WP_SERVICE??'wordpress','php',script);
-  execFileSync('docker',dockerArgs,{input:JSON.stringify({album:ALBUM,pages:batches.map(({slug,content})=>({slug,content}))}),stdio:['pipe','inherit','inherit'],maxBuffer:32*1024*1024});
   const playwright=await import('@playwright/test');
-  const browser=await playwright[browserName].launch({headless:true});
+  const runToken=randomBytes(16).toString('hex');
+  const fixtureCall=payload=>execFileSync('docker',dockerArgs,{input:JSON.stringify(payload),encoding:'utf8',stdio:['pipe','pipe','inherit'],maxBuffer:32*1024*1024});
+  let fixture;
+  try{
+    fixture=JSON.parse(fixtureCall({action:'seed',run_token:runToken,album:ALBUM,pages:batches.map(({slug,content})=>({slug,content}))}));
+    if(!fixture.environment||fixture.seeded_pages!==cases.length)throw Error('Fixture seeder returned incomplete environment data');
+  }catch(error){try{fixtureCall({action:'release',run_token:runToken});}catch{}throw error;}
   let commit='unknown';try{commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();}catch{}
-  const header={type:'header',version:VERSION,manifestHash:hash,commit,browser:browserName,browserVersion:browser.version(),shard,expected:cases.length};
-  write(out,JSON.stringify(header)+'\n');
+  let browser=null;
+  const header={type:'header',version:VERSION,runnerVersion:2,manifestHash:hash,commit,browser:browserName,shard,expected:cases.length,runToken,environment:fixture.environment,runnerConfig:{caseIsolation:'one-page-and-context-per-case',actionTimeoutMs:10000,initializationTimeoutMs:10000,geometryTolerance:0.75}};
+  write(out,'');
   const record=row=>appendFileSync(out,JSON.stringify(row)+'\n');
   const summary={cases:0,issues:0,errors:0,clean:0};
+  let runError=null,releaseError=null;
+  let lastHeartbeat=Date.now();
   try {
-    for(const batch of batches){
-      const [width,height]=batch.cases[0].screen;
-      const touch=batch.cases[0].pointer==='touch';
+    browser=await playwright[browserName].launch({headless:true});
+    header.browserVersion=browser.version();write(out,JSON.stringify(header)+'\n');
+    for(let index=0;index<batches.length;index++){
+      const batch=batches[index],c=batch.cases[0], [width,height]=c.screen, touch=c.pointer==='touch';
       const context=await browser.newContext({viewport:{width,height},hasTouch:touch,deviceScaleFactor:1,locale:'en-US',reducedMotion:'reduce'});
-      // Synthetic pictures: no Google/CDN dependence for pixels. Block all other
-      // third-party browser requests. Real plugin assets and AJAX remain local.
-      await context.route('**/*',async route=>{
-        const u=new URL(route.request().url());
-        if(u.origin===base.origin) return route.continue();
-        const match=u.hostname==='lh3.googleusercontent.com'&&u.pathname.match(/\/jzsa-layout-stress-(\d+)/);
-        if(match){const [w,h]=[[1200,800],[800,1200],[1000,1000],[1600,900]][Number(match[1])%4];return route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8b9baf"/></svg>`});}
-        return route.abort();
-      });
-      const page=await context.newPage();
-      page.setDefaultTimeout(5000);
+      const row={type:'case',id:c.id,group:c.group,case:c,status:'clean',issues:[],snapshots:[]};
+      let page=null,stage='context';
       try {
-        await page.goto(`${baseURL}/?pagename=${batch.slug}`,{waitUntil:'domcontentloaded',timeout:30000});
-      } catch(e) {for(const c of batch.cases){record({type:'case',id:c.id,group:c.group,status:'error',error:String(e),case:c});summary.cases++;summary.errors++;}await context.close();continue;}
-      for(const c of batch.cases){
-        const row={type:'case',id:c.id,group:c.group,case:c,status:'clean',issues:[],snapshots:[]};
-        try {
-          const wrapper=page.locator(`#ls-${c.id}`);
-          const root=wrapper.locator('.jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)').first();
-          await root.waitFor({state:'visible',timeout:10000});await root.scrollIntoViewIfNeeded();
-          await root.locator('.swiper-slide,.jzsa-gallery-item').first().waitFor({state:'attached',timeout:10000});
-          await page.waitForFunction(id=>{const el=document.querySelector(`#ls-${id} .jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)`);return el&&!el.classList.contains('jzsa-loader-pending');},c.id,{timeout:10000});
+        // A fresh page and context per case prevent galleries, storage, and
+        // viewer state from neighboring cases from changing this observation.
+        await context.route('**/*',async route=>{
+          const u=new URL(route.request().url());
+          if(u.origin===base.origin) return route.continue();
+          const match=u.hostname==='lh3.googleusercontent.com'&&u.pathname.match(/\/jzsa-layout-stress-(\d+)/);
+          if(match){const [w,h]=[[1200,800],[800,1200],[1000,1000],[1600,900]][Number(match[1])%4];return route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8b9baf"/></svg>`});}
+          return route.abort();
+        });
+        page=await context.newPage();page.setDefaultTimeout(10000);
+        const clientErrors=[];page.on('pageerror',error=>clientErrors.push(error.message));
+        stage='navigation';
+        const response=await page.goto(`${baseURL}/?pagename=${batch.slug}`,{waitUntil:'domcontentloaded',timeout:30000});
+        if(!response||response.status()>=400)throw Error(`Fixture page returned HTTP ${response?.status()??'no response'}`);
+        const wrapper=page.locator(`#ls-${c.id}`);
+        stage='fixture';await wrapper.waitFor({state:'attached',timeout:10000});
+        const root=wrapper.locator('.jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)').first();
+        const rootFound=await root.count()>0;
+        if(rootFound){
+          await wrapper.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest'}));
+          try{await page.waitForFunction(id=>{const el=document.querySelector(`#ls-${id} .jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)`);return !el||!el.classList.contains('jzsa-loader-pending');},c.id,{timeout:10000});}
+          catch(error){if(error.name!=='TimeoutError')throw error;}
+        }
+        stage='initialization';
+        const state=await wrapper.evaluate(el=>{
+          const root=el.querySelector('.jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)');
+          if(!root)return {wrapperFound:true,rootFound:false};
+          const r=root.getBoundingClientRect();let photoCount=0;
+          try{photoCount=JSON.parse(root.getAttribute('data-all-photos')||'[]').length;}catch{}
+          return {wrapperFound:true,rootFound:true,loading:root.classList.contains('jzsa-loader-pending'),rootRect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},slideCount:root.querySelectorAll('.swiper-slide,.jzsa-gallery-item').length,photoCount,className:root.className};
+        });
+        const readiness=classifyGalleryState(state);
+        if(readiness.kind==='runner-error')throw Error(readiness.rule);
+        if(clientErrors.length)row.issues.push({phase:'initialization',rule:'CLIENT-JS-ERROR',details:clientErrors});
+        if(readiness.kind==='sut-issue'){
+          row.issues.push({phase:'initialization',rule:readiness.rule,details:state});
+          row.snapshots.push({phase:'initialization',root:state.rootRect??{left:0,top:0,right:0,bottom:0},items:[]});
+        }else{
+          await root.scrollIntoViewIfNeeded();
           if(!touch)await page.mouse.move(1,1);
           await capture(page,root,'inline-rest',row);
           if(!await reveal(page,root,touch))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
           await capture(page,root,'inline-revealed',row);
-          // Sample the first, middle and last currently visible tiles; use actual
-          // hover/tap rather than faking classes. A global arrow may hit one tile only.
-          if(c.mode!=='slider') {
+          if(c.mode!=='slider'){
             const tiles=root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide');
             const visible=await tiles.evaluateAll(nodes=>nodes.map((n,i)=>({i,r:n.getBoundingClientRect()})).filter(({r})=>r.width>0&&r.height>0&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight).map(v=>v.i));
-            for(const i of [...new Set([visible[0],visible[Math.floor(visible.length/2)],visible.at(-1)].filter(x=>x!==undefined))]) {
+            for(const i of [...new Set([visible[0],visible[Math.floor(visible.length/2)],visible.at(-1)].filter(x=>x!==undefined))]){
               if(!await reveal(page,tiles.nth(i),touch))row.issues.push({phase:`tile-${i}-revealed`,rule:'REVEAL-POINT-MISSING'});
               await capture(page,root,`tile-${i}-revealed`,row);
             }
@@ -107,40 +132,46 @@ async function run() {
             if(c.path==='lightbox'||c.path==='via-lightbox'){
               if(await clickControl(page,expand('lightbox',root),row,'inline-revealed','lightbox')){
                 const lb=page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
-                await lb.waitFor({state:'visible'});
-                if(!await reveal(page,lb,touch))row.issues.push({phase:'lightbox',rule:'REVEAL-POINT-MISSING'});
-                await capture(page,lb,'lightbox',row);
-                if(c.path==='via-lightbox'&&await clickControl(page,expand('fullscreen',lb),row,'lightbox','fullscreen')){
-                  const fs=await fullscreenRoot(page);
-                  if(!await reveal(page,fs,touch))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
-                  await capture(page,fs,'fullscreen',row);
+                if(await waitVisible(lb,row,'lightbox','LIGHTBOX-TRANSITION-NOT-OBSERVED')){
+                  if(!await reveal(page,lb,touch))row.issues.push({phase:'lightbox',rule:'REVEAL-POINT-MISSING'});
+                  await capture(page,lb,'lightbox',row);
+                  if(c.path==='via-lightbox'&&await clickControl(page,expand('fullscreen',lb),row,'lightbox','fullscreen')){
+                    const fs=fullscreenRoot(page);
+                    if(await waitVisible(fs,row,'fullscreen','FULLSCREEN-TRANSITION-NOT-OBSERVED')){
+                      if(!await reveal(page,fs,touch))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
+                      await capture(page,fs,'fullscreen',row);
+                    }
+                  }
                 }
               }
-            }else{
-              if(await clickControl(page,expand('fullscreen',root),row,'inline-revealed','fullscreen')){
-                const fs=await fullscreenRoot(page);
+            }else if(await clickControl(page,expand('fullscreen',root),row,'inline-revealed','fullscreen')){
+              const fs=fullscreenRoot(page);
+              if(await waitVisible(fs,row,'fullscreen','FULLSCREEN-TRANSITION-NOT-OBSERVED')){
                 if(!await reveal(page,fs,touch))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
                 await capture(page,fs,'fullscreen',row);
               }
             }
           }
-          row.status=row.issues.length?'issues':'clean';
-        }catch(e){row.status='error';row.error=String(e);}
-        if(row.status!=='clean'&&screenshots<maxScreens){mkdirSync(screenshotDir,{recursive:true});const file=resolve(screenshotDir,`${c.id}.png`);try{await page.screenshot({path:file,timeout:5000});row.screenshot=file;screenshots++;}catch{}}
-        record(row);summary.cases++;summary.issues+=row.issues.length;if(row.status==='error')summary.errors++;if(row.status==='clean')summary.clean++;
-        // Reset through the actual API/UI, then reload for a subsequent case if
-        // a transition failed, so one bad layout cannot poison the entire batch.
-        try {
-          await page.evaluate(async()=>{if(document.fullscreenElement)await document.exitFullscreen();});
-          if(await page.locator('.jzsa-lightbox-backdrop').filter({visible:true}).count())await page.keyboard.press('Escape');
-          if(await page.locator('.jzsa-pseudo-fullscreen').filter({visible:true}).count())await page.keyboard.press('Escape');
-          if(row.status==='error'||await page.locator('.jzsa-lightbox-backdrop,.jzsa-pseudo-fullscreen').filter({visible:true}).count())await page.goto(`${baseURL}/?pagename=${batch.slug}`,{waitUntil:'domcontentloaded',timeout:30000});
-        }catch{try{await page.reload({waitUntil:'domcontentloaded',timeout:30000});}catch{}}
-        if(summary.cases%25===0)console.log(`${summary.cases}/${cases.length}`,summary);
+        }
+      }catch(error){row.status='error';row.errorStage=stage;row.error=String(error);}
+      if(row.status!=='error')row.status=row.issues.length?'issues':'clean';
+      if(row.status!=='clean'&&screenshots<maxScreens&&page){mkdirSync(screenshotDir,{recursive:true});const file=resolve(screenshotDir,`${c.id}.png`);try{await page.screenshot({path:file,timeout:10000});row.screenshot=file;screenshots++;}catch{}}
+      try{await context.close();}catch(error){row.status='error';row.errorStage='cleanup';row.error=String(error);}
+      record(row);summary.cases++;summary.issues+=row.issues.length;if(row.status==='error')summary.errors++;if(row.status==='clean')summary.clean++;
+      if(summary.cases%25===0)console.log(`${summary.cases}/${cases.length}`,summary);
+      if(Date.now()-lastHeartbeat>=5*60*1000){
+        const heartbeat=JSON.parse(fixtureCall({action:'heartbeat',run_token:runToken}));
+        if(heartbeat.heartbeat!==true)throw Error('Fixture database lock heartbeat was not confirmed');
+        lastHeartbeat=Date.now();
       }
-      await context.close();
     }
-  }finally{await browser.close();}
+  }catch(error){runError=String(error);summary.errors++;}
+  finally{
+    if(browser){try{await browser.close();}catch(error){summary.errors++;runError??=`Browser cleanup failed: ${error}`;}}
+    try{fixtureCall({action:'release',run_token:runToken});}catch(error){releaseError=String(error);summary.errors++;}
+  }
+  if(runError)record({type:'run-error',error:runError});
+  if(releaseError)record({type:'run-lock-release-error',error:releaseError});
   record({type:'summary',...summary});console.log(JSON.stringify({out,...summary},null,2));
   // Diagnostic benchmark: report everything instead of aborting at first defect.
   // Infrastructure failures remain nonzero. Existing layout defects are data.
@@ -148,7 +179,7 @@ async function run() {
 }
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});await page.waitForTimeout(180);}
 async function reveal(page,locator,touch){
-  await locator.scrollIntoViewIfNeeded();
+  await locator.scrollIntoViewIfNeeded({timeout:5000});
   const point=await locator.evaluate(el=>{
     const r=el.getBoundingClientRect();
     const fractions=[[.5,.5],[.5,.8],[.8,.5],[.2,.5],[.5,.2],[.8,.8],[.2,.8],[.8,.2],[.2,.2],[.5,.95],[.95,.5],[.05,.5]];
@@ -164,7 +195,14 @@ async function reveal(page,locator,touch){
   if(touch)await page.touchscreen.tap(point.x,point.y);else await page.mouse.move(point.x,point.y);
   return true;
 }
+async function waitVisible(locator,row,phase,rule){
+  try{await locator.waitFor({state:'visible',timeout:10000});return true;}
+  catch(error){if(error.name==='TimeoutError'){row.issues.push({phase,rule});return false;}throw error;}
+}
 async function clickControl(page,locator,row,phase,role){
+  if(!await locator.count()||!await locator.isVisible()){
+    row.issues.push({phase,rule:'CONTROL-NOT-ACTIONABLE',a:role});return false;
+  }
   const blocker=()=>locator.evaluate(el=>{
     const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
     if(!hit||hit===el||el.contains(hit))return null;
@@ -175,21 +213,21 @@ async function clickControl(page,locator,row,phase,role){
   let blockedBy;
   try { blockedBy=await blocker(); } catch { blockedBy=null; }
   if(blockedBy){row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:blockedBy});return false;}
-  try {await locator.click();return true;}
+  try {await locator.click({timeout:10000});return true;}
   catch(error){
     if(String(error).includes('intercepts pointer events')){
       row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:'pointer-intercept'});return false;
     }
+    if(error.name==='TimeoutError'){
+      row.issues.push({phase,rule:'CONTROL-ACTION-TIMEOUT',a:role});return false;
+    }
     throw error;
   }
 }
-async function fullscreenRoot(page){
-  const fs=page.locator('.jzsa-album.jzsa-is-fullscreen,.jzsa-album.jzsa-pseudo-fullscreen').filter({visible:true}).first();
-  await fs.waitFor({state:'visible',timeout:10000});return fs;
-}
+function fullscreenRoot(page){return page.locator('.jzsa-album.jzsa-is-fullscreen,.jzsa-album.jzsa-pseudo-fullscreen').first();}
 async function capture(page,root,phase,row){
   await settle(page);const snapshot=await root.evaluate(collect);
-  if(snapshot.root.right<=snapshot.root.left||snapshot.root.bottom<=snapshot.root.top)throw Error(`Zero-size root in ${phase}`);
+  if(snapshot.root.right<=snapshot.root.left||snapshot.root.bottom<=snapshot.root.top){row.issues.push({phase,rule:'ZERO-SIZE-ROOT'});row.snapshots.push({phase,...snapshot});return;}
   const roles=new Set(snapshot.items.map(x=>x.role));
   if(phase==='lightbox'&&!roles.has('close'))row.issues.push({phase,rule:'VIEW-02-MISSING-CLOSE'});
   // Guard against a false 'improvement' caused by simply hiding controls.
@@ -214,23 +252,44 @@ async function capture(page,root,phase,row){
   // Store geometry for every phase; compare normalized positions, not screenshots.
   row.snapshots.push({phase,...snapshot});
 }
-function readRun(file){const rows=readFileSync(file,'utf8').trim().split('\n').map(JSON.parse);const header=rows.find(r=>r.type==='header');const cases=rows.filter(r=>r.type==='case');if(!header||!rows.some(r=>r.type==='summary'))throw Error(`Incomplete run: ${file}`);if(new Set(cases.map(c=>c.id)).size!==cases.length)throw Error(`Duplicate IDs: ${file}`);if(header.expected!==cases.length)throw Error(`Incomplete case coverage: ${file}`);return {header,cases:new Map(cases.map(c=>[c.id,c]))};}
+function readRun(file){
+  const rows=readFileSync(file,'utf8').trim().split('\n').map(JSON.parse);
+  const headers=rows.filter(r=>r.type==='header'),summaries=rows.filter(r=>r.type==='summary');
+  const header=headers[0],cases=rows.filter(r=>r.type==='case'),summary=summaries[0];
+  if(headers.length!==1||summaries.length!==1||!header||!summary)throw Error(`Incomplete or ambiguous run: ${file}`);
+  if(rows.some(r=>r.type==='run-error'||r.type==='run-lock-release-error'))throw Error(`Runner-level failure: ${file}`);
+  if(new Set(cases.map(c=>c.id)).size!==cases.length)throw Error(`Duplicate IDs: ${file}`);
+  if(header.expected!==cases.length||summary.cases!==cases.length)throw Error(`Incomplete case coverage: ${file}`);
+  if(!header.environment||!header.runnerConfig||!header.browserVersion||!header.commit)throw Error(`Missing comparison environment metadata: ${file}`);
+  if(cases.some(c=>!c.id||!['clean','issues','error'].includes(c.status)||!Array.isArray(c.issues)||!Array.isArray(c.snapshots)))throw Error(`Malformed case record: ${file}`);
+  const errorCount=cases.filter(c=>c.status==='error').length,cleanCount=cases.filter(c=>c.status==='clean').length;
+  const issueCount=cases.reduce((sum,c)=>sum+c.issues.length,0);
+  if(summary.errors<errorCount||summary.clean!==cleanCount||summary.issues!==issueCount)throw Error(`Run summary does not match case records: ${file}`);
+  if(cases.some(c=>c.status==='clean'&&c.issues.length||c.status==='issues'&&!c.issues.length))throw Error(`Case status does not match findings: ${file}`);
+  return {header,summary,cases:new Map(cases.map(c=>[c.id,c]))};
+}
 function compare(){
   const a=readRun(option('baseline','baseline.jsonl')),b=readRun(option('candidate','candidate.jsonl'));
-  for(const k of ['version','manifestHash','browser','browserVersion'])if(a.header[k]!==b.header[k])throw Error(`Incomparable ${k}`);
+  const canonical=value=>Array.isArray(value)?`[${value.map(canonical).join(',')}]`:value&&typeof value==='object'?`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`:JSON.stringify(value);
+  for(const k of ['version','runnerVersion','manifestHash','browser','browserVersion'])if(a.header[k]!==b.header[k])throw Error(`Incomparable ${k}`);
+  for(const k of ['environment','runnerConfig'])if(canonical(a.header[k])!==canonical(b.header[k]))throw Error(`Incomparable ${k}`);
+  const repeatability=args.includes('--repeatability');
+  if(repeatability&&a.header.commit!==b.header.commit)throw Error('Repeatability mode requires the same plugin commit');
   if(a.cases.size!==b.cases.size||[...a.cases.keys()].some(id=>!b.cases.has(id)))throw Error('Different case coverage; compare identical shards/ranges');
-  const result={baseline:a.header.commit,candidate:b.header.commit,total:a.cases.size,comparable:0,baselineClean:0,candidateClean:0,baselineErrors:0,candidateErrors:0,improved:[],regressed:[],unchanged:0,notComparable:[]};
-  const sig=i=>JSON.stringify([i.phase,i.rule,...[i.a,i.b].filter(Boolean).sort(),i.by??null]);
+  const result={baseline:a.header.commit,candidate:b.header.commit,total:a.cases.size,comparable:0,baselineClean:0,candidateClean:0,baselineErrors:0,candidateErrors:0,improved:[],regressed:[],unchanged:0,notComparable:[],geometry:{comparedCases:0,changedCases:0,changedElements:0,maxDelta:0,details:[]}};
+  const sig=i=>canonical([i.phase,i.rule,...[i.a,i.b].filter(Boolean).sort(),i.by??null,i.details??null]);
   const parityA=viewerParity(a.cases),parityB=viewerParity(b.cases);result.viewerParity={baseline:parityA,candidate:parityB};
   for(const [id,x] of a.cases){const y=b.cases.get(id);if(x.status==='error')result.baselineErrors++;if(y.status==='error')result.candidateErrors++;
     if(x.status==='error'||y.status==='error'){result.notComparable.push(id);continue;}
     result.comparable++;if(x.status==='clean')result.baselineClean++;if(y.status==='clean')result.candidateClean++;
+    const geometry=compareGeometry(x,y);if(x.snapshots?.length&&y.snapshots?.length)result.geometry.comparedCases++;
+    if(geometry.changed){result.geometry.changedCases++;result.geometry.changedElements+=geometry.changedElements;result.geometry.maxDelta=Math.max(result.geometry.maxDelta,geometry.maxDelta);if(result.geometry.details.length<100)result.geometry.details.push({id,changes:geometry.changes});}
     const old=new Set(x.issues.map(sig)),next=new Set(y.issues.map(sig));const fixed=[...old].filter(k=>!next.has(k)),added=[...next].filter(k=>!old.has(k));
     if(fixed.length)result.improved.push({id,fixed});if(added.length)result.regressed.push({id,added});if(!fixed.length&&!added.length)result.unchanged++;
   }
   const out=option('out','layout-stress-comparison.json');write(out,JSON.stringify(result,null,2));
   console.log(JSON.stringify({...result,improved:result.improved.length,regressed:result.regressed.length,notComparable:result.notComparable.length,viewerParity:Object.fromEntries(Object.entries(result.viewerParity).map(([k,v])=>[k,{eligible:v.eligible,comparable:v.comparable,differences:v.differences.length,excluded:v.excluded.length}])),out},null,2));
-  if(result.notComparable.length||result.regressed.length)process.exitCode=1;
+  if(result.notComparable.length||result.regressed.length||(repeatability&&(result.improved.length||result.geometry.changedCases||result.baselineErrors||result.candidateErrors)))process.exitCode=1;
 }
 
 function viewerParity(cases){
