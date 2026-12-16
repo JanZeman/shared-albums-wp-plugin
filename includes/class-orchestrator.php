@@ -101,20 +101,6 @@ class JZSA_Shared_Albums {
 	const MEDIA_FETCH_WAIT = 20;
 
 	/**
-	 * Seconds a successful album refresh can be reused without another provider fetch.
-	 *
-	 * @var int
-	 */
-	const ALBUM_REFRESH_COOLDOWN = 10;
-
-	/**
-	 * Keep the result of an in-flight refresh long enough for concurrent requests to share it.
-	 *
-	 * @var int
-	 */
-	const ALBUM_REFRESH_RESULT_TTL = 25;
-
-	/**
 	 * How the last resolve_media_url() call got its URL: hit, stale, refresh, wait or fetch.
 	 *
 	 * @var string
@@ -5048,148 +5034,6 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
-	 * Option lock shared by PHP requests refreshing the same album.
-	 *
-	 * @param string $album_url Album URL.
-	 * @return string
-	 */
-	private function get_album_refresh_lock_key( $album_url ) {
-		return 'jzsa_album_refresh_lock_' . md5( $album_url );
-	}
-
-	/**
-	 * Short-lived result shared with requests that overlapped one album refresh.
-	 *
-	 * @param string $album_url Album URL.
-	 * @return string
-	 */
-	private function get_album_refresh_result_key( $album_url ) {
-		return 'jzsa_album_refresh_result_' . md5( $album_url );
-	}
-
-	/**
-	 * Read a recently refreshed album while its refresh cooldown is active.
-	 *
-	 * The cooldown never delays a visitor: a cached success is returned directly.
-	 * If the data has been evicted, the caller is free to fetch it again.
-	 *
-	 * @param string $album_url Album URL.
-	 * @return array|false
-	 */
-	private function get_recently_refreshed_album( $album_url ) {
-		$outcome = get_transient( $this->get_album_refresh_result_key( $album_url ) );
-		if ( ! is_array( $outcome ) || empty( $outcome['success'] ) || empty( $outcome['completed_at'] ) ) {
-			return false;
-		}
-
-		$age = microtime( true ) - (float) $outcome['completed_at'];
-		if ( $age < 0 || $age >= self::ALBUM_REFRESH_COOLDOWN ) {
-			return false;
-		}
-
-		return $this->get_cached_album_for_refresh( $album_url );
-	}
-
-	/**
-	 * Read the data written by a successful refresh, without starting another fetch.
-	 *
-	 * @param string $album_url Album URL.
-	 * @return array|false
-	 */
-	private function get_cached_album_for_refresh( $album_url ) {
-		$keys = array(
-			$this->get_cache_key( $album_url ),
-			$this->get_backup_cache_key( $album_url ),
-		);
-
-		foreach ( $keys as $key ) {
-			$this->forget_cached_option( '_transient_' . $key );
-			$data = get_transient( $key );
-			if ( is_array( $data ) && isset( $data['photos'] ) && is_array( $data['photos'] ) ) {
-				return $data;
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Acquire an atomic per-album lock, clearing only locks older than a full fetch window.
-	 *
-	 * @param string $album_url        Album URL.
-	 * @param float  $request_started_at Request start time.
-	 * @return bool
-	 */
-	private function acquire_album_refresh_lock( $album_url, $request_started_at ) {
-		$lock_key = $this->get_album_refresh_lock_key( $album_url );
-		if ( add_option( $lock_key, $request_started_at, '', false ) ) {
-			return true;
-		}
-
-		$this->forget_cached_option( $lock_key );
-		$lock_started_at = (float) get_option( $lock_key, 0 );
-		if ( $lock_started_at > 0 && $lock_started_at < microtime( true ) - self::MEDIA_FETCH_WAIT - 5 ) {
-			delete_option( $lock_key );
-			$this->forget_cached_option( $lock_key );
-			return add_option( $lock_key, $request_started_at, '', false );
-		}
-
-		return false;
-	}
-
-	/**
-	 * Return the completion of a refresh that started after this request began.
-	 *
-	 * @param string $album_url         Album URL.
-	 * @param float  $request_started_at Request start time.
-	 * @return array|null
-	 */
-	private function wait_for_album_refresh_result( $album_url, $request_started_at ) {
-		$deadline = microtime( true ) + self::MEDIA_FETCH_WAIT;
-		$result_key = $this->get_album_refresh_result_key( $album_url );
-		$lock_key   = $this->get_album_refresh_lock_key( $album_url );
-
-		while ( microtime( true ) < $deadline ) {
-			$this->forget_cached_option( '_transient_' . $result_key );
-			$outcome = get_transient( $result_key );
-			if ( is_array( $outcome ) && isset( $outcome['completed_at'] ) && (float) $outcome['completed_at'] >= $request_started_at ) {
-				if ( empty( $outcome['success'] ) ) {
-					return array(
-						'success' => false,
-						'error'   => isset( $outcome['error'] ) ? $outcome['error'] : 'Unable to refresh album',
-					);
-				}
-
-				$data = $this->get_cached_album_for_refresh( $album_url );
-				if ( is_array( $data ) ) {
-					return array(
-						'success' => true,
-						'data'    => $data,
-					);
-				}
-			}
-
-			$this->forget_cached_option( $lock_key );
-			if ( false === get_option( $lock_key, false ) ) {
-				return null;
-			}
-
-			$this->pause_for_album_refresh_wait();
-		}
-
-		return null;
-	}
-
-	/**
-	 * Pause briefly while another request completes the same album refresh.
-	 *
-	 * @return void
-	 */
-	protected function pause_for_album_refresh_wait() {
-		usleep( 250000 );
-	}
-
-	/**
 	 * Build the standard AJAX photo payload from refreshed album data.
 	 *
 	 * @param string $album_url Album URL.
@@ -5236,90 +5080,36 @@ class JZSA_Shared_Albums {
 			return;
 		}
 
-		$request_started_at = microtime( true );
-		$recent_album       = $this->get_recently_refreshed_album( $album_url );
-		if ( is_array( $recent_album ) ) {
-			wp_send_json_success( array( 'photos' => $this->prepare_album_refresh_photos( $album_url, $recent_album ) ) );
+		$result = $this->get_provider_for_url( $album_url )->fetch_album( $album_url );
+
+		if ( ! $result['success'] ) {
+			wp_send_json_error( $result['error'] );
 			return;
 		}
 
-		if ( ! $this->acquire_album_refresh_lock( $album_url, $request_started_at ) ) {
-			$shared_result = $this->wait_for_album_refresh_result( $album_url, $request_started_at );
-			if ( is_array( $shared_result ) ) {
-				if ( empty( $shared_result['success'] ) ) {
-					wp_send_json_error( $shared_result['error'] );
-					return;
-				}
+		// Update the transient cache with fresh URLs.
+		// Use the stored expiry duration for this album so we respect its album-cache-refresh setting.
+		$cache_key      = $this->get_cache_key( $album_url );
+		$expiry_key     = $this->get_expiration_key( $album_url );
+		$cache_duration = (int) get_option( $expiry_key, self::DEFAULT_CACHE_REFRESH * 3600 );
+		list( $refreshed_data, $refreshed_ttl ) = $this->album_cache_entry(
+			$album_url,
+			array(
+				'title'         => $result['data']['title'] ?? null,
+				'photos'        => $result['data']['photos'],
+				'is_deprecated' => $result['is_deprecated'],
+				'total_count'   => $result['data']['total_count'] ?? null,
+			),
+			$cache_duration
+		);
+		set_transient( $cache_key, $refreshed_data, $refreshed_ttl );
+		$this->forget_photo_meta( $album_url, $refreshed_data['photos'] );
 
-				wp_send_json_success( array( 'photos' => $this->prepare_album_refresh_photos( $album_url, $shared_result['data'] ) ) );
-				return;
-			}
+		// Keep the long-lived backup in sync so future fallbacks stay fresh.
+		set_transient( $this->get_backup_cache_key( $album_url ), $refreshed_data, self::BACKUP_CACHE_TTL );
+		$this->remember_media_map( $album_url, $result['data']['photos'] );
 
-			$recent_album = $this->get_recently_refreshed_album( $album_url );
-			if ( is_array( $recent_album ) ) {
-				wp_send_json_success( array( 'photos' => $this->prepare_album_refresh_photos( $album_url, $recent_album ) ) );
-				return;
-			}
-
-			if ( ! $this->acquire_album_refresh_lock( $album_url, microtime( true ) ) ) {
-				wp_send_json_error( 'Album refresh is already in progress' );
-				return;
-			}
-		}
-
-		$lock_key = $this->get_album_refresh_lock_key( $album_url );
-		try {
-			$result = $this->get_provider_for_url( $album_url )->fetch_album( $album_url );
-			if ( empty( $result['success'] ) ) {
-				$error = isset( $result['error'] ) ? $result['error'] : 'Unable to refresh album';
-				set_transient(
-					$this->get_album_refresh_result_key( $album_url ),
-					array(
-						'success'      => false,
-						'error'        => $error,
-						'completed_at' => microtime( true ),
-					),
-					self::ALBUM_REFRESH_RESULT_TTL
-				);
-			} else {
-				// Use the stored expiration duration so the existing album cache policy stays intact.
-				$cache_key      = $this->get_cache_key( $album_url );
-				$expiry_key     = $this->get_expiration_key( $album_url );
-				$cache_duration = (int) get_option( $expiry_key, self::DEFAULT_CACHE_REFRESH * 3600 );
-				list( $refreshed_data, $refreshed_ttl ) = $this->album_cache_entry(
-					$album_url,
-					array(
-						'title'         => $result['data']['title'] ?? null,
-						'photos'        => $result['data']['photos'],
-						'is_deprecated' => $result['is_deprecated'],
-						'total_count'   => $result['data']['total_count'] ?? null,
-					),
-					$cache_duration
-				);
-				set_transient( $cache_key, $refreshed_data, $refreshed_ttl );
-				$this->forget_photo_meta( $album_url, $refreshed_data['photos'] );
-				set_transient( $this->get_backup_cache_key( $album_url ), $refreshed_data, self::BACKUP_CACHE_TTL );
-				$this->remember_media_map( $album_url, $result['data']['photos'] );
-
-				$photos = $this->prepare_album_refresh_photos( $album_url, $refreshed_data );
-				set_transient(
-					$this->get_album_refresh_result_key( $album_url ),
-					array(
-						'success'      => true,
-						'completed_at' => microtime( true ),
-					),
-					self::ALBUM_REFRESH_RESULT_TTL
-				);
-			}
-		} finally {
-			delete_option( $lock_key );
-			$this->forget_cached_option( $lock_key );
-		}
-
-		if ( empty( $result['success'] ) ) {
-			wp_send_json_error( $error );
-			return;
-		}
+		$photos = $this->prepare_album_refresh_photos( $album_url, $refreshed_data );
 
 		wp_send_json_success( array( 'photos' => $photos ) );
 	}

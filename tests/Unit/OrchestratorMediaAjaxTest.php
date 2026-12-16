@@ -11,7 +11,6 @@ use JZSA_Shared_Albums;
 class OrchestratorMediaAjaxFakeProvider {
     public int $fetch_calls = 0;
     public array $album_result;
-    public $fetch_callback;
 
     public function __construct() {
         $this->album_result = array(
@@ -29,9 +28,6 @@ class OrchestratorMediaAjaxFakeProvider {
 
     public function fetch_album( string $url ): array {
         $this->fetch_calls++;
-        if ( is_callable( $this->fetch_callback ) ) {
-            return call_user_func( $this->fetch_callback, $url );
-        }
         return $this->album_result;
     }
 
@@ -127,33 +123,6 @@ class OrchestratorMediaAjaxTest extends TestCase {
     }
 
     /**
-     * Use a test orchestrator whose lock wait yields to another Fiber.
-     */
-    private function useFiberAwareOrchestrator(): void {
-        if ( ! class_exists( \Fiber::class ) ) {
-            $this->markTestSkipped( 'Concurrent refresh behavior requires PHP 8.1 Fibers in the test runtime.' );
-        }
-
-        $this->orchestrator = new class( JZSA_PLUGIN_FILE ) extends JZSA_Shared_Albums {
-            protected function pause_for_album_refresh_wait() {
-                \Fiber::suspend();
-            }
-        };
-        $this->reflection = new ReflectionClass( JZSA_Shared_Albums::class );
-        $this->reflection->getProperty( 'provider' )->setValue( $this->orchestrator, $this->provider );
-    }
-
-    /**
-     * Build the same valid refresh request for an album.
-     */
-    private function setRefreshRequest( string $album_url ): void {
-        $_POST = array(
-            'nonce'     => 'ok',
-            'album_url' => $album_url,
-        );
-    }
-
-    /**
      * Reproduce the pre-token frontend request contract from 3.0.32.
      *
      * @param string $method    AJAX handler method.
@@ -186,34 +155,6 @@ class OrchestratorMediaAjaxTest extends TestCase {
             'album_url'     => $album_url,
             'force_refresh' => '0',
         );
-    }
-
-    /**
-     * Run two overlapping refresh requests against one fake provider call.
-     *
-     * @return array{0: JZSA_Test_JSON_Response, 1: JZSA_Test_JSON_Response}
-     */
-    private function runConcurrentRefreshRequests( string $album_url ): array {
-        $owner_response  = null;
-        $waiter_response = null;
-        $owner = new \Fiber( function () use ( &$owner_response ) {
-            $owner_response = $this->callAjax( 'handle_refresh_urls' );
-        } );
-        $waiter = new \Fiber( function () use ( &$waiter_response ) {
-            $waiter_response = $this->callAjax( 'handle_refresh_urls' );
-        } );
-
-        $this->setRefreshRequest( $album_url );
-        $owner->start();
-        $waiter->start();
-        $this->assertTrue( $waiter->isSuspended(), 'The second request should wait only for the in-flight provider call.' );
-
-        $owner->resume();
-        $waiter->resume();
-
-        $this->assertTrue( $owner->isTerminated() );
-        $this->assertTrue( $waiter->isTerminated() );
-        return array( $owner_response, $waiter_response );
     }
 
     public function test_build_photo_page_url_requires_share_key_and_encodes_media_id(): void {
@@ -1011,89 +952,6 @@ class OrchestratorMediaAjaxTest extends TestCase {
 	        $this->assertSame( 'Existing', $GLOBALS['jzsa_test_transients'][ $cache_key ]['title'] );
 	        $this->assertArrayNotHasKey( $this->invoke( 'get_backup_cache_key', $album_url ), $GLOBALS['jzsa_test_transients'] );
 	    }
-
-    public function test_refresh_urls_returns_fresh_cached_result_immediately_during_cooldown(): void {
-        $this->useFiberAwareOrchestrator();
-        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
-        $this->rememberAlbum( $album_url );
-        $this->setRefreshRequest( $album_url );
-
-        $first = $this->callAjax( 'handle_refresh_urls' );
-        $this->setRefreshRequest( $album_url );
-        $second = $this->callAjax( 'handle_refresh_urls' );
-
-        $this->assertTrue( $first->success );
-        $this->assertTrue( $second->success );
-        $this->assertSame( $first->data, $second->data );
-        $this->assertSame( 1, $this->provider->fetch_calls );
-    }
-
-    public function test_refresh_urls_coalesces_concurrent_requests_for_the_same_album(): void {
-        $this->useFiberAwareOrchestrator();
-        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
-        $this->rememberAlbum( $album_url );
-        $provider = $this->provider;
-        $this->provider->fetch_callback = function ( $url ) use ( $provider ) {
-            \Fiber::suspend();
-            return $provider->album_result;
-        };
-
-        list( $owner, $waiter ) = $this->runConcurrentRefreshRequests( $album_url );
-
-        $this->assertTrue( $owner->success );
-        $this->assertTrue( $waiter->success );
-        $this->assertSame( $owner->data, $waiter->data );
-        $this->assertSame( 1, $this->provider->fetch_calls );
-    }
-
-    public function test_failed_concurrent_refresh_is_shared_but_does_not_block_a_retry(): void {
-        $this->useFiberAwareOrchestrator();
-        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
-        $this->rememberAlbum( $album_url );
-        $failed_result = array(
-            'success' => false,
-            'error'   => 'Refresh failed',
-        );
-        $this->provider->fetch_callback = function () use ( $failed_result ) {
-            \Fiber::suspend();
-            return $failed_result;
-        };
-
-        list( $owner, $waiter ) = $this->runConcurrentRefreshRequests( $album_url );
-
-        $this->assertFalse( $owner->success );
-        $this->assertFalse( $waiter->success );
-        $this->assertSame( 'Refresh failed', $owner->data );
-        $this->assertSame( $owner->data, $waiter->data );
-        $this->assertSame( 1, $this->provider->fetch_calls );
-
-        $this->provider->fetch_callback = null;
-        $this->setRefreshRequest( $album_url );
-        $retry = $this->callAjax( 'handle_refresh_urls' );
-
-        $this->assertTrue( $retry->success );
-        $this->assertSame( 2, $this->provider->fetch_calls );
-    }
-
-    public function test_refresh_cooldown_is_isolated_per_album(): void {
-        $first_album  = 'https://photos.google.com/share/AF1QipFirst?key=abc';
-        $second_album = 'https://photos.google.com/share/AF1QipSecond?key=xyz';
-        $this->rememberAlbum( $first_album );
-        $this->rememberAlbum( $second_album );
-
-        $this->setRefreshRequest( $first_album );
-        $first = $this->callAjax( 'handle_refresh_urls' );
-        $this->setRefreshRequest( $second_album );
-        $second = $this->callAjax( 'handle_refresh_urls' );
-
-        $this->assertTrue( $first->success );
-        $this->assertTrue( $second->success );
-        $this->assertSame( 2, $this->provider->fetch_calls );
-        $this->assertNotSame(
-            $this->invoke( 'get_album_refresh_result_key', $first_album ),
-            $this->invoke( 'get_album_refresh_result_key', $second_album )
-        );
-    }
 
     public function test_download_rejects_invalid_nonce_before_http_request(): void {
         $GLOBALS['jzsa_test_nonce_valid'] = false;
