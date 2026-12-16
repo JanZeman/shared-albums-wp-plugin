@@ -89,25 +89,40 @@ async function run() {
           await page.waitForFunction(id=>{const el=document.querySelector(`#ls-${id} .jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)`);return el&&!el.classList.contains('jzsa-loader-pending');},c.id,{timeout:10000});
           if(!touch)await page.mouse.move(1,1);
           await capture(page,root,'inline-rest',row);
-          await reveal(page,root,touch);await capture(page,root,'inline-revealed',row);
+          if(!await reveal(page,root,touch))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
+          await capture(page,root,'inline-revealed',row);
           // Sample the first, middle and last currently visible tiles; use actual
           // hover/tap rather than faking classes. A global arrow may hit one tile only.
           if(c.mode!=='slider') {
             const tiles=root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide');
             const visible=await tiles.evaluateAll(nodes=>nodes.map((n,i)=>({i,r:n.getBoundingClientRect()})).filter(({r})=>r.width>0&&r.height>0&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight).map(v=>v.i));
             for(const i of [...new Set([visible[0],visible[Math.floor(visible.length/2)],visible.at(-1)].filter(x=>x!==undefined))]) {
-              await reveal(page,tiles.nth(i),touch);await capture(page,root,`tile-${i}-revealed`,row);
+              if(!await reveal(page,tiles.nth(i),touch))row.issues.push({phase:`tile-${i}-revealed`,rule:'REVEAL-POINT-MISSING'});
+              await capture(page,root,`tile-${i}-revealed`,row);
             }
           }
           if(c.path!=='inline'){
             const expand=(kind,scope)=>scope.locator(`.swiper-button-${kind}`).filter({visible:true}).first();
-            if(c.mode!=='slider')await reveal(page,root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide-active').first(),touch);
+            if(c.mode!=='slider'&&!await reveal(page,root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide-active').first(),touch))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
             if(c.path==='lightbox'||c.path==='via-lightbox'){
-              await expand('lightbox',root).click();
-              const lb=page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
-              await lb.waitFor({state:'visible'});await reveal(page,lb,touch);await capture(page,lb,'lightbox',row);
-              if(c.path==='via-lightbox'){await expand('fullscreen',lb).click();const fs=await fullscreenRoot(page);await reveal(page,fs,touch);await capture(page,fs,'fullscreen',row);}
-            }else{await expand('fullscreen',root).click();const fs=await fullscreenRoot(page);await reveal(page,fs,touch);await capture(page,fs,'fullscreen',row);}
+              if(await clickControl(page,expand('lightbox',root),row,'inline-revealed','lightbox')){
+                const lb=page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
+                await lb.waitFor({state:'visible'});
+                if(!await reveal(page,lb,touch))row.issues.push({phase:'lightbox',rule:'REVEAL-POINT-MISSING'});
+                await capture(page,lb,'lightbox',row);
+                if(c.path==='via-lightbox'&&await clickControl(page,expand('fullscreen',lb),row,'lightbox','fullscreen')){
+                  const fs=await fullscreenRoot(page);
+                  if(!await reveal(page,fs,touch))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
+                  await capture(page,fs,'fullscreen',row);
+                }
+              }
+            }else{
+              if(await clickControl(page,expand('fullscreen',root),row,'inline-revealed','fullscreen')){
+                const fs=await fullscreenRoot(page);
+                if(!await reveal(page,fs,touch))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
+                await capture(page,fs,'fullscreen',row);
+              }
+            }
           }
           row.status=row.issues.length?'issues':'clean';
         }catch(e){row.status='error';row.error=String(e);}
@@ -134,11 +149,42 @@ async function run() {
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});await page.waitForTimeout(180);}
 async function reveal(page,locator,touch){
   await locator.scrollIntoViewIfNeeded();
-  if(touch){const b=await locator.boundingBox();if(b)await page.touchscreen.tap(Math.max(1,Math.min((page.viewportSize()?.width??1000)-1,b.x+b.width/2)),Math.max(1,Math.min((page.viewportSize()?.height??800)-1,b.y+b.height/2)));}
-  else await locator.hover();
+  const point=await locator.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    const fractions=[[.5,.5],[.5,.8],[.8,.5],[.2,.5],[.5,.2],[.8,.8],[.2,.8],[.8,.2],[.2,.2],[.5,.95],[.95,.5],[.05,.5]];
+    for(const [fx,fy] of fractions){
+      const x=r.left+r.width*fx,y=r.top+r.height*fy,hit=document.elementFromPoint(x,y);
+      if(!hit||!el.contains(hit))continue;
+      if(hit.closest('button,a,[role="button"],.swiper-button-prev,.swiper-button-next,.swiper-button-lightbox,.swiper-button-fullscreen,.swiper-button-external-link,.swiper-button-download'))continue;
+      return{x,y};
+    }
+    return null;
+  });
+  if(!point)return false;
+  if(touch)await page.touchscreen.tap(point.x,point.y);else await page.mouse.move(point.x,point.y);
+  return true;
+}
+async function clickControl(page,locator,row,phase,role){
+  const blocker=()=>locator.evaluate(el=>{
+    const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    if(!hit||hit===el||el.contains(hit))return null;
+    const owner=hit.closest('button,a,[role="button"]')||hit;
+    const classes=[...owner.classList].slice(0,4).join('.');
+    return `${owner.tagName.toLowerCase()}${classes?'.'+classes:''}`;
+  });
+  let blockedBy;
+  try { blockedBy=await blocker(); } catch { blockedBy=null; }
+  if(blockedBy){row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:blockedBy});return false;}
+  try {await locator.click();return true;}
+  catch(error){
+    if(String(error).includes('intercepts pointer events')){
+      row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:'pointer-intercept'});return false;
+    }
+    throw error;
+  }
 }
 async function fullscreenRoot(page){
-  const fs=page.locator('.jzsa-album.jzsa-is-fullscreen:not(.jzsa-lightbox-active)').filter({visible:true}).first();
+  const fs=page.locator('.jzsa-album.jzsa-is-fullscreen,.jzsa-album.jzsa-pseudo-fullscreen').filter({visible:true}).first();
   await fs.waitFor({state:'visible',timeout:10000});return fs;
 }
 async function capture(page,root,phase,row){
