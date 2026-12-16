@@ -18,6 +18,29 @@ cache entry. Use a disposable DB and discard it after the experiment.
 Apply the patch in a separate test worktree for each revision (not as a production
 code change). Do not merge the new engine until the comparison is understood.
 
+The opt-in entry point from the plugin repository root is `./test.sh
+--layout-stress`. It always runs the full selected manifest unless a shard is
+configured. It requires the dedicated disposable WordPress/MariaDB stack, an
+explicit disposable-database confirmation, and a container mounting this exact
+plugin checkout. It refuses the normal local WordPress port 8082 and any
+container that does not use its isolated `mariadb` service.
+
+Example for the dedicated stress stack:
+
+```sh
+JZSA_LAYOUT_STRESS_DISPOSABLE=1 \
+JZSA_E2E_WP_CONTAINER=sa-layout-stress-wordpress-1 \
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:8083 \
+./test.sh --layout-stress
+```
+
+The first run generates `/tmp/sa-layout-manifest.json` if it is missing, using
+the fixed seed and full 7,192-case corpus. Keep that manifest for both branch
+runs. Each invocation writes a unique JSONL result file under `/tmp`. Optional
+overrides are `JZSA_LAYOUT_STRESS_MANIFEST`, `JZSA_LAYOUT_STRESS_OUTPUT`,
+`JZSA_LAYOUT_STRESS_SHARD` and `JZSA_LAYOUT_STRESS_MAX_SCREENSHOTS`. Without
+`--layout-stress`, `./test.sh` continues to run the ordinary test suites only.
+
 ```sh
 node --test tests/layout-stress/selftest.mjs
 node tests/layout-stress/run.mjs generate --profile quick --random 1000 \
