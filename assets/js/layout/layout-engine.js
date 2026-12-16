@@ -12,7 +12,7 @@
     /** Allocate measured, single-row boxes without moving centered anchors. */
     function computeLayout(input) {
         var empty = function (status, reason, requests) {
-            return { status: status, placements: [], reason: reason, unresolvedMeasurements: requests || [] };
+            return { status: status, placements: [], reason: reason, unresolvedMeasurements: requests || [], trace: [] };
         };
         if (!input || !geometry.validRect(input.stage) || !Array.isArray(input.obstacles) ||
                 !Array.isArray(input.items) || typeof input.gap !== 'number' ||
@@ -129,7 +129,28 @@
         var placements = search(0, input.obstacles.slice(), []);
         if (!placements && unresolved) return empty('needs-measurement', 'wrapped-height-required', unresolved);
         if (!placements) return empty('unfit', failure);
-        return { status: 'ok', placements: placements, reason: 'placed', unresolvedMeasurements: [] };
+        // Keep the first allocator rule addressable in fixtures and future bug
+        // reports. Trace data contains geometry only, never album text or URLs.
+        var traceObstacles = input.obstacles.slice();
+        var trace = placements.map(function (placement) {
+            var item = ordered.find(function (candidate) { return candidate.id === placement.id; });
+            var band = { x: stage.x, y: placement.rect.y, width: stage.width, height: placement.rect.height };
+            var intervals = geometry.freeIntervals(stage, band, traceObstacles, input.gap);
+            var traceEntry = {
+                item: placement.id,
+                rule: 'ALLOC-01',
+                candidate: placement.rect.y === item.y ? 'preferred-row' : 'alternative-row',
+                availableIntervals: intervals.map(function (range) { return [range.start, range.end]; }),
+                chosen: placement.rect,
+                reasonCodes: []
+            };
+            if (placement.rect.y !== item.y) traceEntry.reasonCodes.push('ROW_POSITION_CHANGED');
+            if (placement.overflow === 'ellipsis') traceEntry.reasonCodes.push('TEXT_WIDTH_REDUCED');
+            if (item.wrap && placement.rect.width < item.measurement.width) traceEntry.reasonCodes.push('TEXT_WRAPPED_TO_FIT');
+            traceObstacles.push(placement.rect);
+            return traceEntry;
+        });
+        return { status: 'ok', placements: placements, reason: 'placed', unresolvedMeasurements: [], trace: trace };
     }
 
     /** Choose the normal row, compact row, or row above a counter. */

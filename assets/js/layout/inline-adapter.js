@@ -28,6 +28,18 @@
         return style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0;
     }
 
+    function boxId(box, index) {
+        return box.getAttribute('data-jzsa-layout-role') || 'info-' + index;
+    }
+
+    function findBox(boxes, id) {
+        for (var i = 0; i < boxes.length; i++) {
+            if (boxes[i].getAttribute('data-jzsa-layout-role') === id) return boxes[i];
+        }
+        var fallback = /^info-(\d+)$/.exec(id);
+        return fallback ? boxes[Number(fallback[1])] || null : null;
+    }
+
     /** Measure wrapped text at a requested visual width without changing the box. */
     function measureAtWidth(box, width) {
         if (!box || !box.parentElement || !Number.isFinite(width) || width <= 0 || !box.offsetWidth) return null;
@@ -101,7 +113,7 @@
                 var scale = r.width / box.offsetWidth;
                 naturalWidth = Math.max(r.width, (box.scrollWidth + box.offsetWidth - box.clientWidth) * scale);
             }
-            var item = { id: 'info-' + index, anchor: align, y: r.y, order: index,
+            var item = { id: boxId(box, index), anchor: align, y: r.y, order: index,
                 minWidth: Math.min(120, r.width), wrap: style.whiteSpace !== 'nowrap',
                 allowVerticalShift: true,
                 measurement: { state: 'known', width: naturalWidth, height: r.height } };
@@ -134,10 +146,10 @@
                 var key = request.id + ':' + request.width;
                 if (measuredRequests.has(key)) return { status: 'unfit', placements: [], reason: 'measurement-cycle', unresolvedMeasurements: [] };
                 measuredRequests.add(key);
-                var index = Number(request.id.slice(5));
                 var item = input.items.find(function (entry) { return entry.id === request.id; });
-                if (!item || !Number.isInteger(index) || !boxes[index]) return result;
-                var measured = measureAtWidth(boxes[index], request.width);
+                var box = findBox(boxes, request.id);
+                if (!item || !box) return result;
+                var measured = measureAtWidth(box, request.width);
                 if (!measured) return result;
                 item.measurement = measured;
             }
@@ -152,10 +164,10 @@
         var entries = [];
         for (var i = 0; i < result.placements.length; i++) {
             var placement = result.placements[i];
-            var index = /^info-\d+$/.test(placement.id) ? Number(placement.id.slice(5)) : -1;
-            if (!boxes[index] || !placement.rect || ![placement.rect.x, placement.rect.y, placement.rect.width, placement.rect.height].every(Number.isFinite) ||
+            var box = findBox(boxes, placement.id);
+            if (!box || !placement.rect || ![placement.rect.x, placement.rect.y, placement.rect.width, placement.rect.height].every(Number.isFinite) ||
                     placement.rect.width <= 0 || placement.rect.height <= 0) return null;
-            entries.push({ box: boxes[index], rect: placement.rect });
+            entries.push({ box: box, rect: placement.rect });
         }
         var saved = [];
         var attributes = [];

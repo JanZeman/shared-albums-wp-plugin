@@ -3402,8 +3402,6 @@
     ];
     // info-bottom is the Swiper pagination pill - handled separately outside the stack.
     var SAFE_INFO_BOTTOM_ORDER = [];
-    var infoMeasureCanvas = null;
-    var DEFAULT_INFO_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
     /**
      * Resolve a format string by replacing placeholders like {date} with photo data.
@@ -3884,8 +3882,16 @@
         return (zoneFormats.inline && zoneFormats.inline[zone]) || '';
     }
 
+    function layoutRoleForInfoZone(zone) {
+        if (zone === 'info-top') return 'info.top.primary';
+        if (zone === 'info-top-secondary') return 'info.top.secondary';
+        if (zone === 'info-bottom') return 'info.bottom';
+        return 'info.' + String(zone).replace(/^info-/, '').replace(/-/g, '.');
+    }
+
     function buildInfoBoxHtml(zone, inlineText, fullscreenText, lightboxText) {
         return '<div class="jzsa-info-box jzsa-' + zone + '"' +
+            ' data-jzsa-layout-role="' + layoutRoleForInfoZone(zone) + '"' +
             ' data-inline="' + escapeHtml(inlineText) + '"' +
             ' data-fullscreen="' + escapeHtml(fullscreenText) + '"' +
             ' data-lightbox="' + escapeHtml(lightboxText) + '"' +
@@ -3935,23 +3941,6 @@
         var bottomHtml = buildInfoStackHtml(bottomOrder, mergedZoneFormats, context, photo);
         return (topHtml ? '<div class="jzsa-info-stack jzsa-info-stack-top">' + topHtml + '</div>' : '') +
             (bottomHtml ? '<div class="jzsa-info-stack jzsa-info-stack-bottom">' + bottomHtml + '</div>' : '');
-    }
-
-    function getInfoMeasureContext(fontSizePx, fontFamily) {
-        if (!infoMeasureCanvas) {
-            infoMeasureCanvas = document.createElement('canvas');
-        }
-        var ctx = infoMeasureCanvas.getContext('2d');
-        ctx.font = fontSizePx + 'px ' + (fontFamily || DEFAULT_INFO_FONT_FAMILY);
-        return ctx;
-    }
-
-    function estimateInfoBoxWidth(text, fontSizePx, fontFamily) {
-        if (!text) {
-            return 0;
-        }
-        var ctx = getInfoMeasureContext(fontSizePx, fontFamily);
-        return Math.ceil(ctx.measureText(text).width) + 24;
     }
 
     function getInfoFontSizePx($container, attrName, fallbackPx) {
@@ -4950,6 +4939,7 @@
             }
             var text = tileInfo[zone] || '';
             return '<div class="jzsa-info-box jzsa-' + zone + ' jzsa-carousel-tile-info-box"' +
+                ' data-jzsa-layout-role="' + layoutRoleForInfoZone(zone) + '"' +
                 (text ? '' : ' style="display:none"') + '>' +
                 escapeHtml(text) + '</div>';
         }
@@ -8547,7 +8537,8 @@
                 if (!boxFmt && !boxFsFmt && !boxLbFmt) {
                     return;
                 }
-                var $box = $('<div class="jzsa-info-box jzsa-' + boxName + '"></div>');
+                var $box = $('<div class="jzsa-info-box jzsa-' + boxName + '"></div>')
+                    .attr('data-jzsa-layout-role', layoutRoleForInfoZone(boxName));
                 if (boxName === 'info-top' || boxName === 'info-top-secondary') {
                     $topInfoStack.append($box);
                     hasTopStackBoxes = true;
@@ -8572,14 +8563,12 @@
                 $container.append($bottomInfoStack);
             }
 
-            // Development-only gate while comparing the new planner against the
-            // existing inline layout. It is not a public shortcode setting.
+            // The experiment owns inline and viewer info-box placement for modern
+            // controls. Classic continues to use the legacy CSS layout.
             var inlineLayoutController = null;
-            var layoutViewerTest = window.__JZSA_LAYOUT_ENGINE_VIEWER_TEST__ === true;
-            if (window.__JZSA_LAYOUT_ENGINE_TEST__ === true &&
-                    (mode === 'slider' || (layoutViewerTest && (mode === 'slideshow' || mode === 'carousel'))) && containerBoxes.length &&
+            if (['slider', 'slideshow', 'carousel'].indexOf(mode) >= 0 && containerBoxes.length &&
                     window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
-                inlineLayoutController = window.JZSALayoutInlineAdapter.createController($container[0], window.JZSALayoutEngine, layoutViewerTest);
+                inlineLayoutController = window.JZSALayoutInlineAdapter.createController($container[0], window.JZSALayoutEngine, true);
                 swiper.on('destroy', function() { inlineLayoutController.dispose(); });
             }
 
@@ -8639,7 +8628,7 @@
 
             if (mode === 'carousel') {
                 updateCarouselTileInfoBoxes($container, swiper, zoneFormats);
-                if (window.__JZSA_LAYOUT_ENGINE_TEST__ === true && window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
+                if (window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
                     var carouselLayoutController = window.JZSALayoutInlineAdapter.createTileController(
                         $container[0], window.JZSALayoutEngine, ':scope > .swiper-wrapper > .swiper-slide'
                     );
@@ -9627,7 +9616,7 @@
         initPlyrInContainer($container);
         scheduleDurationPrefetch($container);
         showGalleryThumbsWhenLoaded($container);
-        if (window.__JZSA_LAYOUT_ENGINE_TEST__ === true && window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
+        if (window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
             var host = $container[0];
             if (host._jzsaLayoutTileController) host._jzsaLayoutTileController.dispose();
             host._jzsaLayoutTileController = window.JZSALayoutInlineAdapter.createTileController(
