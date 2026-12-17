@@ -106,9 +106,11 @@ for (const skin of ['soft', 'circular', 'outline']) {
             host.classList.add('jzsa-pseudo-fullscreen');
             return { before, revealed, absent, viewer: adapter.snapshot(host) };
         });
-        expect(result.before.obstacles).toEqual(result.revealed.obstacles);
-        expect(result.before.obstacles).toHaveLength(1);
+        expect(result.before.items).toEqual(result.revealed.items);
+        expect(result.before.items.map((item: any) => item.id)).toContain('action-0');
+        expect(result.before.obstacles).toHaveLength(0);
         expect(result.absent.obstacles).toHaveLength(0);
+        expect(result.absent.items.map((item: any) => item.id)).not.toContain('action-0');
         expect(result.viewer).toBeNull();
     });
 }
@@ -169,6 +171,298 @@ test('shadow planning remeasures wrapped text before returning a complete result
     expect(result.after).toEqual(result.before);
 });
 
+test('colliding inline actions move to the nearest free interval and retain their hit size', async ({ page }) => {
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:200px; height:150px }
+        .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
+        .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; justify-content:center }
+        .jzsa-info-box { width:150px; height:24px; white-space:nowrap; background:#fff }
+    </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box">Information</div></div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.jzsa-album').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const input = adapter.snapshot(host);
+        const plan = adapter.plan(host, w.JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const buttons = Array.from(host.querySelectorAll('button')).map((button) => {
+            const r = button.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+        });
+        const info = host.querySelector('.jzsa-info-box')!.getBoundingClientRect();
+        const output = { input, plan, applied: !!restore, buttons,
+            info: { x: info.x, y: info.y, width: info.width, height: info.height } };
+        if (restore) restore();
+        return output;
+    });
+    expect(result.plan.status).toBe('ok');
+    expect(result.applied).toBe(true);
+    expect(result.buttons).toEqual([
+        { x: 10, y: 10, width: 44, height: 44 },
+        { x: 60, y: 10, width: 44, height: 44 }
+    ]);
+    expect(result.info.x + result.info.width <= result.buttons[0].x - 5 ||
+        result.info.x >= result.buttons[1].x + result.buttons[1].width + 5 ||
+        result.info.y >= result.buttons[0].y + result.buttons[0].height + 5).toBe(true);
+});
+
+test('colliding actions stack vertically when a narrow gallery cannot fit them in one row', async ({ page }) => {
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:70px; height:140px }
+        .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
+    </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.jzsa-album').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const plan = adapter.plan(host, w.JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const buttons = Array.from(host.querySelectorAll('button')).map((button) => {
+            const r = button.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+        });
+        if (restore) restore();
+        return { status: plan.status, applied: !!restore, buttons };
+    });
+    expect(result.status).toBe('ok');
+    expect(result.applied).toBe(true);
+    expect(result.buttons).toEqual([
+        { x: 10, y: 10, width: 44, height: 44 },
+        { x: 10, y: 60, width: 44, height: 44 }
+    ]);
+});
+
+test('an unfit info box does not discard a complete collision-free action plan', async ({ page }) => {
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:70px; height:140px }
+        .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
+        .jzsa-info-stack-top { position:absolute; left:0; right:0; top:110px; display:flex; justify-content:center }
+        .jzsa-info-box { width:64px; height:200px; white-space:normal }
+    </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box">Long text that cannot fit in this short stage.</div></div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.jzsa-album').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const info = host.querySelector('.jzsa-info-box') as HTMLElement;
+        const before = info.getBoundingClientRect().toJSON();
+        const plan = adapter.plan(host, w.JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const buttons = Array.from(host.querySelectorAll('button')).map((button) => {
+            const r = button.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+        });
+        const after = info.getBoundingClientRect().toJSON();
+        if (restore) restore();
+        return { reason: plan.reason, status: plan.status, applied: !!restore, buttons, before, after };
+    });
+    expect(result.status).toBe('ok');
+    expect(result.reason).toBe('actions-placed-text-unfit');
+    expect(result.applied).toBe(true);
+    expect(result.buttons).toEqual([
+        { x: 10, y: 10, width: 44, height: 44 },
+        { x: 10, y: 60, width: 44, height: 44 }
+    ]);
+    expect(result.after).toEqual(result.before);
+});
+
+test('an unfit text fallback prevents controls from moving across its current bounds', async ({ page }) => {
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:70px; height:140px }
+        .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
+        .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; justify-content:center }
+        .jzsa-info-box { width:64px; height:200px; white-space:normal }
+    </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box">Long text that cannot fit in this short stage.</div></div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.jzsa-album').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const before = Array.from(host.querySelectorAll('button,.jzsa-info-box')).map((node) => {
+            const r = node.getBoundingClientRect();
+            return { left:r.left,top:r.top,right:r.right,bottom:r.bottom };
+        });
+        const plan = adapter.plan(host, w.JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const after = Array.from(host.querySelectorAll('button,.jzsa-info-box')).map((node) => {
+            const r = node.getBoundingClientRect();
+            return { left:r.left,top:r.top,right:r.right,bottom:r.bottom };
+        });
+        if (restore) restore();
+        return { status:plan.status, before, after };
+    });
+    expect(result.status).toBe('unfit');
+    expect(result.after).toEqual(result.before);
+});
+
+test('carousel tile pagination text is planned as a box instead of a fixed control', async ({ page }) => {
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:70px; height:140px }
+        .swiper-slide { position:relative; width:70px; height:140px }
+        .jzsa-carousel-slide-overlay-btn { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
+        .jzsa-info-bottom { position:absolute; left:3px; bottom:10px; width:64px; height:24px; white-space:nowrap; background:#fff }
+    </style><div class="jzsa-album" data-mode="carousel" data-jzsa-controls-style="outline">
+        <div class="swiper-slide"><button class="swiper-button-fullscreen jzsa-carousel-slide-overlay-btn"></button>
+            <button class="swiper-button-download jzsa-carousel-slide-overlay-btn"></button>
+            <div class="jzsa-carousel-tile-info-box jzsa-info-box jzsa-info-bottom" data-jzsa-layout-role="info.bottom">1 / 8</div>
+        </div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.swiper-slide').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const input = adapter.snapshot(host);
+        const plan = adapter.plan(host, w.JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const info = host.querySelector('.jzsa-info-bottom') as HTMLElement;
+        const r = info.getBoundingClientRect();
+        const output = { ids: input.items.map((item: any) => item.id), status: plan.status,
+            placementIds: plan.placements.map((placement: any) => placement.id), applied: !!restore,
+            info: { x:r.x,y:r.y,width:r.width,height:r.height } };
+        if (restore) restore();
+        return output;
+    });
+    expect(result.ids).toContain('info.bottom');
+    expect(result.status).toBe('ok');
+    expect(result.placementIds).toContain('info.bottom');
+    expect(result.applied).toBe(true);
+    expect(result.info.width).toBeGreaterThan(0);
+});
+
+test('partially visible carousel tiles keep their full tile as the layout surface', async ({ page }) => {
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:320px; height:140px; overflow:hidden }
+        .swiper-slide { position:absolute; left:-40px; top:0; width:120px; height:120px }
+        .jzsa-info-stack-top, .jzsa-info-stack-bottom { position:absolute; left:10px; width:100px }
+        .jzsa-info-stack-top { top:0 }
+        .jzsa-info-stack-bottom { top:30px }
+        .jzsa-info-box { display:block; width:100px; white-space:normal; font:16px/20px sans-serif }
+    </style><div class="jzsa-album" data-mode="carousel" data-jzsa-controls-style="outline">
+        <div class="swiper-slide">
+            <div class="jzsa-info-stack-top"><div class="jzsa-info-box">Top label wraps into another line</div></div>
+            <div class="jzsa-info-stack-bottom"><div class="jzsa-info-box">Bottom label wraps into another line</div></div>
+        </div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.swiper-slide').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const input = adapter.snapshot(host);
+        const plan = adapter.plan(host, w.JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const rects = Array.from(host.querySelectorAll('.jzsa-info-box')).map((box) => {
+            const r = box.getBoundingClientRect();
+            return { left:r.left,top:r.top,right:r.right,bottom:r.bottom };
+        });
+        const overlap = Math.min(rects[0].right, rects[1].right) > Math.max(rects[0].left, rects[1].left) &&
+            Math.min(rects[0].bottom, rects[1].bottom) > Math.max(rects[0].top, rects[1].top);
+        const output = { hasVisibleRect: !!input.visibleRect, status: plan.status, applied: !!restore, rects, overlap };
+        if (restore) restore();
+        return output;
+    });
+    expect(result.hasVisibleRect).toBe(false);
+    expect(result.status).toBe('ok');
+    expect(result.applied).toBe(true);
+    expect(result.overlap).toBe(false);
+});
+
+test('viewer controls reserve mosaic arrows even when the gallery wrapper is absent', async ({ page }) => {
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:200px; height:160px }
+        .jzsa-lightbox-close { position:absolute; top:10px; right:10px; width:44px; height:44px }
+        .jzsa-mosaic { position:absolute; top:10px; right:10px; width:44px; height:44px }
+    </style><div class="jzsa-album jzsa-lightbox-active" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="jzsa-lightbox-close"></button>
+        <div class="jzsa-mosaic"></div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.jzsa-album').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const input = adapter.snapshot(host, true);
+        const plan = adapter.plan(host, w.JZSALayoutEngine, true);
+        const restore = adapter.apply(host, plan);
+        const close = host.querySelector('.jzsa-lightbox-close')!.getBoundingClientRect();
+        const mosaic = host.querySelector('.jzsa-mosaic')!.getBoundingClientRect();
+        const output = { obstacleCount:input.obstacles.length, status:plan.status, applied:!!restore,
+            overlap:Math.min(close.right,mosaic.right)>Math.max(close.left,mosaic.left)&&
+                Math.min(close.bottom,mosaic.bottom)>Math.max(close.top,mosaic.top) };
+        if (restore) restore();
+        return output;
+    });
+    expect(result.obstacleCount).toBe(1);
+    expect(result.status).toBe('ok');
+    expect(result.applied).toBe(true);
+    expect(result.overlap).toBe(false);
+});
+
+test('root fraction pagination is planned as bottom info rather than a fixed obstacle', async ({ page }) => {
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:300px; height:100px }
+        .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; justify-content:center }
+        .jzsa-info-top { width:100px; height:24px; white-space:nowrap; background:#fff }
+        .swiper-pagination { position:absolute; right:10px; top:10px; width:80px; height:24px; white-space:nowrap; background:#eee }
+    </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+        <div class="swiper-pagination">1 / 8</div>
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box jzsa-info-top" data-jzsa-layout-role="info.top">Title</div></div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.jzsa-album').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const input = adapter.snapshot(host);
+        const plan = adapter.plan(host, w.JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const pagination = host.querySelector('.swiper-pagination') as HTMLElement;
+        const r = pagination.getBoundingClientRect();
+        const output = { ids: input.items.map((item: any) => item.id), obstacleCount: input.obstacles.length,
+            status: plan.status, placements: plan.placements.map((item: any) => item.id), applied: !!restore,
+            pagination: { x:r.x,y:r.y,width:r.width,height:r.height } };
+        if (restore) restore();
+        return output;
+    });
+    expect(result.ids).toContain('info.bottom');
+    expect(result.obstacleCount).toBe(0);
+    expect(result.status).toBe('ok');
+    expect(result.placements).toContain('info.bottom');
+    expect(result.applied).toBe(true);
+    expect(result.pagination.width).toBe(80);
+    expect(result.pagination.height).toBe(24);
+});
+
 test('removing a slider disposes its controller without affecting another slider', async ({ page }) => {
     await page.setContent(`<style>
         .jzsa-album { position:relative; width:400px; height:200px }
@@ -218,8 +512,9 @@ for (const mode of ['gallery', 'carousel']) {
         const before = await measure();
         await page.locator('#tile-1').hover();
         const after = await measure();
-        expect(before.input.obstacles).toHaveLength(1);
-        expect(after.input.obstacles).toEqual(before.input.obstacles);
+        expect(before.input.obstacles).toHaveLength(0);
+        expect(before.input.items.map((item: any) => item.id)).toContain('action-0');
+        expect(after.input.items).toEqual(before.input.items);
         expect(after.plan).toEqual(before.plan);
         expect(before.plan.status).toBe('ok');
     });

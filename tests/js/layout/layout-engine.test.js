@@ -89,6 +89,33 @@ describe('measured information box layout', () => {
         ] });
     });
 
+    test('keeps preferred control positions unless an earlier control occupies them', () => {
+        const action = (id, order) => ({ id, anchor: 'left', preferredX: 10, y: 10, order,
+            minWidth: 44, wrap: false, measurement: { state: 'known', width: 44, height: 44 } });
+        const result = run({ stage: { x: 0, y: 0, width: 200, height: 100 }, gap: 6, obstacles: [], items: [
+            action('first', 0), action('second', 1)
+        ] });
+        expect(result.status).toBe('ok');
+        expect(result.placements.map(({ rect }) => rect)).toEqual([
+            { x: 10, y: 10, width: 44, height: 44 },
+            { x: 60, y: 10, width: 44, height: 44 }
+        ]);
+    });
+
+    test('stacks controls vertically when their hit areas cannot fit side by side', () => {
+        const action = (id, order) => ({ id, anchor: 'left', preferredX: 10, y: 10, order,
+            minWidth: 44, wrap: false, allowVerticalShift: true,
+            measurement: { state: 'known', width: 44, height: 44 } });
+        const result = run({ stage: { x: 0, y: 0, width: 70, height: 140 }, gap: 6, obstacles: [], items: [
+            action('first', 0), action('second', 1)
+        ] });
+        expect(result.status).toBe('ok');
+        expect(result.placements.map(({ rect }) => rect)).toEqual([
+            { x: 10, y: 10, width: 44, height: 44 },
+            { x: 10, y: 60, width: 44, height: 44 }
+        ]);
+    });
+
     test('keeps stacked boxes ordered when the preceding text grows', () => {
         const first = { ...box, measurement: { state: 'known', width: 200, height: 55 } };
         const second = { ...box, id: 'secondary', y: 40, order: 1, after: 'top' };

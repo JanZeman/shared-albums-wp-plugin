@@ -8566,9 +8566,14 @@
             // The experiment owns inline and viewer info-box placement for modern
             // controls. Classic continues to use the legacy CSS layout.
             var inlineLayoutController = null;
-            if (['slider', 'slideshow', 'carousel'].indexOf(mode) >= 0 && containerBoxes.length &&
+            var hasInfoBottom = !!($container.attr('data-info-bottom') || $container.attr('data-fullscreen-info-bottom') ||
+                $container.attr('data-lightbox-info-bottom'));
+            if (['slider', 'slideshow', 'carousel'].indexOf(mode) >= 0 && (containerBoxes.length || hasInfoBottom) &&
                     window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
                 inlineLayoutController = window.JZSALayoutInlineAdapter.createController($container[0], window.JZSALayoutEngine, true);
+                swiper.on('slideChange', inlineLayoutController.schedule);
+                swiper.on('slideChangeTransitionEnd', inlineLayoutController.schedule);
+                swiper.on('resize', inlineLayoutController.schedule);
                 swiper.on('destroy', function() { inlineLayoutController.dispose(); });
             }
 

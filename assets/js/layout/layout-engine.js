@@ -32,6 +32,7 @@
                     ['left', 'center', 'right'].indexOf(item.anchor) < 0 ||
                     !Number.isFinite(item.y) || !Number.isFinite(item.minWidth) || item.minWidth < 0 ||
                     !Number.isFinite(item.order) ||
+                    (item.preferredX !== undefined && !Number.isFinite(item.preferredX)) ||
                     (item.after !== undefined && (typeof item.after !== 'string' || !item.after || item.after === item.id)) ||
                     (item.allowVerticalShift !== undefined && typeof item.allowVerticalShift !== 'boolean') ||
                     (item.alternativeY !== undefined && (!Array.isArray(item.alternativeY) ||
@@ -104,11 +105,22 @@
                     }
                     var width = Math.min(size.width, capacity);
                     if (width < box.minWidth || width <= 0) return;
-                    var x = box.anchor === 'center' ? center - width / 2 : box.anchor === 'left' ? range.start : range.end - width;
+                    var x;
+                    if (box.anchor === 'center') {
+                        x = center - width / 2;
+                    } else if (Number.isFinite(box.preferredX)) {
+                        x = Math.max(range.start, Math.min(box.preferredX, range.end - width));
+                    } else {
+                        x = box.anchor === 'left' ? range.start : range.end - width;
+                    }
                     var edgeDistance = box.anchor === 'right' ? stage.x + stage.width - (x + width) : x - stage.x;
-                    candidates.push({ x: x, y: y, width: width, height: size.height, edgeDistance: edgeDistance });
+                    var displacement = Number.isFinite(box.preferredX) ? Math.abs(x - box.preferredX) : 0;
+                    candidates.push({ x: x, y: y, width: width, height: size.height,
+                        edgeDistance: edgeDistance, displacement: displacement });
                 });
-                candidates.sort(function (a, b) { return b.width - a.width || a.edgeDistance - b.edgeDistance || a.x - b.x; });
+                candidates.sort(function (a, b) {
+                    return a.displacement - b.displacement || b.width - a.width || a.edgeDistance - b.edgeDistance || a.x - b.x;
+                });
                 for (var candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
                     var best = candidates[candidateIndex];
                     if (box.wrap && best.width < size.width &&

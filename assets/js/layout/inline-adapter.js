@@ -12,9 +12,14 @@
         ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, ' +
         ':scope > .swiper-pagination, :scope > .jzsa-activity-container, ' +
         ':scope > .jzsa-lightbox-close, :scope > .swiper-slideshow-progress';
+    var SLIDER_ACTION_SELECTOR = ':scope > .swiper-button-prev, :scope > .swiper-button-next, ' +
+        ':scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, ' +
+        ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, :scope > .jzsa-lightbox-close';
     var TILE_CONTROL_SELECTOR = ':scope > .jzsa-gallery-thumb-fs-btn, :scope > .jzsa-gallery-thumb-link-btn, ' +
         ':scope > .jzsa-gallery-thumb-download-btn, :scope > .jzsa-carousel-slide-overlay-btn, ' +
-        ':scope > .jzsa-carousel-tile-info-box.jzsa-info-bottom, :scope > .jzsa-activity-tile';
+        ':scope > .jzsa-activity-tile';
+    var TILE_ACTION_SELECTOR = ':scope > .jzsa-gallery-thumb-fs-btn, :scope > .jzsa-gallery-thumb-link-btn, ' +
+        ':scope > .jzsa-gallery-thumb-download-btn, :scope > .jzsa-carousel-slide-overlay-btn';
 
     function rect(element) {
         var r = element.getBoundingClientRect();
@@ -29,7 +34,7 @@
     }
 
     function boxId(box, index) {
-        return box.getAttribute('data-jzsa-layout-role') || 'info-' + index;
+        return box.getAttribute('data-jzsa-layout-role') || (box.classList.contains('swiper-pagination') ? 'info.bottom' : 'info-' + index);
     }
 
     function findBox(boxes, id) {
@@ -37,11 +42,70 @@
             if (boxes[i].getAttribute('data-jzsa-layout-role') === id) return boxes[i];
         }
         var fallback = /^info-(\d+)$/.exec(id);
-        return fallback ? boxes[Number(fallback[1])] || null : null;
+        if (fallback) return boxes[Number(fallback[1])] || null;
+        if (id === 'info.bottom') {
+            for (var index = 0; index < boxes.length; index++) {
+                if (boxes[index].classList.contains('swiper-pagination')) return boxes[index];
+            }
+        }
+        return null;
+    }
+
+    function findAction(actions, id) {
+        var fallback = /^action-(\d+)$/.exec(id);
+        return fallback ? actions[Number(fallback[1])] || null : null;
+    }
+
+    function infoBoxSelector(host) {
+        var selector = ':scope > .jzsa-info-stack-top > .jzsa-info-box, :scope > .jzsa-info-stack-bottom > .jzsa-info-box';
+        if (host.classList.contains('swiper-slide')) return selector + ', :scope > .jzsa-carousel-tile-info-box.jzsa-info-bottom';
+        return host.classList.contains('jzsa-album') ? selector + ', :scope > .swiper-pagination' : selector;
+    }
+
+    /** Measure natural text width and a safe-height estimate in one detached clone. */
+    function measureWrappedText(box, maxWidth, whiteSpace) {
+        if (!box || !box.parentElement || !box.offsetWidth) return null;
+        var current = rect(box);
+        var scale = current.width / box.offsetWidth;
+        if (!Number.isFinite(scale) || scale <= 0 || !Number.isFinite(maxWidth) || maxWidth <= 0) return null;
+        var clone = box.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.setAttribute('aria-hidden', 'true');
+        clone.setAttribute('inert', '');
+        var css = clone.style;
+        css.setProperty('position', 'absolute', 'important');
+        css.setProperty('visibility', 'hidden', 'important');
+        css.setProperty('pointer-events', 'none', 'important');
+        css.setProperty('left', '-10000px', 'important');
+        css.setProperty('top', '0', 'important');
+        css.setProperty('right', 'auto', 'important');
+        css.setProperty('bottom', 'auto', 'important');
+        css.setProperty('box-sizing', 'border-box', 'important');
+        css.setProperty('width', 'max-content', 'important');
+        css.setProperty('min-width', '0', 'important');
+        css.setProperty('max-width', 'none', 'important');
+        css.setProperty('height', 'auto', 'important');
+        css.setProperty('white-space', 'nowrap', 'important');
+        box.parentElement.appendChild(clone);
+        try {
+            var width = rect(clone).width;
+            if (!Number.isFinite(width) || width <= 0) return null;
+            var measuredAtWidth = Math.min(width, maxWidth);
+            css.setProperty('white-space', whiteSpace, 'important');
+            css.setProperty('width', measuredAtWidth / scale + 'px', 'important');
+            var wrapped = rect(clone);
+            return wrapped.width > 0 && wrapped.height > 0 ? {
+                width: width,
+                height: wrapped.height,
+                measuredAtWidth: measuredAtWidth
+            } : null;
+        } finally {
+            clone.remove();
+        }
     }
 
     /** Measure wrapped text at a requested visual width without changing the box. */
-    function measureAtWidth(box, width) {
+    function measureAtWidth(box, width, preferredWidth) {
         if (!box || !box.parentElement || !Number.isFinite(width) || width <= 0 || !box.offsetWidth) return null;
         var current = rect(box);
         var scale = current.width / box.offsetWidth;
@@ -66,7 +130,8 @@
         try {
             var measured = rect(clone);
             return measured.width > 0 && measured.height > 0 ?
-                { state: 'known', width: current.width, height: measured.height, measuredAtWidth: width } : null;
+                { state: 'known', width: Number.isFinite(preferredWidth) && preferredWidth > 0 ? preferredWidth : current.width,
+                    height: measured.height, measuredAtWidth: width } : null;
         } finally {
             clone.remove();
         }
@@ -75,12 +140,14 @@
     function snapshot(host, allowViewer) {
         if (!host) return null;
         var slider = host.getAttribute('data-mode') === 'slider';
+        var carouselRoot = host.classList.contains('jzsa-album') && host.getAttribute('data-mode') === 'carousel';
         var galleryTile = host.classList.contains('jzsa-gallery-item');
         var carouselTile = host.classList.contains('swiper-slide');
         var album = host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album');
         var viewer = album && (album.classList.contains('jzsa-is-fullscreen') || album.classList.contains('jzsa-pseudo-fullscreen') ||
             album.classList.contains('jzsa-lightbox-active') || album.ownerDocument.fullscreenElement === album ||
             album.ownerDocument.webkitFullscreenElement === album);
+        if (host === album && carouselRoot) slider = true;
         if (viewer && allowViewer && host === album && album.getAttribute('data-mode') === 'carousel') slider = true;
         if (!album || (!slider && !galleryTile && !carouselTile) ||
                 (galleryTile && album.getAttribute('data-mode') !== 'gallery') ||
@@ -91,16 +158,30 @@
         }
         var stage = rect(host);
         if (!(stage.width > 0 && stage.height > 0)) return null;
-        var obstacles = Array.prototype.filter.call(host.querySelectorAll(slider ? CONTROL_SELECTOR : TILE_CONTROL_SELECTOR), measurable).map(rect);
+        var actionSelector = slider ? SLIDER_ACTION_SELECTOR : TILE_ACTION_SELECTOR;
+        var actions = Array.prototype.filter.call(host.querySelectorAll(actionSelector), measurable);
+        var boxes = host.querySelectorAll(infoBoxSelector(host));
+        var movable = new Set(actions);
+        Array.prototype.forEach.call(boxes, function (box) { if (measurable(box)) movable.add(box); });
+        var obstacles = Array.prototype.filter.call(host.querySelectorAll(slider ? CONTROL_SELECTOR : TILE_CONTROL_SELECTOR), function (element) {
+            return measurable(element) && !movable.has(element);
+        }).map(rect);
         if (carouselTile) {
             obstacles = obstacles.concat(Array.prototype.filter.call(album.querySelectorAll(CONTROL_SELECTOR), measurable).map(rect));
         }
         if (viewer) {
             var wrapper = album.closest('.jzsa-gallery-wrapper');
-            if (wrapper) obstacles = obstacles.concat(Array.prototype.filter.call(wrapper.querySelectorAll('.jzsa-mosaic'), measurable).map(rect));
+            var mosaicScope = wrapper || album;
+            obstacles = obstacles.concat(Array.prototype.filter.call(mosaicScope.querySelectorAll('.jzsa-mosaic'), measurable).map(rect));
         }
-        var boxes = host.querySelectorAll(':scope > .jzsa-info-stack-top > .jzsa-info-box, :scope > .jzsa-info-stack-bottom > .jzsa-info-box');
         var items = [];
+        actions.forEach(function (action, index) {
+            var r = rect(action);
+            var center = r.x + r.width / 2;
+            items.push({ id: 'action-' + index, anchor: center < stage.x + stage.width / 2 ? 'left' : 'right',
+                preferredX: r.x, y: r.y, order: index, minWidth: r.width, wrap: false, allowVerticalShift: true,
+                measurement: { state: 'known', width: r.width, height: r.height } });
+        });
         var previousTop;
         Array.prototype.forEach.call(boxes, function (box, index) {
             if (!measurable(box)) return;
@@ -108,15 +189,27 @@
             var style = box.ownerDocument.defaultView.getComputedStyle(box);
             var align = style.alignSelf === 'flex-start' ? 'left' : style.alignSelf === 'flex-end' ? 'right' : 'center';
             var naturalWidth = r.width;
+            var measurement = { state: 'known', width: naturalWidth, height: r.height };
             if (style.whiteSpace === 'nowrap' && box.offsetWidth > 0) {
                 // scrollWidth includes clipped text and padding but not borders.
                 var scale = r.width / box.offsetWidth;
                 naturalWidth = Math.max(r.width, (box.scrollWidth + box.offsetWidth - box.clientWidth) * scale);
+                measurement.width = naturalWidth;
+            } else {
+                // Seed the allocator with a height measured at a useful width. If
+                // the current CSS width is so narrow that its text is taller than
+                // the stage, the allocator still needs a feasible row to compare.
+                var wrapped = measureWrappedText(box, Math.max(1, stage.width - 12), style.whiteSpace);
+                if (wrapped) {
+                    naturalWidth = Math.max(r.width, wrapped.width);
+                    measurement = { state: 'known', width: naturalWidth,
+                        height: wrapped.height, measuredAtWidth: wrapped.measuredAtWidth };
+                }
             }
-            var item = { id: boxId(box, index), anchor: align, y: r.y, order: index,
+            var item = { id: boxId(box, index), anchor: align, y: r.y, order: actions.length + index,
                 minWidth: Math.min(120, r.width), wrap: style.whiteSpace !== 'nowrap',
                 allowVerticalShift: true,
-                measurement: { state: 'known', width: naturalWidth, height: r.height } };
+                measurement: measurement };
             if (box.parentElement.classList.contains('jzsa-info-stack-top')) {
                 if (previousTop) item.after = previousTop;
                 previousTop = item.id;
@@ -127,7 +220,11 @@
             items.push(item);
         });
         var input = { stage: stage, obstacles: obstacles, items: items, gap: 6 };
-        if (carouselTile) input.visibleRect = rect(album);
+        // A carousel tile remains a full layout surface while it enters or leaves
+        // the viewport. Constrain placements to the tile itself; the carousel's
+        // overflow clipping handles the off-screen portion. Intersecting the
+        // stage with the viewport first can leave only a few pixels of usable
+        // width and falsely make otherwise valid tile layouts unfit.
         if (viewer) input.visibleRect = { x: 0, y: 0, width: host.ownerDocument.defaultView.innerWidth, height: host.ownerDocument.defaultView.innerHeight };
         return input;
     }
@@ -136,38 +233,75 @@
     function plan(host, engine, allowViewer) {
         var input = snapshot(host, allowViewer);
         if (!input || !engine || typeof engine.computeLayout !== 'function') return null;
-        var boxes = host.querySelectorAll(':scope > .jzsa-info-stack-top > .jzsa-info-box, :scope > .jzsa-info-stack-bottom > .jzsa-info-box');
-        var measuredRequests = new Set();
-        for (var pass = 0; pass < 8; pass++) {
-            var result = engine.computeLayout(input);
-            if (result.status !== 'needs-measurement' || !result.unresolvedMeasurements.length) return result;
-            for (var i = 0; i < result.unresolvedMeasurements.length; i++) {
-                var request = result.unresolvedMeasurements[i];
-                var key = request.id + ':' + request.width;
-                if (measuredRequests.has(key)) return { status: 'unfit', placements: [], reason: 'measurement-cycle', unresolvedMeasurements: [] };
-                measuredRequests.add(key);
-                var item = input.items.find(function (entry) { return entry.id === request.id; });
-                var box = findBox(boxes, request.id);
-                if (!item || !box) return result;
-                var measured = measureAtWidth(box, request.width);
-                if (!measured) return result;
-                item.measurement = measured;
+        var slider = host.getAttribute('data-mode') === 'slider';
+        var actionSelector = slider ? SLIDER_ACTION_SELECTOR : TILE_ACTION_SELECTOR;
+        var actions = Array.prototype.filter.call(host.querySelectorAll(actionSelector), measurable);
+        var boxes = host.querySelectorAll(infoBoxSelector(host));
+        var actionItems = input.items.filter(function (item) { return item.id.indexOf('action-') === 0; });
+        var boxItems = input.items.filter(function (item) { return item.id.indexOf('action-') !== 0; });
+        var gap = input.gap;
+        function fitItems(items, obstacles) {
+            if (!items.length) return { status: 'ok', placements: [], trace: [], reason: 'no-items' };
+            var measuredRequests = new Set();
+            var layoutInput = { stage: input.stage, visibleRect: input.visibleRect, obstacles: obstacles, items: items, gap: gap };
+            for (var pass = 0; pass < 8; pass++) {
+                var result = engine.computeLayout(layoutInput);
+                if (result.status !== 'needs-measurement' || !result.unresolvedMeasurements.length) return result;
+                for (var i = 0; i < result.unresolvedMeasurements.length; i++) {
+                    var request = result.unresolvedMeasurements[i];
+                    var key = request.id + ':' + request.width;
+                    if (measuredRequests.has(key)) return { status: 'unfit', placements: [], reason: 'measurement-cycle', unresolvedMeasurements: [] };
+                    measuredRequests.add(key);
+                    var item = items.find(function (entry) { return entry.id === request.id; });
+                    var box = item && findBox(boxes, request.id);
+                    if (!item || !box) return result;
+                    var measured = measureAtWidth(box, request.width, item.measurement.width);
+                    if (!measured) return result;
+                    item.measurement = measured;
+                }
             }
+            return { status: 'unfit', placements: [], reason: 'measurement-limit', unresolvedMeasurements: [] };
         }
-        return { status: 'unfit', placements: [], reason: 'measurement-limit', unresolvedMeasurements: [] };
+
+        // Search controls and information together. If a preferred control row
+        // blocks text, bounded backtracking can try another control placement
+        // before declaring the complete layout unfit.
+        var combinedResult = fitItems(actionItems.concat(boxItems), input.obstacles);
+        if (combinedResult.status === 'ok') return combinedResult;
+
+        // Text may be physically too large for this surface. Keep its authored
+        // CSS fallback and move controls only when their new positions avoid it.
+        if (actionItems.length) {
+            var currentBoxRects = boxItems.map(function (item) { return findBox(boxes, item.id); })
+                .filter(measurable).map(rect);
+            var safeActionResult = fitItems(actionItems, input.obstacles.concat(currentBoxRects));
+            if (safeActionResult.status === 'ok') return { status: 'ok', placements: safeActionResult.placements,
+                trace: safeActionResult.trace || [], reason: 'actions-placed-text-unfit', unresolvedMeasurements: [] };
+        }
+
+        // If controls cannot all move safely, retain their authored positions as
+        // obstacles and still allow an independent text layout when it can fit.
+        var actionBounds = actions.map(rect);
+        var textResult = fitItems(boxItems, input.obstacles.concat(actionBounds));
+        return textResult.status === 'ok' ? textResult : combinedResult;
     }
 
     /** Apply a complete plan atomically; return a function restoring authored styles. */
     function apply(host, result) {
         if (!host || !result || result.status !== 'ok' || !Array.isArray(result.placements)) return null;
-        var boxes = host.querySelectorAll(':scope > .jzsa-info-stack-top > .jzsa-info-box, :scope > .jzsa-info-stack-bottom > .jzsa-info-box');
+        var slider = host.getAttribute('data-mode') === 'slider';
+        var actionSelector = slider ? SLIDER_ACTION_SELECTOR : TILE_ACTION_SELECTOR;
+        var actions = Array.prototype.filter.call(host.querySelectorAll(actionSelector), measurable);
+        var boxes = host.querySelectorAll(infoBoxSelector(host));
         var entries = [];
         for (var i = 0; i < result.placements.length; i++) {
             var placement = result.placements[i];
-            var box = findBox(boxes, placement.id);
+            var action = placement.id.indexOf('action-') === 0;
+            var box = action ? findAction(actions, placement.id) : findBox(boxes, placement.id);
             if (!box || !placement.rect || ![placement.rect.x, placement.rect.y, placement.rect.width, placement.rect.height].every(Number.isFinite) ||
                     placement.rect.width <= 0 || placement.rect.height <= 0) return null;
-            entries.push({ box: box, rect: placement.rect });
+            entries.push({ box: box, rect: placement.rect, action: action,
+                standalone: !action && box.parentElement === host });
         }
         var saved = [];
         var attributes = [];
@@ -190,6 +324,7 @@
         }
         var stacks = [];
         entries.forEach(function (entry) {
+            if (entry.action || entry.standalone) return;
             var stack = entry.box.parentElement;
             if (stacks.indexOf(stack) >= 0) return;
             stacks.push(stack);
@@ -218,6 +353,7 @@
         if (invalidStack) { restore(); return null; }
         entries.forEach(function (entry) {
             var box = entry.box;
+            if (entry.action || entry.standalone) return;
             var stack = box.parentElement;
             var m = metrics.get(stack);
             set(box, 'position', 'absolute');
@@ -233,6 +369,30 @@
                 set(box, property, '0px');
             });
             set(box, 'transform', 'none');
+        });
+        var hostBounds = rect(host);
+        var hostXScale = hostBounds.width / host.offsetWidth;
+        var hostYScale = hostBounds.height / host.offsetHeight;
+        if (!Number.isFinite(hostXScale) || hostXScale <= 0 || !Number.isFinite(hostYScale) || hostYScale <= 0) {
+            restore(); return null;
+        }
+        entries.forEach(function (entry) {
+            if (!entry.action && !entry.standalone) return;
+            var button = entry.box;
+            set(button, 'position', 'absolute');
+            set(button, 'box-sizing', 'border-box');
+            set(button, 'left', ((entry.rect.x - hostBounds.x) / hostXScale - host.clientLeft) + 'px');
+            set(button, 'top', ((entry.rect.y - hostBounds.y) / hostYScale - host.clientTop) + 'px');
+            set(button, 'right', 'auto');
+            set(button, 'bottom', 'auto');
+            set(button, 'width', entry.rect.width / hostXScale + 'px');
+            if (entry.action) set(button, 'height', entry.rect.height / hostYScale + 'px');
+            else set(button, 'max-width', 'none');
+            ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'].forEach(function (property) {
+                set(button, property, '0px');
+            });
+            set(button, 'transform', 'none');
+            set(button, 'translate', 'none');
         });
         // A theme's transforms or unsupported geometry must never yield a partial plan.
         var mismatch = entries.some(function (entry) {
