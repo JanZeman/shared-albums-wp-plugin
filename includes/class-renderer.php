@@ -64,11 +64,13 @@ class JZSA_Renderer {
 		// Gallery mode: plain thumbnail gallery, no Swiper structure
 		if ( isset( $config['mode'] ) && 'gallery' === $config['mode'] ) {
 			$html .= $this->build_thumbnail_gallery_container( $gallery_id, $config );
+			$html .= $this->render_progressive_layout_notice( $gallery_id, $config );
 			return $html . $this->render_album_more_link( $config, 'bottom' ) . $this->render_album_texts( $config, 'bottom' );
 		}
 
 		// Build Swiper gallery container
 		$html .= $this->build_gallery_container( $gallery_id, $config );
+		$html .= $this->render_progressive_layout_notice( $gallery_id, $config );
 
 		return $html . $this->render_album_more_link( $config, 'bottom' ) . $this->render_album_texts( $config, 'bottom' );
 	}
@@ -841,6 +843,34 @@ class JZSA_Renderer {
 			esc_url( $cache_url ),
 			esc_html__( 'Clear the album cache in Settings, Plugin Cache.', 'janzeman-shared-albums-for-google-photos' ),
 			esc_html__( 'Converting pays off twice. The videos play in every browser, and they become many times smaller, so they load much faster.', 'janzeman-shared-albums-for-google-photos' )
+		);
+	}
+
+	/**
+	 * Render an initially hidden notice for Progressive Layout Degradation.
+	 *
+	 * @param string $gallery_id Gallery ID used to associate the notice with its album.
+	 * @param array  $config     Gallery configuration.
+	 * @return string HTML or an empty string when the notice is not applicable.
+	 */
+	private function render_progressive_layout_notice( $gallery_id, $config ) {
+		$mode  = isset( $config['mode'] ) ? $config['mode'] : '';
+		$style = isset( $config['controls-style'] ) ? $config['controls-style'] : 'classic';
+
+		if ( ! in_array( $mode, array( 'slider', 'carousel', 'gallery' ), true )
+			|| ! in_array( $style, array( 'soft', 'circular', 'outline' ), true )
+			|| ! is_user_logged_in()
+			|| ! current_user_can( jzsa_get_admin_capability() ) ) {
+			return '';
+		}
+
+		return sprintf(
+			'<div id="jzsa-layout-warning-%1$s" class="jzsa-warning jzsa-layout-degradation-warning" role="status" aria-live="polite" hidden style="border: 1px solid #e3c58a; border-left: 4px solid #b7791f; border-radius: 8px; padding: 13px 12px; margin: 8px; background: #fffaf0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<p style="margin: 0; color: #6b4e12; font-size: 13px; line-height: 1.5;"><strong>%2$s</strong> %3$s</p>' .
+			'</div>',
+			esc_attr( $gallery_id ),
+			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
+			esc_html__( 'Some controls or photo information are hidden because the available space is too small. Increase the gallery or tile size, or show fewer columns, to make more room.', 'janzeman-shared-albums-for-google-photos' )
 		);
 	}
 

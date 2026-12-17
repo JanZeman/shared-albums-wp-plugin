@@ -49,6 +49,8 @@ export function buildRunSummary({
   interruptedBy = null,
 }) {
   const clean = recordedCases.filter(row => row.status === 'clean').length;
+  const degradedCases = recordedCases.filter(row => (row.degradations ?? []).length > 0).length;
+  const degradations = recordedCases.reduce((sum, row) => sum + (row.degradations ?? []).length, 0);
   const candidateCases = recordedCases.filter(row => row.status === 'issues').length;
   const caseErrors = recordedCases.filter(row => row.status === 'error').length;
   const findings = aggregateIssues(recordedCases);
@@ -74,6 +76,8 @@ export function buildRunSummary({
     missing: expectedCases - recordedCases.length,
     cases: recordedCases.length,
     clean,
+    degradedCases,
+    degradations,
     candidateCases,
     errors: runnerErrors + caseErrors,
     runnerErrors,

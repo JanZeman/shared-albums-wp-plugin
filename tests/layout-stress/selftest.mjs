@@ -101,33 +101,48 @@ test('stress levels are deterministic, nested, balanced and preserve viewer pari
 });
 test('run report distinguishes finding occurrences, affected cases and runner errors',()=>{
   const rows=[
-    {id:'a',group:'g1',status:'issues',issues:[{rule:'GEO-05',phase:'inline'},{rule:'GEO-05',phase:'lightbox'}]},
-    {id:'b',group:'g1',status:'issues',issues:[{rule:'GEO-05',phase:'inline'}]},
-    {id:'c',group:'g2',status:'clean',issues:[]},
-    {id:'d',group:'g2',status:'error',issues:[]},
+    {id:'a',group:'g1',status:'issues',issues:[{rule:'GEO-05',phase:'inline'},{rule:'GEO-05',phase:'lightbox'}],degradations:[]},
+    {id:'b',group:'g1',status:'issues',issues:[{rule:'GEO-05',phase:'inline'}],degradations:[]},
+    {id:'c',group:'g2',status:'clean',issues:[],degradations:[]},
+    {id:'d',group:'g2',status:'error',issues:[],degradations:[]},
   ];
   const findings=aggregateIssues(rows);
   assert.equal(findings.issueOccurrences,3);
   assert.equal(findings.scenariosWithFindings,2);
   assert.deepEqual(findings.byRule['GEO-05'],{occurrences:3,scenarios:2});
   const report=buildRunSummary({status:'complete',level:'smoke',startedAt:'start',finishedAt:'finish',elapsedMs:8000,
-    expectedCases:4,recordedCases:rows,plannedCases:rows,runnerErrors:0,coverage:{coveredTargetedPairs:4},metadata:{runnerVersion:3}});
+    expectedCases:4,recordedCases:rows,plannedCases:rows,runnerErrors:0,coverage:{coveredTargetedPairs:4},metadata:{runnerVersion:4}});
   assert.equal(report.casesPerSecond,0.5);
   assert.equal(report.candidateCases,2);
+  assert.equal(report.degradedCases,0);
+  assert.equal(report.degradations,0);
   assert.equal(report.errors,1);
   assert.equal(report.caseErrors,1);
   assert.equal(report.runnerErrors,0);
   assert.equal(report.groups.g1.expected,2);
   assert.equal(report.findings.byRule['GEO-05'].scenarios,2);
 });
+test('intentional PDL suppressions are reported separately from defects',()=>{
+  const rows=[{id:'degraded',group:'g',status:'degraded',issues:[],degradations:[
+    {phase:'inline-revealed',rule:'PDL-SUPPRESSED',role:'download',surface:'root'},
+    {phase:'inline-revealed',rule:'PDL-SUPPRESSED',role:'top',surface:'root'},
+  ]}];
+  const report=buildRunSummary({status:'complete',level:'smoke',startedAt:'start',finishedAt:'finish',elapsedMs:1000,
+    expectedCases:1,recordedCases:rows,plannedCases:rows,runnerErrors:0,coverage:{coveredTargetedPairs:0},metadata:{runnerVersion:4}});
+  assert.equal(report.clean,0);
+  assert.equal(report.degradedCases,1);
+  assert.equal(report.degradations,2);
+  assert.equal(report.candidateCases,0);
+  assert.equal(report.issues,0);
+});
 test('comparison rejects mismatched environments and inconsistent run summaries',()=>{
   const dir=mkdtempSync(join(tmpdir(),'jzsa-layout-compare-'));
   const runner=resolve('tests/layout-stress/run.mjs');
   const makeRun=(environment='same',summaryOverride={},reverseEnvironment=false)=>{
     const env=reverseEnvironment?{php:'same',wordpress:environment}:{wordpress:environment,php:'same'};
-    const header={type:'header',version:1,runnerVersion:3,level:'smoke',sourceManifestHash:'source',manifestHash:'manifest',commit:'commit',browser:'chromium',browserVersion:'1',expected:1,environment:env,runnerConfig:{caseIsolation:'one-page-and-context-per-case'}};
-    const row={type:'case',id:'case-1',status:'clean',issues:[],snapshots:[],case:{id:'case-1',group:'g',path:'inline'}};
-    const summary={type:'summary',schemaVersion:1,status:'complete',expected:1,recorded:1,cases:1,issues:0,errors:0,runnerErrors:0,caseErrors:0,clean:1,elapsedMs:1000,findings:{issueOccurrences:0,scenariosWithFindings:0,byRule:{},byPhase:{}},...summaryOverride};
+    const header={type:'header',version:1,runnerVersion:4,level:'smoke',sourceManifestHash:'source',manifestHash:'manifest',commit:'commit',browser:'chromium',browserVersion:'1',expected:1,environment:env,runnerConfig:{caseIsolation:'one-page-and-context-per-case'}};
+    const row={type:'case',id:'case-1',status:'clean',issues:[],degradations:[],snapshots:[],case:{id:'case-1',group:'g',path:'inline'}};
+    const summary={type:'summary',schemaVersion:1,status:'complete',expected:1,recorded:1,cases:1,issues:0,errors:0,runnerErrors:0,caseErrors:0,clean:1,degradedCases:0,degradations:0,elapsedMs:1000,findings:{issueOccurrences:0,scenariosWithFindings:0,byRule:{},byPhase:{}},...summaryOverride};
     return [header,row,summary].map(value=>JSON.stringify(value)).join('\n')+'\n';
   };
   const baseline=join(dir,'baseline.jsonl'),candidate=join(dir,'candidate.jsonl'),out=join(dir,'comparison.json');

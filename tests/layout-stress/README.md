@@ -35,9 +35,9 @@ groups. Full runs the complete manifest.
 
 Durations are estimates from completed runs on the current local setup; the
 summary records actual elapsed time and throughput. The runner reports selected
-and completed case counts, clean cases, cases with candidate findings, case
-errors and runner-level errors as separate counts, finding occurrences and
-affected scenarios by rule and phase, group
+and completed case counts, clean cases, intentionally degraded cases and
+suppressed elements separately from candidate findings, case errors and
+runner-level errors, finding occurrences and affected scenarios by rule and phase, group
 coverage, targeted pair coverage, and the environment and revision. Candidate
 findings are not automatically confirmed plugin defects.
 
@@ -112,8 +112,9 @@ independently; compare like for like. `--case ID` reproduces a single failure.
 are still saved. Shards keep matched direct/via-Lightbox Fullscreen cases
 together. Every run writes JSONL case records and a companion
 `*.summary.json`; `compare` writes per-run summary statistics and finding
-deltas. Runner version 3 deliberately rejects earlier-runner output because
-touch reveal and profile selection semantics changed.
+deltas. Runner version 4 deliberately rejects earlier-runner output because it
+separates intended PDL suppressions from defects. Run the same frozen manifest
+and browser environment on both revisions before comparing revised defect counts.
 
 Each case gets its own published fixture page and fresh browser context. The
 seeder reuses only pages marked as its own fixture, so repeating the same run
@@ -142,8 +143,12 @@ including album-wide arrows against visible tile content, and samples hit
 blocking at the centre of enabled controls. Nested icon/text/button parts of a
 single component are not counted as separate competitors. Offscreen/clipped
 carousel slides are not treated as active. Rest/revealed states are captured;
-up to three visible tiles are explicitly revealed. A missing expected control
-is reported separately to discourage hiding elements as a way to pass.
+up to three visible tiles are explicitly revealed. A control suppressed by the
+adapter's reversible Progressive Layout Degradation plan is recorded as an
+expected degradation, not as a layout defect. Remaining visible controls are
+still checked for collisions, clipping and actionability. The e2e suite also
+verifies that an authorized administrator sees the runtime warning and visitors
+receive no warning markup.
 
 In touch-capable contexts, reveal uses pointer movement so it does not tap a
 photo and accidentally open a viewer before the intended state is captured.

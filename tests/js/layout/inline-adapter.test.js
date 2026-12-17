@@ -26,6 +26,7 @@ function setRect(element, initial) {
 function fixture() {
     const host = document.createElement('div');
     host.className = 'jzsa-album';
+    host.id = 'gallery-test';
     host.setAttribute('data-mode', 'slider');
     host.setAttribute('data-jzsa-controls-style', 'outline');
     const primary = document.createElement('button');
@@ -45,6 +46,11 @@ function fixture() {
     title.style.cssText = 'position:absolute;top:10px;width:150px;height:24px;white-space:nowrap';
     stack.append(title);
     host.append(primary, secondary, stack);
+    const warning = document.createElement('div');
+    warning.id = 'jzsa-layout-warning-' + host.id;
+    warning.className = 'jzsa-layout-degradation-warning';
+    warning.hidden = true;
+    document.body.append(warning);
     document.body.append(host);
     setRect(host, { x: 0, y: 0, width: 70, height: 70 });
     setRect(primary, { x: 16, y: 10, width: 44, height: 44 });
@@ -57,8 +63,19 @@ function fixture() {
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('inline progressive layout adapter', () => {
-    test('applies the essential profile and restores styles, ARIA and keyboard state', () => {
+    test('does not show the administrator notice when a layout suppresses nothing', () => {
+        const { host } = fixture();
+        const warning = document.getElementById('jzsa-layout-warning-' + host.id);
+        const restore = adapter.apply(host, { status: 'ok', placements: [], hidden: [] });
+
+        expect(restore).toBeTypeOf('function');
+        expect(warning.hidden).toBe(true);
+        restore();
+    });
+
+    test('applies the essential profile, warns administrators and restores authored state', () => {
         const { host, primary, secondary, title } = fixture();
+        const warning = document.getElementById('jzsa-layout-warning-' + host.id);
         const before = [primary, secondary, title].map((element) => ({
             style: element.getAttribute('style'), aria: element.getAttribute('aria-hidden'), tabIndex: element.getAttribute('tabindex')
         }));
@@ -67,6 +84,7 @@ describe('inline progressive layout adapter', () => {
 
         const restore = adapter.apply(host, plan);
         expect(restore).toBeTypeOf('function');
+        expect(warning.hidden).toBe(false);
         expect(getComputedStyle(primary).display).not.toBe('none');
         expect(getComputedStyle(secondary).display).toBe('none');
         expect(secondary.getAttribute('aria-hidden')).toBe('true');
@@ -75,9 +93,35 @@ describe('inline progressive layout adapter', () => {
         expect(title.getAttribute('aria-hidden')).toBe('true');
 
         restore();
+        expect(warning.hidden).toBe(true);
         expect([primary, secondary, title].map((element) => ({
             style: element.getAttribute('style'), aria: element.getAttribute('aria-hidden'), tabIndex: element.getAttribute('tabindex')
         }))).toEqual(before);
+    });
+
+    test('keeps the album warning visible until every degraded carousel tile is restored', () => {
+        const { host } = fixture();
+        const warning = document.getElementById('jzsa-layout-warning-' + host.id);
+        const tiles = [0, 1].map(() => {
+            const tile = document.createElement('div');
+            tile.className = 'swiper-slide';
+            const action = document.createElement('button');
+            action.className = 'jzsa-gallery-thumb-download-btn';
+            action.style.cssText = 'position:absolute;top:10px;right:10px;width:32px;height:32px';
+            tile.append(action);
+            host.append(tile);
+            setRect(tile, { x: 0, y: 0, width: 70, height: 70 });
+            setRect(action, { x: 16, y: 10, width: 32, height: 32 });
+            return tile;
+        });
+        const result = { status: 'ok', placements: [], hidden: ['action-0'] };
+        const restores = tiles.map((tile) => adapter.apply(tile, result));
+
+        expect(warning.hidden).toBe(false);
+        restores[0]();
+        expect(warning.hidden).toBe(false);
+        restores[1]();
+        expect(warning.hidden).toBe(true);
     });
 
     test('keeps a focused secondary control available rather than hiding it', () => {

@@ -7,6 +7,7 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
     var documents = new WeakMap();
+    var degradedSurfaces = new WeakMap();
     var CONTROL_SELECTOR = ':scope > .swiper-button-prev, :scope > .swiper-button-next, ' +
         ':scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, ' +
         ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, ' +
@@ -20,6 +21,25 @@
         ':scope > .jzsa-activity-tile';
     var TILE_ACTION_SELECTOR = ':scope > .jzsa-gallery-thumb-fs-btn, :scope > .jzsa-gallery-thumb-link-btn, ' +
         ':scope > .jzsa-gallery-thumb-download-btn, :scope > .jzsa-carousel-slide-overlay-btn';
+
+    /** Keep one admin-only warning in sync with all currently degraded surfaces. */
+    function setDegradationState(host, hidden) {
+        if (!host) return;
+        var album = host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album');
+        if (!album || !album.id) return;
+        var notice = album.ownerDocument.getElementById('jzsa-layout-warning-' + album.id);
+        if (!notice) return;
+
+        var surfaces = degradedSurfaces.get(album);
+        if (!surfaces) {
+            surfaces = new Set();
+            degradedSurfaces.set(album, surfaces);
+        }
+        if (hidden && hidden.length) surfaces.add(host);
+        else surfaces.delete(host);
+
+        notice.hidden = surfaces.size === 0;
+    }
 
     function rect(element) {
         var r = element.getBoundingClientRect();
@@ -512,7 +532,11 @@
                 Math.abs(actual.width - entry.rect.width) > 1 || Math.abs(actual.height - entry.rect.height) > 1;
         });
         if (mismatch) { restore(); return null; }
-        return restore;
+        setDegradationState(host, Array.isArray(result.hidden) ? result.hidden : []);
+        return function (preserveWarningState) {
+            restore();
+            if (false !== preserveWarningState) setDegradationState(host, []);
+        };
     }
 
     // Swipers can be removed by page builders without receiving destroy().
@@ -559,10 +583,15 @@
         function refresh() {
             frame = null;
             if (disposed) return;
-            if (restore) { restore(); restore = null; }
+            if (restore) { restore(false); restore = null; }
             if (!host.isConnected) return;
             var result = plan(host, engine, allowViewer);
-            if (result && result.status === 'ok') restore = apply(host, result);
+            if (result && result.status === 'ok') {
+                restore = apply(host, result);
+                if (!restore) setDegradationState(host, []);
+            } else {
+                setDegradationState(host, []);
+            }
         }
         function schedule() {
             if (!disposed && frame === null) frame = view.requestAnimationFrame(refresh);
@@ -584,6 +613,7 @@
             view.removeEventListener('resize', schedule);
             if (restore) restore();
             restore = null;
+            setDegradationState(host, []);
             untrack();
         }
         untrack = trackAttachment(host, dispose);
@@ -613,6 +643,7 @@
                 if (intersection) intersection.unobserve(tile);
                 known.delete(tile);
                 visible.delete(tile);
+                setDegradationState(tile, []);
             });
             current.forEach(function (tile) {
                 if (known.has(tile)) return;
@@ -622,8 +653,9 @@
             });
         }
         function clear() {
-            restores.forEach(function (restore) { restore(); });
+            restores.forEach(function (restore) { restore(false); });
             restores.clear();
+            known.forEach(function (tile) { setDegradationState(tile, []); });
         }
         function refresh() {
             frame = null;
@@ -636,9 +668,13 @@
                 if (r.x >= viewport.right || r.y >= viewport.bottom || r.x + r.width <= viewport.x ||
                         r.y + r.height <= viewport.y) return;
                 var result = plan(tile, engine);
-                if (!result || result.status !== 'ok') return;
+                if (!result || result.status !== 'ok') {
+                    setDegradationState(tile, []);
+                    return;
+                }
                 var restore = apply(tile, result);
                 if (restore) restores.set(tile, restore);
+                else setDegradationState(tile, []);
             });
         }
         function schedule() {

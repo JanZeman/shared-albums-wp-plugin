@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { gotoFixture } from './support/navigation';
+import { loginAsAdmin } from './support/auth';
 
 test('the gated inline controller restores CSS when a viewer opens', async ({ page }) => {
     await page.addInitScript(() => { (window as any).__JZSA_LAYOUT_ENGINE_TEST__ = true; });
@@ -25,6 +26,22 @@ test('the gated inline controller restores CSS when a viewer opens', async ({ pa
         (window as any).jQuery(el).trigger('jzsa:fullscreen-state');
     });
     await expect.poll(() => box.evaluate((el: HTMLElement) => el.style.position)).toBe('');
+});
+
+test('progressive degradation warns the authorized admin and sends no warning to visitors', async ({ page }) => {
+    await loginAsAdmin(page);
+    await gotoFixture(page, '/?pagename=layout-degradation-fixture');
+
+    const album = page.locator('.jzsa-album').first();
+    await expect(album).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+    const warning = page.locator('.jzsa-layout-degradation-warning');
+    await expect(warning).toHaveCount(1);
+    await expect(warning).toBeVisible({ timeout: 10_000 });
+    await expect(warning).toContainText('Some controls or photo information are hidden');
+
+    await page.context().clearCookies();
+    await gotoFixture(page, '/?pagename=layout-degradation-fixture');
+    await expect(page.locator('.jzsa-layout-degradation-warning')).toHaveCount(0);
 });
 
 test('the production engine accepts measured geometry from a real album', async ({ page }) => {

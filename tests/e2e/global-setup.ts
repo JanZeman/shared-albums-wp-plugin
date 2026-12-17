@@ -89,6 +89,12 @@ const FIXTURES: FixtureSpec[] = [
         description: '4 albums (navigation/feature tests)',
     },
     {
+        slug: 'layout-degradation-fixture',
+        selector: 'class="jzsa-album',
+        expectedMin: 1,
+        description: '1 tiny modern slider (progressive degradation warning test)',
+    },
+    {
         slug: 'viewer-fixture',
         selector: 'class="jzsa-album',
         expectedMin: 8,

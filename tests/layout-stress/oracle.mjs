@@ -44,12 +44,19 @@ export function collect(root) {
   const selected=new Map();
   for(const [role,selector] of candidates) for(const node of root.querySelectorAll(selector)) if(!selected.has(node)) selected.set(node,role);
   const tileNodes=[...root.querySelectorAll('.jzsa-gallery-item,.swiper-slide')];
-  const active=[];const counts=new Map();
+  const active=[];const suppressed=[];const counts=new Map();
   for(const [el,role] of selected) {
     const album=el.closest('.jzsa-album');
     if(album && album!==root && !root.matches('.jzsa-gallery-wrapper')) continue;
     if(role==='counter' && (el.querySelector('.jzsa-info-box') || !el.textContent.trim())) continue;
     if(['info','top','top-secondary','bottom'].includes(role) && !el.textContent.trim() && !el.querySelector('a,button,svg,.jzsa-info-icon')) continue;
+    const style=getComputedStyle(el);
+    if(el.getAttribute('aria-hidden')==='true'&&style.display==='none'&&
+        el.style.getPropertyValue('display')==='none'&&el.style.getPropertyPriority('display')==='important'){
+      const tile=el.closest('.jzsa-gallery-item,.swiper-slide');
+      suppressed.push({role,surface:tile&&root.getAttribute('data-mode')!=='slider'?'tile-'+tileNodes.indexOf(tile):'root'});
+      continue;
+    }
     let visible=true;
     for(let n=el;n && n.nodeType===1;n=n.parentElement) {
       const s=getComputedStyle(n);
@@ -92,5 +99,5 @@ export function collect(root) {
     active.push({el,id,role,rect:clipped,raw:bounds,hitBlocked,clipped:badClip});
   }
   const ids=new Map(active.map(a=>[a.el,a.id]));
-  return {root:rootRect,mode:root.getAttribute('data-mode'),presentation:document.fullscreenElement?'native-fullscreen':root.classList.contains('jzsa-pseudo-fullscreen')?'pseudo-fullscreen':root.classList.contains('jzsa-lightbox-active')?'lightbox':'inline',items:active.map(({el,hitBlocked,...a})=>({...a,hitBlocked:ids.get(hitBlocked)||null,related:active.filter(b=>b.el!==el&&(el.contains(b.el)||b.el.contains(el))).map(b=>b.id)}))};
+  return {root:rootRect,mode:root.getAttribute('data-mode'),presentation:document.fullscreenElement?'native-fullscreen':root.classList.contains('jzsa-pseudo-fullscreen')?'pseudo-fullscreen':root.classList.contains('jzsa-lightbox-active')?'lightbox':'inline',items:active.map(({el,hitBlocked,...a})=>({...a,hitBlocked:ids.get(hitBlocked)||null,related:active.filter(b=>b.el!==el&&(el.contains(b.el)||b.el.contains(el))).map(b=>b.id)})),suppressed};
 }

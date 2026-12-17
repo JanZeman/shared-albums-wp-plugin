@@ -97,6 +97,50 @@ class RendererWarningsTest extends TestCase {
 	}
 
 	// -------------------------------------------------------------------------
+	// Progressive layout degradation notice
+	// -------------------------------------------------------------------------
+
+	public function test_progressive_layout_notice_placeholder_is_rendered_for_privileged_users(): void {
+		$GLOBALS['jzsa_test_is_user_logged_in'] = true;
+		$GLOBALS['jzsa_test_current_user_can']  = true;
+
+		$html = $this->render( array( 'mode' => 'slider', 'controls-style' => 'outline' ) );
+
+		$this->assertStringContainsString( 'jzsa-layout-degradation-warning', $html );
+		$this->assertStringContainsString( 'id="jzsa-layout-warning-', $html );
+		$this->assertStringContainsString( 'aria-live="polite"', $html );
+		$this->assertStringContainsString( 'Some controls or photo information are hidden', $html );
+		$this->assertStringContainsString( ' hidden ', $html );
+	}
+
+	public function test_progressive_layout_notice_markup_is_not_sent_to_visitors(): void {
+		$GLOBALS['jzsa_test_is_user_logged_in'] = false;
+		$GLOBALS['jzsa_test_current_user_can']  = true;
+
+		$html = $this->render( array( 'mode' => 'slider', 'controls-style' => 'outline' ) );
+
+		$this->assertStringNotContainsString( 'jzsa-layout-degradation-warning', $html );
+	}
+
+	public function test_progressive_layout_notice_is_not_rendered_without_the_configured_capability(): void {
+		$GLOBALS['jzsa_test_is_user_logged_in'] = true;
+		$GLOBALS['jzsa_test_current_user_can']  = false;
+
+		$html = $this->render( array( 'mode' => 'slider', 'controls-style' => 'outline' ) );
+
+		$this->assertStringNotContainsString( 'jzsa-layout-degradation-warning', $html );
+	}
+
+	public function test_progressive_layout_notice_is_not_rendered_for_classic_controls(): void {
+		$GLOBALS['jzsa_test_is_user_logged_in'] = true;
+		$GLOBALS['jzsa_test_current_user_can']  = true;
+
+		$html = $this->render( array( 'mode' => 'slider', 'controls-style' => 'classic' ) );
+
+		$this->assertStringNotContainsString( 'jzsa-layout-degradation-warning', $html );
+	}
+
+	// -------------------------------------------------------------------------
 	// Unknown parameter notice
 	// -------------------------------------------------------------------------
 

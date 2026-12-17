@@ -69,7 +69,7 @@ async function run() {
   let browser=null;
   const manifestHash=digest(JSON.stringify({version:VERSION,sourceManifestHash,level,shard,wanted,pilot:args.includes('--pilot'),caseIds:cases.map(testCase=>testCase.id)}));
   const startedMonotonicMs=Number(startedMonotonic)/1e6;
-  const header={type:'header',version:VERSION,runnerVersion:3,level,sourceManifestHash,manifestHash,startedAt,commit,browser:browserName,shard,expected:cases.length,runToken,environment:fixture.environment,runnerConfig:{caseIsolation:'one-page-and-context-per-case',actionTimeoutMs:10000,initializationTimeoutMs:10000,geometryTolerance:0.75,touchReveal:'pointer-move',touchActivation:'touchscreen-tap'}};
+  const header={type:'header',version:VERSION,runnerVersion:4,level,sourceManifestHash,manifestHash,startedAt,commit,browser:browserName,shard,expected:cases.length,runToken,environment:fixture.environment,runnerConfig:{caseIsolation:'one-page-and-context-per-case',actionTimeoutMs:10000,geometryTolerance:0.75,touchReveal:'pointer-move',touchActivation:'touchscreen-tap',progressiveDegradation:'separate-expected-suppressions'}};
   write(out,'');
   const record=row=>appendFileSync(out,JSON.stringify(row)+'\n');
   const summary={cases:0,issues:0,errors:0,clean:0};
@@ -86,7 +86,7 @@ async function run() {
       if(interruptedBy)break;
       const batch=batches[index],c=batch.cases[0], [width,height]=c.screen, touch=c.pointer==='touch';
       const context=await browser.newContext({viewport:{width,height},hasTouch:touch,deviceScaleFactor:1,locale:'en-US',reducedMotion:'reduce'});
-      const row={type:'case',id:c.id,group:c.group,case:c,status:'clean',issues:[],snapshots:[]};
+      const row={type:'case',id:c.id,group:c.group,case:c,status:'clean',issues:[],degradations:[],snapshots:[]};
       let page=null,stage='context';
       try {
         // A fresh page and context per case prevent galleries, storage, and
@@ -168,7 +168,7 @@ async function run() {
           }
         }
       }catch(error){row.status='error';row.errorStage=stage;row.error=String(error);}
-      if(row.status!=='error')row.status=row.issues.length?'issues':'clean';
+      if(row.status!=='error')row.status=row.issues.length?'issues':row.degradations.length?'degraded':'clean';
       if(row.status!=='clean'&&screenshots<maxScreens&&page){mkdirSync(screenshotDir,{recursive:true});const file=resolve(screenshotDir,`${c.id}.png`);try{await page.screenshot({path:file,timeout:10000});row.screenshot=file;screenshots++;}catch{}}
       try{await context.close();}catch(error){row.status='error';row.errorStage='cleanup';row.error=String(error);}
       record(row);summary.cases++;summary.issues+=row.issues.length;if(row.status==='error')summary.errors++;if(row.status==='clean')summary.clean++;
@@ -270,10 +270,11 @@ async function capture(page,root,phase,row){
   await settle(page);const snapshot=await root.evaluate(collect);
   if(snapshot.root.right<=snapshot.root.left||snapshot.root.bottom<=snapshot.root.top){row.issues.push({phase,rule:'ZERO-SIZE-ROOT'});row.snapshots.push({phase,...snapshot});return;}
   const roles=new Set(snapshot.items.map(x=>x.role));
+  const suppressedRoles=new Set((snapshot.suppressed??[]).map(x=>x.role));
+  for(const item of snapshot.suppressed??[])row.degradations.push({phase,rule:'PDL-SUPPRESSED',role:item.role,surface:item.surface});
   if(phase==='lightbox'&&!roles.has('close'))row.issues.push({phase,rule:'VIEW-02-MISSING-CLOSE'});
-  // Guard against a false 'improvement' caused by simply hiding controls.
-  // Missing observations are candidates for review, not proof of a defect;
-  // Classic, compact layouts and conditional controls may have legitimate rules.
+  // PDL suppression is an expected outcome. Keep it separate from defects, and
+  // report a missing expected control only if it was not hidden by the adapter.
   const c=row.case, viewer=['lightbox','fullscreen'].includes(phase);
   if(phase==='inline-revealed'&&c.mode==='slider'||viewer){
     const expected=[];
@@ -287,7 +288,7 @@ async function capture(page,root,phase,row){
     if(c.boxes&4)expected.push(['bottom','counter']);
     if(phase==='inline-revealed'&&['lightbox','both'].includes(c.expand))expected.push(['lightbox']);
     if(phase==='inline-revealed'&&['fullscreen','both'].includes(c.expand))expected.push(['fullscreen']);
-    for(const alternatives of expected)if(!alternatives.some(r=>roles.has(r)))row.issues.push({phase,rule:'EXPECTED-NOT-OBSERVED',a:alternatives.join('|')});
+    for(const alternatives of expected)if(!alternatives.some(r=>roles.has(r))&&!alternatives.some(r=>suppressedRoles.has(r)))row.issues.push({phase,rule:'EXPECTED-NOT-OBSERVED',a:alternatives.join('|')});
   }
   const issues=inspect(snapshot).map(i=>({phase,...i}));row.issues.push(...issues);
   // Store geometry for every phase; compare normalized positions, not screenshots.
@@ -303,12 +304,14 @@ function readRun(file){
   if(new Set(cases.map(c=>c.id)).size!==cases.length)throw Error(`Duplicate IDs: ${file}`);
   if(header.expected!==cases.length||summary.cases!==cases.length)throw Error(`Incomplete case coverage: ${file}`);
   if(!header.environment||!header.runnerConfig||!header.browserVersion||!header.commit)throw Error(`Missing comparison environment metadata: ${file}`);
-  if(cases.some(c=>!c.id||!['clean','issues','error'].includes(c.status)||!Array.isArray(c.issues)||!Array.isArray(c.snapshots)))throw Error(`Malformed case record: ${file}`);
+  if(cases.some(c=>!c.id||!['clean','degraded','issues','error'].includes(c.status)||!Array.isArray(c.issues)||!Array.isArray(c.degradations??[])||!Array.isArray(c.snapshots)))throw Error(`Malformed case record: ${file}`);
   const errorCount=cases.filter(c=>c.status==='error').length,cleanCount=cases.filter(c=>c.status==='clean').length;
   const issueCount=cases.reduce((sum,c)=>sum+c.issues.length,0);
+  const degradedCaseCount=cases.filter(c=>(c.degradations??[]).length>0).length;
+  const degradationCount=cases.reduce((sum,c)=>sum+(c.degradations??[]).length,0);
   if(summary.caseErrors!==errorCount||summary.errors!==summary.runnerErrors+errorCount||
-      summary.clean!==cleanCount||summary.issues!==issueCount)throw Error(`Run summary does not match case records: ${file}`);
-  if(cases.some(c=>c.status==='clean'&&c.issues.length||c.status==='issues'&&!c.issues.length))throw Error(`Case status does not match findings: ${file}`);
+      summary.clean!==cleanCount||summary.issues!==issueCount||summary.degradedCases!==degradedCaseCount||summary.degradations!==degradationCount)throw Error(`Run summary does not match case records: ${file}`);
+  if(cases.some(c=>c.status==='clean'&&(c.issues.length||(c.degradations??[]).length)||c.status==='degraded'&&(!(c.degradations??[]).length||c.issues.length)||c.status==='issues'&&!c.issues.length))throw Error(`Case status does not match findings or degradation: ${file}`);
   return {header,summary,cases:new Map(cases.map(c=>[c.id,c]))};
 }
 function compare(){
@@ -322,14 +325,14 @@ function compare(){
   const runStats=run=>({
     level:run.header.level,commit:run.header.commit,elapsedMs:run.summary.elapsedMs,
     casesPerSecond:run.summary.casesPerSecond,expected:run.summary.expected,recorded:run.summary.recorded,
-    missing:run.summary.missing,clean:run.summary.clean,candidateCases:run.summary.candidateCases,
+    missing:run.summary.missing,clean:run.summary.clean,degradedCases:run.summary.degradedCases,degradations:run.summary.degradations,candidateCases:run.summary.candidateCases,
     candidateScenarios:run.summary.findings?.scenariosWithFindings??null,
     issueOccurrences:run.summary.findings?.issueOccurrences??run.summary.issues,
     runnerErrors:run.summary.runnerErrors,caseErrors:run.summary.caseErrors,
     groups:run.summary.groups,coverage:run.summary.coverage,
     findingsByRule:run.summary.findings?.byRule??{},
   });
-  const result={baseline:a.header.commit,candidate:b.header.commit,level:a.header.level,total:a.cases.size,comparable:0,baselineClean:0,candidateClean:0,baselineErrors:0,candidateErrors:0,improved:[],regressed:[],unchanged:0,notComparable:[],runs:{baseline:runStats(a),candidate:runStats(b)},findingsByRule:{},geometry:{comparedCases:0,changedCases:0,changedElements:0,maxDelta:0,details:[]}};
+  const result={baseline:a.header.commit,candidate:b.header.commit,level:a.header.level,total:a.cases.size,comparable:0,baselineClean:0,candidateClean:0,baselineDegradedCases:a.summary.degradedCases,candidateDegradedCases:b.summary.degradedCases,baselineDegradations:a.summary.degradations,candidateDegradations:b.summary.degradations,degradationChanges:[],baselineErrors:0,candidateErrors:0,improved:[],regressed:[],unchanged:0,notComparable:[],runs:{baseline:runStats(a),candidate:runStats(b)},findingsByRule:{},geometry:{comparedCases:0,changedCases:0,changedElements:0,maxDelta:0,details:[]}};
   const rules=new Set([...Object.keys(a.summary.findings?.byRule??{}),...Object.keys(b.summary.findings?.byRule??{})]);
   for(const rule of rules){
     const old=a.summary.findings?.byRule?.[rule]??{occurrences:0,scenarios:0};
@@ -344,6 +347,10 @@ function compare(){
     const geometry=compareGeometry(x,y);if(x.snapshots?.length&&y.snapshots?.length)result.geometry.comparedCases++;
     if(geometry.changed){result.geometry.changedCases++;result.geometry.changedElements+=geometry.changedElements;result.geometry.maxDelta=Math.max(result.geometry.maxDelta,geometry.maxDelta);if(result.geometry.details.length<100)result.geometry.details.push({id,changes:geometry.changes});}
     const old=new Set(x.issues.map(sig)),next=new Set(y.issues.map(sig));const fixed=[...old].filter(k=>!next.has(k)),added=[...next].filter(k=>!old.has(k));
+    const degradationSig=d=>canonical([d.phase,d.rule,d.role,d.surface]);
+    const oldDegradations=new Set((x.degradations??[]).map(degradationSig)),newDegradations=new Set((y.degradations??[]).map(degradationSig));
+    const removedDegradations=[...oldDegradations].filter(k=>!newDegradations.has(k)),addedDegradations=[...newDegradations].filter(k=>!oldDegradations.has(k));
+    if(removedDegradations.length||addedDegradations.length)result.degradationChanges.push({id,removed:removedDegradations,added:addedDegradations});
     if(fixed.length)result.improved.push({id,fixed});if(added.length)result.regressed.push({id,added});if(!fixed.length&&!added.length)result.unchanged++;
   }
   const out=option('out','layout-stress-comparison.json');write(out,JSON.stringify(result,null,2));

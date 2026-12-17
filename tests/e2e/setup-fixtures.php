@@ -293,6 +293,10 @@ $pages = array(
 			)
 		),
 	),
+	'layout-degradation-fixture' => array(
+		'title'   => 'Layout Degradation Fixture',
+		'content' => '[jzsa-album link="' . $album_link . '" mode="slider" controls-style="outline" viewer="both" width="70" height="70" show-navigation="true" info-top="Album title" info-bottom="{item} / {items}"]',
+	),
 	'video-fixture'     => array(
 		'title'   => 'Video Fixture',
 		'content' => implode(
