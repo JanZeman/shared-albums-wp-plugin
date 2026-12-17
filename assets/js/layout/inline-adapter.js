@@ -24,7 +24,7 @@
         ':scope > .jzsa-gallery-thumb-download-btn, :scope > .jzsa-carousel-slide-overlay-btn';
 
     /** Keep one admin-only warning in sync with all currently degraded surfaces. */
-    function setDegradationState(host, hidden) {
+    function setDegradationState(host, hidden, surface) {
         if (!host) return;
         var album = host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album');
         if (!album || !album.id) return;
@@ -36,15 +36,27 @@
             surfaces = new Set();
             degradedSurfaces.set(album, surfaces);
         }
-        if (hidden && hidden.length) surfaces.add(host);
-        else surfaces.delete(host);
+        var key = surface || host;
+        if (hidden && hidden.length) surfaces.add(key);
+        else surfaces.delete(key);
 
         notice.hidden = surfaces.size === 0;
+    }
+
+    /** Track a non-control layout degradation (for example, a mosaic hidden to preserve the album). */
+    function setExternalDegradation(album, surface, active) {
+        if (!album || !surface) return;
+        setDegradationState(album, active ? ['layout'] : [], surface);
     }
 
     function rect(element) {
         var r = element.getBoundingClientRect();
         return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }
+
+    function isSliderControlHost(host) {
+        return host.getAttribute('data-mode') === 'slider' ||
+            (host.classList.contains('jzsa-album') && host.getAttribute('data-mode') === 'carousel');
     }
 
     function measurable(element) {
@@ -183,7 +195,7 @@
 
     function snapshot(host, allowViewer) {
         if (!host) return null;
-        var slider = host.getAttribute('data-mode') === 'slider';
+        var slider = isSliderControlHost(host);
         var carouselRoot = host.classList.contains('jzsa-album') && host.getAttribute('data-mode') === 'carousel';
         var galleryTile = host.classList.contains('jzsa-gallery-item');
         var carouselTile = host.classList.contains('swiper-slide');
@@ -209,8 +221,16 @@
         var obstacles = Array.prototype.filter.call(host.querySelectorAll(slider ? CONTROL_SELECTOR : TILE_CONTROL_SELECTOR), function (element) {
             return measurable(element) && !movable.has(element);
         }).map(rect);
-        if (carouselTile) {
-            obstacles = obstacles.concat(Array.prototype.filter.call(album.querySelectorAll(CONTROL_SELECTOR), measurable).map(rect));
+        if (galleryTile || carouselTile) {
+            // Some galleries place their shared controls beside the album under
+            // the shell. They still occupy pixels on every tile's surface.
+            var sharedControlsScope = album.closest('.jzsa-gallery-wrapper, .jzsa-gallery-shell') || album;
+            var sharedControlSelector = carouselTile ? CONTROL_SELECTOR : '.swiper-button-prev, .swiper-button-next';
+            obstacles = obstacles.concat(Array.prototype.filter.call(
+                sharedControlsScope.querySelectorAll(sharedControlSelector), function (element) {
+                    return !host.contains(element) && measurable(element);
+                }
+            ).map(rect));
         }
         if (viewer) {
             var wrapper = album.closest('.jzsa-gallery-wrapper');
@@ -289,7 +309,7 @@
     function plan(host, engine, allowViewer) {
         var input = snapshot(host, allowViewer);
         if (!input || !engine || typeof engine.computeLayout !== 'function') return null;
-        var slider = host.getAttribute('data-mode') === 'slider';
+        var slider = isSliderControlHost(host);
         var actionSelector = slider ? SLIDER_ACTION_SELECTOR : TILE_ACTION_SELECTOR;
         var actions = Array.prototype.filter.call(host.querySelectorAll(actionSelector), measurable);
         var boxes = host.querySelectorAll(infoBoxSelector(host));
@@ -421,7 +441,7 @@
     /** Apply a complete plan atomically; return a function restoring authored styles. */
     function apply(host, result) {
         if (!host || !result || result.status !== 'ok' || !Array.isArray(result.placements)) return null;
-        var slider = host.getAttribute('data-mode') === 'slider';
+        var slider = isSliderControlHost(host);
         var actionSelector = slider ? SLIDER_ACTION_SELECTOR : TILE_ACTION_SELECTOR;
         var actions = Array.prototype.filter.call(host.querySelectorAll(actionSelector), measurable);
         var boxes = host.querySelectorAll(infoBoxSelector(host));
@@ -618,11 +638,26 @@
         var restore = null;
         var frame = null;
         var disposed = false;
+        var observedTargets = new Set();
+        var layoutTargetSelector = '.jzsa-info-box, .swiper-pagination, .swiper-button-prev, .swiper-button-next, ' +
+            '.swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link, .swiper-button-download, ' +
+            '.swiper-button-play-pause, .jzsa-lightbox-close, .swiper-slideshow-progress, .jzsa-activity-container, ' +
+            '.plyr__control--overlaid, .plyr__controls';
+        var observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
+        function observeLayoutTargets() {
+            if (!observer) return;
+            Array.prototype.forEach.call(host.querySelectorAll(layoutTargetSelector), function (element) {
+                if (observedTargets.has(element)) return;
+                observedTargets.add(element);
+                observer.observe(element);
+            });
+        }
         function refresh() {
             frame = null;
             if (disposed) return;
             if (restore) { restore(false); restore = null; }
             if (!host.isConnected) return;
+            observeLayoutTargets();
             var result = plan(host, engine, allowViewer);
             if (result && result.status === 'ok') {
                 restore = apply(host, result);
@@ -638,10 +673,15 @@
         function schedule() {
             if (!disposed && frame === null) frame = view.requestAnimationFrame(refresh);
         }
-        var observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
         if (observer) observer.observe(host);
         var stateObserver = typeof view.MutationObserver === 'function' ? new view.MutationObserver(schedule) : null;
         if (stateObserver) stateObserver.observe(host, { attributes: true, attributeFilter: ['class', 'data-jzsa-controls-style'] });
+        host.addEventListener('pointerenter', schedule);
+        host.addEventListener('pointerleave', schedule);
+        host.addEventListener('pointerup', schedule);
+        host.addEventListener('touchend', schedule);
+        host.addEventListener('focusin', schedule);
+        host.addEventListener('focusout', schedule);
         view.addEventListener('resize', schedule);
         if (host.ownerDocument.fonts && host.ownerDocument.fonts.ready) host.ownerDocument.fonts.ready.then(schedule);
         schedule();
@@ -651,7 +691,14 @@
             disposed = true;
             if (frame !== null) view.cancelAnimationFrame(frame);
             if (observer) observer.disconnect();
+            observedTargets.clear();
             if (stateObserver) stateObserver.disconnect();
+            host.removeEventListener('pointerenter', schedule);
+            host.removeEventListener('pointerleave', schedule);
+            host.removeEventListener('pointerup', schedule);
+            host.removeEventListener('touchend', schedule);
+            host.removeEventListener('focusin', schedule);
+            host.removeEventListener('focusout', schedule);
             view.removeEventListener('resize', schedule);
             if (restore) restore();
             restore = null;
@@ -748,8 +795,10 @@
         }
         if (mutation) mutation.observe(album, { childList: true, subtree: true });
         album.addEventListener('pointerover', markInteractedTile, true);
+        album.addEventListener('pointerup', schedule, true);
         album.addEventListener('focusin', markInteractedTile, true);
         album.addEventListener('touchstart', markInteractedTile, { capture: true, passive: true });
+        album.addEventListener('touchend', schedule, { capture: true, passive: true });
         view.addEventListener('resize', schedule);
         if (!intersection) view.addEventListener('scroll', schedule, true);
         if (album.ownerDocument.fonts && album.ownerDocument.fonts.ready) album.ownerDocument.fonts.ready.then(schedule);
@@ -767,8 +816,10 @@
             view.removeEventListener('resize', schedule);
             if (!intersection) view.removeEventListener('scroll', schedule, true);
             album.removeEventListener('pointerover', markInteractedTile, true);
+            album.removeEventListener('pointerup', schedule, true);
             album.removeEventListener('focusin', markInteractedTile, true);
             album.removeEventListener('touchstart', markInteractedTile, true);
+            album.removeEventListener('touchend', schedule, true);
             clear();
             known.clear();
             visible.clear();
@@ -779,5 +830,6 @@
     }
 
     return Object.freeze({ snapshot: snapshot, measureAtWidth: measureAtWidth, plan: plan, apply: apply,
+        setExternalDegradation: setExternalDegradation,
         createController: createController, createTileController: createTileController });
 }));

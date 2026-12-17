@@ -870,7 +870,7 @@ class JZSA_Renderer {
 			'</div>',
 			esc_attr( $gallery_id ),
 			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
-			esc_html__( 'Some controls or photo information are hidden because the available space is too small. Increase the gallery or tile size, or show fewer columns, to make more room.', 'janzeman-shared-albums-for-google-photos' )
+			esc_html__( 'Some controls, photo information, or mosaic thumbnails are hidden because the available space is too small. Increase the gallery or tile size, or show fewer columns, to make more room.', 'janzeman-shared-albums-for-google-photos' )
 		);
 	}
 

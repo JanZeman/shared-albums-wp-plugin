@@ -37,11 +37,32 @@ test('progressive degradation warns the authorized admin and sends no warning to
     const warning = page.locator('.jzsa-layout-degradation-warning');
     await expect(warning).toHaveCount(1);
     await expect(warning).toBeVisible({ timeout: 10_000 });
-    await expect(warning).toContainText('Some controls or photo information are hidden');
+    await expect(warning).toContainText('Some controls, photo information, or mosaic thumbnails are hidden');
 
     await page.context().clearCookies();
     await gotoFixture(page, '/?pagename=layout-degradation-fixture');
     await expect(page.locator('.jzsa-layout-degradation-warning')).toHaveCount(0);
+});
+
+test('a fullscreen mosaic that cannot fit is hidden and warned to administrators', async ({ page }) => {
+    await loginAsAdmin(page);
+    await gotoFixture(page, '/?pagename=random-fixture');
+
+    const album = page.locator('.jzsa-album').nth(5);
+    await album.scrollIntoViewIfNeeded();
+    await expect(album).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+    await album.evaluate((element) => {
+        element.style.setProperty('width', '384px', 'important');
+        element.style.setProperty('height', '100px', 'important');
+    });
+
+    await album.locator('.swiper-button-lightbox:not(.jzsa-gallery-thumb-fs-btn)')
+        .evaluate((button: HTMLElement) => button.click());
+
+    const viewer = page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
+    await expect(viewer).toBeVisible();
+    await expect(viewer.locator('.jzsa-fullscreen-mosaic')).toHaveClass(/jzsa-mosaic-pdl-hidden/);
+    await expect(page.locator('.jzsa-layout-degradation-warning')).toBeVisible();
 });
 
 test('the production engine accepts measured geometry from a real album', async ({ page }) => {

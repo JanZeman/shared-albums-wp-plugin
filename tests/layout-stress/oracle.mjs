@@ -39,7 +39,6 @@ export function collect(root) {
   const rect = r => ({left:r.left,top:r.top,right:r.right,bottom:r.bottom});
   const intersect = (a,b) => ({left:Math.max(a.left,b.left),top:Math.max(a.top,b.top),right:Math.min(a.right,b.right),bottom:Math.min(a.bottom,b.bottom)});
   const area = a => Math.max(0,a.right-a.left)*Math.max(0,a.bottom-a.top);
-  const viewport={left:0,top:0,right:innerWidth,bottom:innerHeight};
   const rootRect=rect(root.getBoundingClientRect());
   const selected=new Map();
   for(const [role,selector] of candidates) for(const node of root.querySelectorAll(selector)) if(!selected.has(node)) selected.set(node,role);
@@ -71,33 +70,52 @@ export function collect(root) {
     // separate visible surfaces; they are checked against global controls too.
     if(tile && root.getAttribute('data-mode')==='slider' && tile.matches('.swiper-slide:not(.swiper-slide-active)')) continue;
     const stage = tile && !root.matches('[data-mode="slider"]') ? rect(tile.getBoundingClientRect()) : rootRect;
-    const visibleStage=intersect(intersect(stage,rootRect),viewport);
-    if(area(visibleStage)<=1) continue;
-    const clipped=intersect(bounds,visibleStage);
+    // The browser viewport is only a window onto a scrollable page. A gallery
+    // control below the fold is not clipped by the layout; users can scroll to
+    // it. Measure the complete gallery/tile surface and use the viewport only
+    // for hit-testing controls that can currently receive a pointer event.
+    const layoutStage=intersect(stage,rootRect);
+    if(area(layoutStage)<=1) continue;
+    const clipped=intersect(bounds,layoutStage);
     if(area(clipped)<=1) continue;
     const surface=tile?'tile-'+tileNodes.indexOf(tile):'root';
     const key=surface+':'+role;const index=counts.get(key)||0;counts.set(key,index+1);
     const id=key+(index?':'+index:'');
     const control=!['info','top','top-secondary','bottom','counter','duration','progress','video-toolbar'].includes(role);
     const disabled=el.matches(':disabled,[aria-disabled="true"],.swiper-button-disabled')||getComputedStyle(el).pointerEvents==='none';
-    let hitBlocked=null;
+    let hitBlocked=null, blockedStyle=null;
     // Only classify a hit as blocked when another measured logical component
     // owns the centre point. Image/wrapper hits are separately reviewable, not
     // automatically called collisions. No forced clicks in this oracle.
     if(control&&!disabled) {
       const x=(clipped.left+clipped.right)/2,y=(clipped.top+clipped.bottom)/2;
-      const hit=document.elementFromPoint(x,y);
+      const inViewport=x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
+      const hit=inViewport?document.elementFromPoint(x,y):null;
       if(hit&&!el.contains(hit)&&hit!==el) {
         let owner=hit;while(owner&&!selected.has(owner)) owner=owner.parentElement;
-        if(owner&&owner!==el&&!owner.contains(el)&&!el.contains(owner)) hitBlocked=owner;
+        if(owner&&owner!==el&&!owner.contains(el)&&!el.contains(owner)) {
+          hitBlocked=owner;
+          const blocked=getComputedStyle(owner);
+          blockedStyle={tag:owner.tagName.toLowerCase(),className:typeof owner.className==='string'?owner.className:'',
+            pointerEvents:blocked.pointerEvents,opacity:blocked.opacity,zIndex:blocked.zIndex,position:blocked.position};
+        }
       }
     }
     // Don't flag a partly visible carousel slide (an intentional UX). A fully
     // visible tile/root, however, must not clip its active control by >1px.
-    const fullyVisible=area(visibleStage)>=area(stage)-1;
+    const fullyVisible=area(layoutStage)>=area(stage)-1;
     const badClip=control&&fullyVisible&&area(clipped)<area(bounds)-Math.max(1,(bounds.right-bounds.left)+(bounds.bottom-bounds.top));
-    active.push({el,id,role,rect:clipped,raw:bounds,hitBlocked,clipped:badClip});
+    const diagnosticStyle=(hitBlocked||badClip)?{display:style.display,visibility:style.visibility,pointerEvents:style.pointerEvents,
+      opacity:style.opacity,zIndex:style.zIndex,position:style.position,left:style.left,right:style.right,
+      top:style.top,bottom:style.bottom,translate:style.translate,transform:style.transform}:null;
+    active.push({el,id,role,rect:clipped,raw:bounds,hitBlocked,blockedStyle,diagnosticStyle,clipped:badClip,
+      className:typeof el.className==='string'?el.className:'',inlineStyle:el.getAttribute('style'),
+      parentChain:(badClip||hitBlocked)?[el.parentElement,el.parentElement?.parentElement,el.parentElement?.parentElement?.parentElement]
+        .filter(Boolean).map(parent=>{const s=getComputedStyle(parent),r=parent.getBoundingClientRect();return{tag:parent.tagName.toLowerCase(),className:typeof parent.className==='string'?parent.className:'',width:r.width,height:r.height,position:s.position,transform:s.transform,offsetLeft:parent.offsetLeft,offsetTop:parent.offsetTop}}):null,
+      offsetParent:(badClip||hitBlocked)&&el.offsetParent?{tag:el.offsetParent.tagName.toLowerCase(),className:typeof el.offsetParent.className==='string'?el.offsetParent.className:'',left:el.offsetLeft,top:el.offsetTop,width:el.offsetParent.getBoundingClientRect().width}:null});
   }
+  const outerMosaic=root.closest('.jzsa-gallery-wrapper')?.querySelector(':scope > .jzsa-mosaic.jzsa-mosaic-pdl-hidden');
+  if(outerMosaic) suppressed.push({role:'mosaic',surface:'root'});
   const ids=new Map(active.map(a=>[a.el,a.id]));
   return {root:rootRect,mode:root.getAttribute('data-mode'),presentation:document.fullscreenElement?'native-fullscreen':root.classList.contains('jzsa-pseudo-fullscreen')?'pseudo-fullscreen':root.classList.contains('jzsa-lightbox-active')?'lightbox':'inline',items:active.map(({el,hitBlocked,...a})=>({...a,hitBlocked:ids.get(hitBlocked)||null,related:active.filter(b=>b.el!==el&&(el.contains(b.el)||b.el.contains(el))).map(b=>b.id)})),suppressed};
 }

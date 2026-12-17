@@ -7902,6 +7902,34 @@
                 var MOSAIC_ARROW_LANE = 36;
                 var mosaicHasArrows = false;
 
+                function preserveMainAlbumSpace(mosaicExtent, vertical) {
+                    var wrapperEl = $mosaicContainer.parent()[0];
+                    if (!wrapperEl) return;
+                    var albumEl = $container[0];
+                    var viewerOpen = albumEl.classList.contains('jzsa-is-fullscreen') ||
+                        albumEl.classList.contains('jzsa-pseudo-fullscreen') ||
+                        albumEl.classList.contains('jzsa-lightbox-active') ||
+                        albumEl.ownerDocument.fullscreenElement === albumEl ||
+                        albumEl.ownerDocument.webkitFullscreenElement === albumEl;
+                    var hidden = false;
+                    if (!viewerOpen) {
+                        var wrapperRect = wrapperEl.getBoundingClientRect();
+                        var available = vertical ? wrapperRect.width : wrapperRect.height;
+                        if (available > 0) {
+                            var wrapperStyle = window.getComputedStyle(wrapperEl);
+                            var gap = parseFloat(wrapperStyle[vertical ? 'columnGap' : 'rowGap']);
+                            if (!Number.isFinite(gap)) gap = 8;
+                            // Keep at least one 44px primary control target in the main image viewport.
+                            hidden = available - mosaicExtent - gap < 44;
+                        }
+                    }
+                    $mosaicContainer.toggleClass('jzsa-mosaic-pdl-hidden', hidden);
+                    if (window.JZSALayoutInlineAdapter && window.JZSALayoutInlineAdapter.setExternalDegradation) {
+                        window.JZSALayoutInlineAdapter.setExternalDegradation(albumEl, wrapperEl, hidden);
+                    }
+                    if (albumEl.swiper && !albumEl.swiper.destroyed) albumEl.swiper.update();
+                }
+
                 function getMosaicAvailableLength(includeArrowLanes) {
                     var $wrapper = $mosaicContainer.parent();
                     var mobile = window.innerWidth <= 480;
@@ -7970,6 +7998,8 @@
                         $mosaicContainer.css({ width: '', height: '' });
                         $mosaicContainer.removeClass('jzsa-mosaic-has-arrows');
                         $mosaicViewport.removeClass('jzsa-mosaic-has-arrows');
+                        preserveMainAlbumSpace(80, false);
+                        if (mosaicSwiper && !mosaicSwiper.destroyed) mosaicSwiper.update();
                         return;
                     }
                     var count = getEffectiveMosaicCount();
@@ -7984,6 +8014,7 @@
                     } else {
                         $mosaicContainer.css({ width: '', height: thumbSize + 'px' });
                     }
+                    preserveMainAlbumSpace(thumbSize, mosaicPosition === 'left' || mosaicPosition === 'right');
                     mosaicPageSize = count;
                     if (mosaicSwiper && !mosaicSwiper.destroyed) {
                         mosaicSwiper.params.slidesPerView = count;
@@ -8196,6 +8227,14 @@
             function resizeFullscreenMosaic() {
                 var rail = getFullscreenMosaicRailGeometry();
                 var vertical = rail.vertical;
+                var viewerOpen = isFullscreen($container[0]) || $container.hasClass('jzsa-is-fullscreen') ||
+                    $container.hasClass('jzsa-pseudo-fullscreen') || $container.hasClass('jzsa-lightbox-active');
+                var pdlHidden = viewerMosaicEnabled && viewerOpen &&
+                    rail.availableLength < (FULLSCREEN_MOSAIC_ARROW_LANE * 2 + 44);
+                $fullscreenMosaic.toggleClass('jzsa-mosaic-pdl-hidden', pdlHidden);
+                if (window.JZSALayoutInlineAdapter && window.JZSALayoutInlineAdapter.setExternalDegradation) {
+                    window.JZSALayoutInlineAdapter.setExternalDegradation($container[0], $fullscreenMosaic[0], pdlHidden);
+                }
                 var count = getEffectiveFullscreenMosaicCount();
                 var availableLength = Math.max(1, rail.availableLength - (FULLSCREEN_MOSAIC_ARROW_LANE * 2));
                 var thumbSize = (availableLength - (config.fullscreenMosaicGap * (count - 1))) / count;
@@ -8321,6 +8360,11 @@
                 $fullscreenMosaic.attr('aria-hidden', isVisible ? 'false' : 'true');
                 if (isVisible) {
                     scheduleVisibleFullscreenMosaicLayout();
+                } else {
+                    $fullscreenMosaic.removeClass('jzsa-mosaic-pdl-hidden');
+                    if (window.JZSALayoutInlineAdapter && window.JZSALayoutInlineAdapter.setExternalDegradation) {
+                        window.JZSALayoutInlineAdapter.setExternalDegradation($container[0], $fullscreenMosaic[0], false);
+                    }
                 }
             }
 
@@ -8566,11 +8610,7 @@
             // Progressive placement keeps authored positions when they fit and
             // degrades only constrained layouts, including the Classic style.
             var inlineLayoutController = null;
-            var hasInfoBottom = !!($container.attr('data-info-bottom') || $container.attr('data-fullscreen-info-bottom') ||
-                $container.attr('data-lightbox-info-bottom'));
-            var controlsStyle = $container.attr('data-jzsa-controls-style') || 'classic';
             if (['slider', 'slideshow', 'carousel'].indexOf(mode) >= 0 &&
-                    (containerBoxes.length || hasInfoBottom || controlsStyle === 'classic') &&
                     window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
                 inlineLayoutController = window.JZSALayoutInlineAdapter.createController($container[0], window.JZSALayoutEngine, true);
                 swiper.on('slideChange', inlineLayoutController.schedule);

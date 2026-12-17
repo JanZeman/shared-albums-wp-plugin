@@ -3603,6 +3603,15 @@ html.jzsa-lightbox-open body {
     min-height: 0;
 }
 
+/* Preserve a usable main album when an outer mosaic would consume its entire box. */
+.jzsa-gallery-wrapper .jzsa-mosaic.jzsa-mosaic-pdl-hidden {
+    display: none !important;
+}
+
+.jzsa-album .jzsa-fullscreen-mosaic.jzsa-mosaic-pdl-hidden {
+    display: none !important;
+}
+
 /* Side rail: left/right placement */
 .jzsa-gallery-wrapper.jzsa-mosaic-left .jzsa-mosaic,
 .jzsa-gallery-wrapper.jzsa-mosaic-right .jzsa-mosaic {

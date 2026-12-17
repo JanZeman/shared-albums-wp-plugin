@@ -73,6 +73,49 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
+    test('keeps a structural degradation warning independent from control layout restores', () => {
+        const { host } = fixture();
+        const warning = document.getElementById('jzsa-layout-warning-' + host.id);
+        const mosaicSurface = document.createElement('div');
+
+        adapter.setExternalDegradation(host, mosaicSurface, true);
+        expect(warning.hidden).toBe(false);
+
+        const restore = adapter.apply(host, { status: 'ok', placements: [], hidden: [] });
+        expect(restore).toBeTypeOf('function');
+        expect(warning.hidden).toBe(false);
+        restore();
+        expect(warning.hidden).toBe(false);
+
+        adapter.setExternalDegradation(host, mosaicSurface, false);
+        expect(warning.hidden).toBe(true);
+    });
+
+    test('separates overlapping corner action hit targets in fullscreen', () => {
+        const { host, primary, secondary, title } = fixture();
+        host.setAttribute('data-mode', 'carousel');
+        host.classList.add('jzsa-is-fullscreen');
+        host.setAttribute('data-jzsa-controls-style', 'classic');
+        host.querySelector('.jzsa-info-stack-top').remove();
+        title.remove();
+        primary.className = 'swiper-button-external-link';
+        primary.style.cssText = 'position:absolute;top:0;left:0;width:55px;height:53px';
+        secondary.style.cssText = 'position:absolute;top:0;left:44px;width:55px;height:53px';
+        setRect(host, { x: 0, y: 0, width: 320, height: 568 });
+        setRect(primary, { x: 0, y: 0, width: 55, height: 53 });
+        setRect(secondary, { x: 44, y: 0, width: 55, height: 53 });
+
+        const result = adapter.plan(host, engine, true);
+        const open = result.placements.find(({ id }) => id === 'action-0').rect;
+        const download = result.placements.find(({ id }) => id === 'action-1').rect;
+
+        expect(open.x + open.width).toBeLessThanOrEqual(download.x);
+        const restore = adapter.apply(host, result);
+        expect(restore).toBeTypeOf('function');
+        expect(parseFloat(secondary.style.left)).toBeGreaterThan(parseFloat(primary.style.left) + 55);
+        restore();
+    });
+
     test('uses the warned image-only profile instead of returning a failed plan to overlapping CSS', () => {
         const { host } = fixture();
         const failedEngine = {
@@ -206,5 +249,117 @@ describe('inline progressive layout adapter', () => {
         const input = adapter.snapshot(tile);
         expect(input).not.toBeNull();
         expect(input.obstacles).toContainEqual({ x: 0, y: 40, width: 70, height: 30 });
+    });
+
+    test('keeps album navigation clear of gallery tile actions', () => {
+        const host = document.createElement('div');
+        host.className = 'jzsa-album';
+        host.id = 'gallery-tile-test';
+        host.setAttribute('data-mode', 'gallery');
+        const previous = document.createElement('button');
+        previous.className = 'swiper-button-prev';
+        const wrapper = document.createElement('div');
+        wrapper.className = 'jzsa-gallery-shell';
+        const tile = document.createElement('div');
+        tile.className = 'jzsa-gallery-item';
+        const action = document.createElement('button');
+        action.className = 'jzsa-gallery-thumb-fs-btn swiper-button-lightbox';
+        tile.append(action);
+        host.append(tile);
+        wrapper.append(host, previous);
+        document.body.append(wrapper);
+        setRect(host, { x: 24, y: 186, width: 342, height: 171 });
+        setRect(previous, { x: 32, y: 168, width: 44, height: 44 });
+        setRect(tile, { x: 24, y: 186, width: 110, height: 171 });
+        setRect(action, { x: 33, y: 194, width: 44, height: 44 });
+
+        const input = adapter.snapshot(tile);
+        expect(input.obstacles).toContainEqual({ x: 32, y: 168, width: 44, height: 44 });
+        expect(input.items).toHaveLength(1);
+    });
+
+    test('keeps shell-level slideshow controls clear of carousel tile content', () => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'jzsa-gallery-shell';
+        const host = document.createElement('div');
+        host.className = 'jzsa-album';
+        host.setAttribute('data-mode', 'carousel');
+        const tile = document.createElement('div');
+        tile.className = 'swiper-slide';
+        const info = document.createElement('div');
+        info.className = 'jzsa-info-box jzsa-info-top-secondary';
+        info.setAttribute('data-jzsa-layout-role', 'info.top.secondary');
+        info.textContent = 'Photo details';
+        tile.append(info);
+        const playPause = document.createElement('button');
+        playPause.className = 'swiper-button-play-pause';
+        const progress = document.createElement('div');
+        progress.className = 'swiper-slideshow-progress';
+        wrapper.append(host, playPause, progress);
+        host.append(tile);
+        document.body.append(wrapper);
+        setRect(host, { x: 0, y: 0, width: 220, height: 140 });
+        setRect(tile, { x: 0, y: 0, width: 110, height: 140 });
+        setRect(info, { x: 20, y: 20, width: 70, height: 24 });
+        setRect(playPause, { x: 0, y: 60, width: 44, height: 44 });
+        setRect(progress, { x: 0, y: 100, width: 110, height: 3 });
+
+        const input = adapter.snapshot(tile);
+        expect(input.obstacles).toContainEqual({ x: 0, y: 60, width: 44, height: 44 });
+        expect(input.obstacles).toContainEqual({ x: 0, y: 100, width: 110, height: 3 });
+    });
+
+    test('observes controls and info boxes so viewer visibility changes trigger a fresh layout', async () => {
+        const { host, primary, secondary, title } = fixture();
+        const observed = [];
+        const frames = [];
+        const previousResizeObserver = window.ResizeObserver;
+        const previousRequestAnimationFrame = window.requestAnimationFrame;
+        const previousCancelAnimationFrame = window.cancelAnimationFrame;
+        window.ResizeObserver = class {
+            constructor(callback) { this.callback = callback; }
+            observe(element) { observed.push(element); }
+            disconnect() {}
+        };
+        window.requestAnimationFrame = (callback) => { frames.push(callback); return frames.length; };
+        window.cancelAnimationFrame = () => {};
+
+        const controller = adapter.createController(host, engine, true);
+        try {
+            frames.shift()();
+            expect(observed).toEqual(expect.arrayContaining([host, primary, secondary, title]));
+            host.dispatchEvent(new Event('pointerenter'));
+            expect(frames).toHaveLength(1);
+        } finally {
+            controller.dispose();
+            if (previousResizeObserver) window.ResizeObserver = previousResizeObserver;
+            else delete window.ResizeObserver;
+            window.requestAnimationFrame = previousRequestAnimationFrame;
+            window.cancelAnimationFrame = previousCancelAnimationFrame;
+        }
+    });
+
+    test('replans after touch reveal changes control visibility', () => {
+        const { host } = fixture();
+        const frames = [];
+        const previousRequestAnimationFrame = window.requestAnimationFrame;
+        const previousCancelAnimationFrame = window.cancelAnimationFrame;
+        window.requestAnimationFrame = (callback) => { frames.push(callback); return frames.length; };
+        window.cancelAnimationFrame = () => {};
+
+        const controller = adapter.createController(host, engine, true);
+        try {
+            frames.shift()();
+            host.dispatchEvent(new Event('pointerup', { bubbles: true }));
+            expect(frames).toHaveLength(1);
+            frames.shift()();
+
+            host.dispatchEvent(new Event('touchend', { bubbles: true }));
+            expect(frames).toHaveLength(1);
+        } finally {
+            controller.dispose();
+            window.requestAnimationFrame = previousRequestAnimationFrame;
+            window.cancelAnimationFrame = previousCancelAnimationFrame;
+        }
     });
 });

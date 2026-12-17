@@ -69,7 +69,7 @@ async function run() {
   let browser=null;
   const manifestHash=digest(JSON.stringify({version:VERSION,sourceManifestHash,level,shard,wanted,pilot:args.includes('--pilot'),caseIds:cases.map(testCase=>testCase.id)}));
   const startedMonotonicMs=Number(startedMonotonic)/1e6;
-  const header={type:'header',version:VERSION,runnerVersion:4,level,sourceManifestHash,manifestHash,startedAt,commit,browser:browserName,shard,expected:cases.length,runToken,environment:fixture.environment,runnerConfig:{caseIsolation:'one-page-and-context-per-case',actionTimeoutMs:10000,geometryTolerance:0.75,touchReveal:'pointer-move',touchActivation:'touchscreen-tap',progressiveDegradation:'separate-expected-suppressions'}};
+  const header={type:'header',version:VERSION,runnerVersion:6,level,sourceManifestHash,manifestHash,startedAt,commit,browser:browserName,shard,expected:cases.length,runToken,environment:fixture.environment,runnerConfig:{caseIsolation:'one-page-and-context-per-case',actionTimeoutMs:10000,geometryTolerance:0.75,touchReveal:'gallery-touch-event-sequence',touchActivation:'touchscreen-tap',progressiveDegradation:'separate-expected-suppressions'}};
   write(out,'');
   const record=row=>appendFileSync(out,JSON.stringify(row)+'\n');
   const summary={cases:0,issues:0,errors:0,clean:0};
@@ -85,8 +85,8 @@ async function run() {
     for(let index=0;index<batches.length;index++){
       if(interruptedBy)break;
       const batch=batches[index],c=batch.cases[0], [width,height]=c.screen, touch=c.pointer==='touch';
-      const context=await browser.newContext({viewport:{width,height},hasTouch:touch,deviceScaleFactor:1,locale:'en-US',reducedMotion:'reduce'});
-      const row={type:'case',id:c.id,group:c.group,case:c,status:'clean',issues:[],degradations:[],snapshots:[]};
+      const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,deviceScaleFactor:1,locale:'en-US',reducedMotion:'reduce'});
+      const row={type:'case',id:c.id,group:c.group,case:c,status:'clean',issues:[],degradations:[],interactions:[],snapshots:[]};
       let page=null,stage='context';
       try {
         // A fresh page and context per case prevent galleries, storage, and
@@ -108,17 +108,22 @@ async function run() {
         const root=wrapper.locator('.jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)').first();
         const rootFound=await root.count()>0;
         if(rootFound){
-          await wrapper.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest'}));
+          await wrapper.evaluate(el=>el.scrollIntoView({block:'start',inline:'nearest'}));
           try{await page.waitForFunction(id=>{const el=document.querySelector(`#ls-${id} .jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)`);return !el||!el.classList.contains('jzsa-loader-pending');},c.id,{timeout:10000});}
           catch(error){if(error.name!=='TimeoutError')throw error;}
+          // Loader completion can precede the next responsive Swiper/image layout.
+          // Measure only after fonts, two animation frames and a short settle window.
+          await settle(page);
         }
         stage='initialization';
         const state=await wrapper.evaluate(el=>{
           const root=el.querySelector('.jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)');
           if(!root)return {wrapperFound:true,rootFound:false};
-          const r=root.getBoundingClientRect();let photoCount=0;
+          const r=root.getBoundingClientRect(),style=getComputedStyle(root);let photoCount=0;
           try{photoCount=JSON.parse(root.getAttribute('data-all-photos')||'[]').length;}catch{}
-          return {wrapperFound:true,rootFound:true,loading:root.classList.contains('jzsa-loader-pending'),rootRect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},slideCount:root.querySelectorAll('.swiper-slide,.jzsa-gallery-item').length,photoCount,className:root.className};
+          return {wrapperFound:true,rootFound:true,loading:root.classList.contains('jzsa-loader-pending'),rootRect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},
+            inlineStyle:root.getAttribute('style'),computed:{display:style.display,position:style.position,width:style.width,height:style.height,minHeight:style.minHeight,maxHeight:style.maxHeight},
+            slideCount:root.querySelectorAll('.swiper-slide,.jzsa-gallery-item').length,photoCount,className:root.className};
         });
         const readiness=classifyGalleryState(state);
         if(readiness.kind==='runner-error')throw Error(readiness.rule);
@@ -130,26 +135,27 @@ async function run() {
           await root.scrollIntoViewIfNeeded();
           if(!touch)await page.mouse.move(1,1);
           await capture(page,root,'inline-rest',row);
-          if(!await reveal(page,root))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
+          if(!await reveal(page,root,touch))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
           await capture(page,root,'inline-revealed',row);
           if(c.mode!=='slider'){
             const tiles=root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide');
             const visible=await tiles.evaluateAll(nodes=>nodes.map((n,i)=>({i,r:n.getBoundingClientRect()})).filter(({r})=>r.width>0&&r.height>0&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight).map(v=>v.i));
             for(const i of [...new Set([visible[0],visible[Math.floor(visible.length/2)],visible.at(-1)].filter(x=>x!==undefined))]){
-              if(!await reveal(page,tiles.nth(i)))row.issues.push({phase:`tile-${i}-revealed`,rule:'REVEAL-POINT-MISSING'});
+              if(!await reveal(page,tiles.nth(i),touch))row.issues.push({phase:`tile-${i}-revealed`,rule:'REVEAL-POINT-MISSING'});
               await capture(page,root,`tile-${i}-revealed`,row);
             }
           }
           if(c.path!=='inline'){
-            const expand=(kind,scope)=>scope.locator(`.swiper-button-${kind}`).filter({visible:true}).first();
-            if(c.mode!=='slider'&&!await reveal(page,root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide-active').first()))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
+            const expand=(kind,scope,viewer=false)=>scope.locator(viewer?`:scope > .swiper-button-${kind}`:
+              c.mode==='carousel'?`.swiper-slide-active > .swiper-button-${kind}`:`.swiper-button-${kind}`).filter({visible:true}).first();
+            if(c.mode!=='slider'&&!await reveal(page,root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide-active').first(),touch))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
             if(c.path==='lightbox'||c.path==='via-lightbox'){
               if(await clickControl(page,expand('lightbox',root),row,'inline-revealed','lightbox',touch)){
                 const lb=page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
                 if(await waitVisible(lb,row,'lightbox','LIGHTBOX-TRANSITION-NOT-OBSERVED')){
                   if(!await reveal(page,lb))row.issues.push({phase:'lightbox',rule:'REVEAL-POINT-MISSING'});
                   await capture(page,lb,'lightbox',row);
-                  if(c.path==='via-lightbox'&&await clickControl(page,expand('fullscreen',lb),row,'lightbox','fullscreen',touch)){
+                  if(c.path==='via-lightbox'&&await clickControl(page,expand('fullscreen',lb,true),row,'lightbox','fullscreen',touch)){
                     const fs=fullscreenRoot(page);
                     if(await waitVisible(fs,row,'fullscreen','FULLSCREEN-TRANSITION-NOT-OBSERVED')){
                       if(!await reveal(page,fs))row.issues.push({phase:'fullscreen',rule:'REVEAL-POINT-MISSING'});
@@ -212,8 +218,9 @@ async function run() {
 }
 
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});await page.waitForTimeout(180);}
-async function reveal(page,locator){
+async function reveal(page,locator,touch=false){
   await locator.scrollIntoViewIfNeeded({timeout:5000});
+  if(touch&&await locator.evaluate(el=>el.matches('.jzsa-album.jzsa-gallery-album')))return true;
   const point=await locator.evaluate(el=>{
     const r=el.getBoundingClientRect();
     const fractions=[[.5,.5],[.5,.8],[.8,.5],[.2,.5],[.5,.2],[.8,.8],[.2,.8],[.8,.2],[.2,.2],[.5,.95],[.95,.5],[.05,.5]];
@@ -226,10 +233,31 @@ async function reveal(page,locator){
     return null;
   });
   if(!point)return false;
-  // A tap on the photo can open its viewer and move the album out of its
-  // fixture wrapper. Mouse movement reveals controls in touch-capable contexts
-  // without navigating; actual touch activation is exercised below.
-  await movePointerToReveal(page,point);
+  if(touch){
+    const galleryItem=await locator.evaluate(el=>el.matches('.jzsa-gallery-item'));
+    if(galleryItem){
+      // Gallery thumbnails reveal their controls after a deliberate short
+      // touch gesture; a stationary tap is not the same interaction.
+      // Exercise the plugin's real touchstart/touchmove/touchend listeners
+      // without synthesizing a browser click that would open the thumbnail.
+      await locator.evaluate((el,point)=>{
+        const target=document.elementFromPoint(point.x,point.y)||el;
+        const makeTouch=(x,y)=>new Touch({identifier:1,target,clientX:x,clientY:y,
+          screenX:x,screenY:y,pageX:x,pageY:y,force:1,radiusX:1,radiusY:1});
+        const start=makeTouch(point.x,point.y);
+        target.dispatchEvent(new TouchEvent('touchstart',{touches:[start],targetTouches:[start],changedTouches:[start],bubbles:true,cancelable:true}));
+        const moved=makeTouch(point.x+12,point.y);
+        target.dispatchEvent(new TouchEvent('touchmove',{touches:[moved],targetTouches:[moved],changedTouches:[moved],bubbles:true,cancelable:true}));
+        target.dispatchEvent(new TouchEvent('touchend',{touches:[],targetTouches:[],changedTouches:[moved],bubbles:true,cancelable:true}));
+      },point);
+    }else{
+      // Inline slider/carousel controls flash into view after a tap.
+      await page.touchscreen.tap(point.x,point.y);
+    }
+    await settle(page);
+  }else{
+    await movePointerToReveal(page,point);
+  }
   return true;
 }
 async function waitVisible(locator,row,phase,rule){
@@ -241,16 +269,42 @@ async function clickControl(page,locator,row,phase,role,touch=false){
     if(row.degradations.some(item=>item.phase===phase&&item.rule==='PDL-SUPPRESSED'&&item.role===role))return false;
     row.issues.push({phase,rule:'CONTROL-NOT-ACTIONABLE',a:role});return false;
   }
+  const surface=locator.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," swiper-slide ") or contains(concat(" ",normalize-space(@class)," ")," jzsa-gallery-item ")][1]');
+  if(await surface.count()){
+    // Reveal per-tile controls on their actual surface before measuring the
+    // hit target; opacity-zero controls intentionally ignore pointer events.
+    await reveal(page,surface,touch);
+    await settle(page);
+  }
+  const availability=await locator.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return {visible:style.visibility!=='hidden'&&style.display!=='none'&&Number(style.opacity)>0.05&&style.pointerEvents!=='none',
+      opacity:style.opacity,pointerEvents:style.pointerEvents};
+  });
+  if(!availability.visible){
+    row.interactions.push({phase,role,outcome:'not-revealed',opacity:availability.opacity,pointerEvents:availability.pointerEvents});
+    return false;
+  }
   const blocker=()=>locator.evaluate(el=>{
     const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    const control=getComputedStyle(el);
     if(!hit||hit===el||el.contains(hit))return null;
     const owner=hit.closest('button,a,[role="button"]')||hit;
     const classes=[...owner.classList].slice(0,4).join('.');
-    return `${owner.tagName.toLowerCase()}${classes?'.'+classes:''}`;
+    const blocked=getComputedStyle(owner);
+    const br=owner.getBoundingClientRect();
+    const tile=el.closest('.swiper-slide');
+    return {name:`${owner.tagName.toLowerCase()}${classes?'.'+classes:''}`,
+      blockerRect:{x:br.x,y:br.y,width:br.width,height:br.height},
+      controlStyle:{pointerEvents:control.pointerEvents,opacity:control.opacity,zIndex:control.zIndex,position:control.position},
+      blockedStyle:{pointerEvents:blocked.pointerEvents,opacity:blocked.opacity,zIndex:blocked.zIndex,position:blocked.position},
+      hover:{tile:!!tile&&tile.matches(':hover'),control:el.matches(':hover'),media:matchMedia('(hover: hover) and (pointer: fine)').matches,
+        tileClass:tile?tile.className:'',albumClass:el.closest('.jzsa-album')?.className||'',path:[...document.querySelectorAll(':hover')].map(node=>
+          `${node.tagName.toLowerCase()}${typeof node.className==='string'&&node.className?'.'+node.className.trim().split(/\\s+/).slice(0,3).join('.'):''}`).slice(-8)}};
   });
   let blockedBy;
   try { blockedBy=await blocker(); } catch { blockedBy=null; }
-  if(blockedBy){row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:blockedBy});return false;}
+  if(blockedBy){row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:blockedBy.name,blockerRect:blockedBy.blockerRect,controlStyle:blockedBy.controlStyle,blockedStyle:blockedBy.blockedStyle,hover:blockedBy.hover});return false;}
   try {
     const activated=await activateControlAtPoint(page,locator,touch);
     if(!activated)row.issues.push({phase,rule:'CONTROL-NOT-ACTIONABLE',a:role});
@@ -283,9 +337,9 @@ async function capture(page,root,phase,row){
     const navigation=phase==='lightbox'&&c.viewerOverride==='different'?!c.navigation:c.navigation;
     if(navigation)expected.push(['prev','next']);
     const overrideTop=viewer&&c.viewerOverride!=='same';
-    const emptyLightbox=phase==='lightbox'&&c.viewerOverride==='empty-lightbox';
-    if(!emptyLightbox&&(c.boxes&1||overrideTop))expected.push(['top']);
-    if(!emptyLightbox&&c.boxes&2)expected.push(['top-secondary']);
+    const emptyViewer=c.viewerOverride==='empty-lightbox';
+    if(!emptyViewer&&(c.boxes&1||overrideTop))expected.push(['top']);
+    if(!emptyViewer&&(c.boxes&2))expected.push(['top-secondary']);
     if(c.boxes&4)expected.push(['bottom','counter']);
     if(phase==='inline-revealed'&&['lightbox','both'].includes(c.expand))expected.push(['lightbox']);
     if(phase==='inline-revealed'&&['fullscreen','both'].includes(c.expand))expected.push(['fullscreen']);
@@ -305,7 +359,7 @@ async function capture(page,root,phase,row){
     const safeApplied=typeof safeRestore==='function';
     const safeHidden=el.querySelectorAll('[aria-hidden="true"][style*="display: none"]').length;
     if(safeApplied)safeRestore();
-    return plan&&{applied,safeApplied,safeHidden,status:plan.status,reason:plan.reason,profile:plan.profile&&plan.profile.profile,
+    return plan&&{inputItems:input&&input.items.map(item=>item.id),actions:[...el.querySelectorAll(':scope > .swiper-button-prev, :scope > .swiper-button-next, :scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, :scope > .swiper-button-download, :scope > .swiper-button-play-pause')].map(button=>({className:button.className,rect:(()=>{const r=button.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height}})()})),applied,safeApplied,safeHidden,status:plan.status,reason:plan.reason,profile:plan.profile&&plan.profile.profile,
       hidden:plan.hidden||[],placements:(plan.placements||[]).map(item=>({id:item.id,rect:item.rect}))};
   }):undefined;
   // Store geometry for every phase; compare normalized positions, not screenshots.

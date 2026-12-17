@@ -150,9 +150,11 @@ still checked for collisions, clipping and actionability. The e2e suite also
 verifies that an authorized administrator sees the runtime warning and visitors
 receive no warning markup.
 
-In touch-capable contexts, reveal uses pointer movement so it does not tap a
-photo and accidentally open a viewer before the intended state is captured.
-Control activation itself uses a real touchscreen tap.
+In touch-capable contexts, gallery tile reveal dispatches the plugin's
+touchstart, touchmove and touchend handlers without synthesizing a browser click.
+This avoids opening a viewer while measuring the tile's revealed controls.
+Inline slider and carousel reveal, and control activation, use real touchscreen
+tap input.
 
 Every scenario is recorded. Missing shortcode output, an uncompleted gallery
 initialization, zero-size roots, empty galleries and unavailable viewer
