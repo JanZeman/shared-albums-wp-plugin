@@ -836,10 +836,10 @@ class JZSA_Admin_Pages {
 	}
 
 	/**
-	 * Compact marketing banner at the top of the Guide (Design System v1.0).
+	 * Marketing banner at the top of the Guide.
 	 *
-	 * Text is real, translatable HTML; the three photographs are optimized local
-	 * files. The banner is only shown when all three image files are present, so the
+	 * Text is real, translatable HTML; the five photographs are optimized local
+	 * files. The banner is only shown when all five image files are present, so the
 	 * Guide never renders a broken or text-only banner.
 	 *
 	 * @return void
@@ -847,12 +847,13 @@ class JZSA_Admin_Pages {
 	private function render_guide_banner() {
 		$base_dir = JZSA_PLUGIN_DIR . 'assets/images/guide-banner/';
 		$base_url = JZSA_PLUGIN_URL . 'assets/images/guide-banner/';
-		$photos   = array(
-			'cabin' => __( 'Northern lights over a cabin', 'janzeman-shared-albums-for-google-photos' ),
-			'horse' => __( 'Horse riding in open countryside', 'janzeman-shared-albums-for-google-photos' ),
-			'dog'   => __( 'Dog by the sea', 'janzeman-shared-albums-for-google-photos' ),
-			'temple' => __( 'Ancient temple under a cloudy sky', 'janzeman-shared-albums-for-google-photos' ),
-			'lake'   => __( 'Green valley with a lake', 'janzeman-shared-albums-for-google-photos' ),
+		// Paint order: cabin/aurora is last, on top of every other photograph.
+		$photos = array(
+			'horse'  => __( 'Horse riding in open countryside', 'janzeman-shared-albums-for-google-photos' ),
+			'girl'   => __( 'Portrait of a girl among greenery', 'janzeman-shared-albums-for-google-photos' ),
+			'lake'   => __( 'Turquoise alpine lake among mountains', 'janzeman-shared-albums-for-google-photos' ),
+			'dog'    => __( 'Dog by the sea', 'janzeman-shared-albums-for-google-photos' ),
+			'cabin'  => __( 'Northern lights over a cabin', 'janzeman-shared-albums-for-google-photos' ),
 		);
 		foreach ( array_keys( $photos ) as $name ) {
 			if ( ! is_readable( $base_dir . $name . '.jpg' ) ) {
@@ -861,24 +862,21 @@ class JZSA_Admin_Pages {
 		}
 		?>
 		<div class="jzsa-guide-banner">
-			<div class="jzsa-guide-banner__frame">
-			<div class="jzsa-guide-banner__words">
-				<p class="jzsa-guide-banner__primary">
-					<span><?php esc_html_e( 'Your existing albums.', 'janzeman-shared-albums-for-google-photos' ); ?></span>
-					<span><?php esc_html_e( 'No extra uploads.', 'janzeman-shared-albums-for-google-photos' ); ?></span>
-				</p>
-				<p class="jzsa-guide-banner__secondary">
-					<span><?php esc_html_e( 'More sharing. Less clutter.', 'janzeman-shared-albums-for-google-photos' ); ?></span>
-					<span class="jzsa-guide-banner__result"><?php esc_html_e( 'Beautiful galleries.', 'janzeman-shared-albums-for-google-photos' ); ?></span>
-				</p>
-				<p class="jzsa-guide-banner__provider"><?php esc_html_e( 'Google Photos & Apple iCloud', 'janzeman-shared-albums-for-google-photos' ); ?></p>
-			</div>
-			<div class="jzsa-guide-banner__photos">
-				<?php foreach ( $photos as $name => $alt ) : ?>
-					<img src="<?php echo esc_url( $base_url . $name . '.jpg' ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" decoding="async">
-				<?php endforeach; ?>
-			</div>
-			</div>
+			<section class="jzsa-guide-banner__frame" aria-label="<?php esc_attr_e( 'Shared Albums', 'janzeman-shared-albums-for-google-photos' ); ?>">
+				<div class="jzsa-guide-banner__words">
+					<p class="jzsa-guide-banner__intro"><?php esc_html_e( 'Beautiful galleries.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<p class="jzsa-guide-banner__headline"><?php esc_html_e( 'Straight from your cloud.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+					<p class="jzsa-guide-banner__provider"><?php esc_html_e( 'Google Photos & Apple iCloud', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+				</div>
+				<div class="jzsa-guide-banner__photos">
+					<?php foreach ( $photos as $name => $alt ) : ?>
+						<figure class="jzsa-guide-banner__print jzsa-guide-banner__print--<?php echo esc_attr( $name ); ?>">
+							<img src="<?php echo esc_url( $base_url . $name . '.jpg' ); ?>" alt="<?php echo esc_attr( $alt ); ?>" decoding="async">
+						</figure>
+					<?php endforeach; ?>
+				</div>
+				<p class="jzsa-guide-banner__benefits"><?php esc_html_e( 'No extra uploads · Effortless updates · All features free', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+			</section>
 		</div>
 		<?php
 	}

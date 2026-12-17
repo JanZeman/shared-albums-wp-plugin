@@ -1277,163 +1277,70 @@
     color: #b32d2e;
 }
 
-/* Banner at the top of the Guide (Design System v1.0), light variant: always the
- * full width of the page content. Wide: text on the left, a mosaic of five photos
- * (one large, four small). Medium: the approved three-photo mosaic. Narrow: text above. */
-.jzsa-guide-banner {
-    container-type: inline-size;
-    width: 100%;
-    margin: 20px 0 0;
+/* Local Lato (SIL OFL 1.1, see assets/fonts/lato/LICENSE.txt), used only by the Guide banner. */
+@font-face {
+    font-family: 'JZSA Lato';
+    src: url('../fonts/lato/lato-latin-400-normal.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+    font-family: 'JZSA Lato';
+    src: url('../fonts/lato/lato-latin-700-normal.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+    font-family: 'JZSA Lato';
+    src: url('../fonts/lato/lato-latin-ext-400-normal.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+    font-family: 'JZSA Lato';
+    src: url('../fonts/lato/lato-latin-ext-700-normal.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 
-.jzsa-guide-banner__frame {
-    box-sizing: border-box;
-    display: grid;
-    grid-template-columns: minmax(280px, 30%) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    height: 250px;
-    overflow: hidden;
-    background: var(--jzsa-admin-soft, #f5f5f6);
-    border: 1px solid var(--jzsa-admin-border, #dedfe2);
-    border-radius: var(--jzsa-admin-radius-card, 12px);
-    color: var(--jzsa-admin-graphite, #181a1d);
-    font-family: Arial, Helvetica, sans-serif;
+/* Banner at the top of the Guide: light variant, live text and five local photographs. */
+.jzsa-guide-banner { container-type:inline-size; width:100%; margin:20px 0 0; }
+.jzsa-guide-banner__frame { box-sizing:border-box; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); grid-template-rows:1fr auto; column-gap:0; position:relative; isolation:isolate; min-height:clamp(250px,26.6667cqw,320px); background:var(--jzsa-admin-soft,#F5F5F6); color:var(--jzsa-admin-graphite,#181A1D); font-family:'JZSA Lato',Lato,Arial,Helvetica,sans-serif; padding:0; }
+.jzsa-guide-banner__frame *, .jzsa-guide-banner__frame *::before { box-sizing:border-box; }
+.jzsa-guide-banner__frame p { margin:0; color:inherit; }
+.jzsa-guide-banner__words { grid-column:1; grid-row:1; position:relative; z-index:2; min-width:0; padding:clamp(33px,4.35cqw,52px) 0 12px clamp(25px,3.24cqw,39px); align-self:start; }
+.jzsa-guide-banner__intro { font-size:clamp(26px,3.37cqw,34px); line-height:1.15; font-weight:400; }
+.jzsa-guide-banner__frame .jzsa-guide-banner__headline { font-size:clamp(38px,4.92cqw,48px); line-height:1.12; font-weight:700; margin-block-start:clamp(11px,1.42cqw,16px); overflow-wrap:anywhere; }
+.jzsa-guide-banner__frame .jzsa-guide-banner__provider { font-size:clamp(22px,2.85cqw,28px); line-height:1.2; font-weight:400; margin-block-start:clamp(10px,1.3cqw,14px); }
+.jzsa-guide-banner__frame .jzsa-guide-banner__benefits { grid-column:1; grid-row:2; align-self:end; position:relative; z-index:2; min-width:0; padding:0 12px clamp(19px,2.46cqw,28px) clamp(25px,3.24cqw,39px); font-size:clamp(14px,1.81cqw,17px); line-height:1.4; color:#555; }
+.jzsa-guide-banner__photos { grid-column:2; grid-row:1 / 3; align-self:center; justify-self:end; width:clamp(372px,39.68cqw,476.16px); aspect-ratio:372 / 250; position:relative; container-type:inline-size; }
+.jzsa-guide-banner__print { position:absolute; margin:0; background:#F5F5F6; border:clamp(1.5px,.5376cqw,3px) solid #F5F5F6; border-radius:2px; box-shadow:.4px 1.5px 3px rgba(24,26,29,.20); overflow:hidden; transform:rotate(var(--angle)); }
+.jzsa-guide-banner__print img { display:block; width:100%; height:100%; object-fit:cover; object-position:var(--pos,center); }
+@container (721px <= width <= 900px) {
+ .jzsa-guide-banner__photos { width:clamp(330px,47.5cqw,372px); }
+ .jzsa-guide-banner__frame .jzsa-guide-banner__headline { font-size:clamp(30px,4.20cqw,38px); }
+ .jzsa-guide-banner__intro { font-size:clamp(23px,3.25cqw,26px); }
+ .jzsa-guide-banner__frame .jzsa-guide-banner__provider { font-size:clamp(19px,2.7cqw,22px); }
 }
-
-.jzsa-guide-banner__frame p {
-    margin: 0;
-    color: inherit;
+@container (max-width:720px) {
+ .jzsa-guide-banner__frame { display:flex; flex-direction:column; min-height:0; padding:24px 20px 20px; }
+ .jzsa-guide-banner__words { padding:0; align-self:stretch; }
+ .jzsa-guide-banner__intro { font-size:22px; }
+ .jzsa-guide-banner__frame .jzsa-guide-banner__headline { font-size:clamp(26px,7.2cqw,38px); margin-block-start:8px; line-height:1.16; }
+ .jzsa-guide-banner__frame .jzsa-guide-banner__provider { font-size:19px; margin-block-start:8px; }
+ .jzsa-guide-banner__photos { width:min(100%,372px); align-self:center; margin:16px 0 12px; }
+ .jzsa-guide-banner__frame .jzsa-guide-banner__benefits { padding:0; font-size:14px; align-self:stretch; }
 }
-
-.jzsa-guide-banner__words {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-start;
-    min-width: 0;
-    padding: 28px 16px 24px 32px;
-}
-
-.jzsa-guide-banner__primary,
-.jzsa-guide-banner__secondary {
-    white-space: nowrap;
-    letter-spacing: -0.014em;
-}
-
-.jzsa-guide-banner__primary {
-    font-size: 26px;
-    line-height: 1.28;
-}
-
-.jzsa-guide-banner__secondary {
-    font-size: 18px;
-    line-height: 1.35;
-}
-
-.jzsa-guide-banner__primary span,
-.jzsa-guide-banner__secondary span {
-    display: block;
-    width: max-content;
-}
-
-.jzsa-guide-banner__result,
-.jzsa-guide-banner__provider {
-    color: var(--jzsa-admin-muted, #64676b);
-}
-
-.jzsa-guide-banner__provider {
-    font-size: 13px;
-    line-height: 1.3;
-    white-space: nowrap;
-}
-
-.jzsa-guide-banner__photos {
-    display: grid;
-    grid-template-columns: 1.5fr 1fr 1fr;
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    padding: 12px 12px 12px 0;
-    min-width: 0;
-    min-height: 0;
-}
-
-.jzsa-guide-banner__photos img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    object-fit: cover;
-}
-
-.jzsa-guide-banner__photos img:first-child {
-    grid-row: span 2;
-}
-
-.jzsa-guide-banner__photos img:nth-child(3) {
-    object-position: 30% center;
-}
-
-/* Medium widths: the approved mosaic of three photos (cabin large, horse and dog stacked). */
-@container (max-width: 900px) {
-    .jzsa-guide-banner__frame {
-        grid-template-columns: minmax(230px, 40%) minmax(0, 1fr);
-        height: 170px;
-    }
-
-    .jzsa-guide-banner__words {
-        padding: 16px 10px 14px 20px;
-    }
-
-    .jzsa-guide-banner__primary {
-        font-size: 16px;
-    }
-
-    .jzsa-guide-banner__secondary {
-        font-size: 12px;
-    }
-
-    .jzsa-guide-banner__provider {
-        font-size: 11px;
-    }
-
-    .jzsa-guide-banner__photos {
-        grid-template-columns: 1.5fr 1fr;
-        gap: 8px;
-        padding: 10px 10px 10px 0;
-    }
-
-    .jzsa-guide-banner__photos img:nth-child(n+4) {
-        display: none;
-    }
-}
-
-/* Narrow screens: text above the photos so it stays readable. */
-@container (max-width: 520px) {
-    .jzsa-guide-banner__frame {
-        grid-template-columns: 1fr;
-        height: auto;
-    }
-
-    .jzsa-guide-banner__words {
-        gap: 12px;
-        padding: 20px 20px 8px;
-    }
-
-    .jzsa-guide-banner__primary {
-        font-size: 18px;
-    }
-
-    .jzsa-guide-banner__secondary {
-        font-size: 14px;
-    }
-
-    .jzsa-guide-banner__provider {
-        font-size: 12px;
-    }
-
-    .jzsa-guide-banner__photos {
-        aspect-ratio: 3 / 1.6;
-        padding: 12px;
-    }
-}
+.jzsa-guide-banner__print--horse { left:26.07527%; top:6.40000%; width:35.48387%; height:35.20000%; --angle:3deg; }
+.jzsa-guide-banner__print--girl { left:70.43011%; top:8.80000%; width:23.92473%; height:43.60000%; --angle:9deg; }
+.jzsa-guide-banner__print--lake { left:62.63441%; top:58.40000%; width:32.79570%; height:32.80000%; --angle:-7deg; }
+.jzsa-guide-banner__print--dog { left:5.10753%; top:57.20000%; width:38.17204%; height:34.40000%; --angle:-9deg; }
+.jzsa-guide-banner__print--cabin { left:32.25806%; top:31.60000%; width:45.96774%; height:50.40000%; --angle:-4deg; }
