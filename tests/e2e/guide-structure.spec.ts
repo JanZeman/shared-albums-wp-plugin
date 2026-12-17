@@ -6,8 +6,8 @@ const GUIDE_URL = '/wp-admin/admin.php?page=janzeman-shared-albums-for-google-ph
 // The Guide is a very long page, so its structure has to stay obvious.
 // If you add, remove or move a section on purpose, update EXPECTED_SECTIONS.
 const EXPECTED_SECTIONS = [
-    "What this plugin does - and what it doesn't",
     'Quick Onboarding',
+    "What This Plugin Does - and What It Doesn't",
     'This Plugin Has Potential, But...',
     'Enjoying This Plugin?',
     'Playground',
@@ -35,6 +35,20 @@ test.describe('Admin - Guide structure', () => {
     test('there is exactly one onboarding', async ({ page }) => {
         const onboarding = await page.locator('h2, h3').filter({ hasText: /onboarding|start here|use your own albums/i }).allTextContents();
         expect(onboarding.map((h) => h.trim())).toEqual(['Quick Onboarding']);
+    });
+
+    test('product logo precedes the title at 48 by 48 pixels', async ({ page }) => {
+        const logo = page.locator('.jzsa-admin-page-logo');
+        await expect(logo).toBeVisible();
+        await expect(logo).toHaveAttribute('width', '48');
+        await expect(logo).toHaveAttribute('height', '48');
+        await expect(logo).toHaveAttribute('src', /icon-256x256-gray\.gif/);
+
+        const logoBox = await logo.boundingBox();
+        const titleBox = await page.locator('.jzsa-admin-page-title').boundingBox();
+        expect(logoBox).not.toBeNull();
+        expect(titleBox).not.toBeNull();
+        expect(titleBox!.x - logoBox!.x - logoBox!.width).toBeCloseTo(10, 0);
     });
 
     test('no other section is wedged between the samples', async ({ page }) => {

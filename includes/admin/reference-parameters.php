@@ -71,7 +71,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						</tbody>
 					</table>
 
-					<h3><?php esc_html_e( 'Gallery Mode Options (those apply only for the default "gallery" mode)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+					<h3><?php esc_html_e( 'Gallery Mode Options (Those Apply Only for the Default "gallery" Mode)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 					<table class="jzsa-settings-table jzsa-settings-table--params">
 						<thead>
 							<tr>

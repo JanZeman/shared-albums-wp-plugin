@@ -62,17 +62,14 @@ Browse, copy, and adapt real shortcode examples from other users. Rate useful ex
 
 == Screenshots ==
 
-1. Slider layout with navigation and paging
-2. Slider layout with mosaic thumbnails
-3. Gallery layout
-4. Carousel layout with video support
-5. Fullscreen view with description and photo info
-6. Progressive loading from preview to high-resolution image
-7. Live preview on the Guide page
-8. Custom description styling
-9. Fullscreen mosaic view
-10. Overlay mosaic strip
-11. Community Directory for browsing and sharing examples
+1. Beautiful responsive photo galleries with justified layout
+2. Photo slider with mosaic thumbnails, comments and reactions
+3. Immersive lightbox experience
+4. Carousel with photos and videos
+5. Responsive mobile galleries with customizable photo information
+6. Quick Onboarding - create your first gallery in minutes
+7. Interactive shortcode playground with live preview
+8. Fullscreen slideshow with mosaic thumbnails
 
 == Frequently Asked Questions ==
 
