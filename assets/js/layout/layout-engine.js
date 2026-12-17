@@ -130,7 +130,8 @@
                     }
                     var rect = { x: best.x, y: best.y, width: best.width, height: best.height };
                     var result = search(index + 1, obstacles.concat([rect]), placements.concat([
-                        { id: box.id, rect: rect, overflow: best.width < size.width && !box.wrap ? 'ellipsis' : 'none' }
+                        { id: box.id, rect: rect, overflow: best.width < size.width && !box.wrap ? 'ellipsis' : 'none',
+                            wrap: !!box.wrap && best.width < size.width }
                     ]));
                     if (result) return result;
                     if (unresolved) return null;
@@ -190,5 +191,122 @@
         return { status: 'ok', variant: 'normal', bottom: host.y + host.height - counter.y + gap, reason: 'above-counter' };
     }
 
-    return Object.freeze({ computeLayout: computeLayout, computeActivityLayout: computeActivityLayout });
+    /** Classify a measured photo surface by its shorter side, never by viewport size. */
+    function classifySurface(stage) {
+        if (!geometry.validRect(stage) || stage.width <= 0 || stage.height <= 0) {
+            return { profile: 'unmeasured', minSide: null, maxControls: 0, allowText: false };
+        }
+        var minSide = Math.min(stage.width, stage.height);
+        if (minSide < 48) return { profile: 'image-only', minSide: minSide, maxControls: 0, allowText: false };
+        if (minSide < 80) return { profile: 'essential', minSide: minSide, maxControls: 1, allowText: false };
+        if (minSide < 120) return { profile: 'minimal', minSide: minSide, maxControls: 3, allowText: true };
+        if (minSide < 200) return { profile: 'compact', minSide: minSide, maxControls: 5, allowText: true };
+        return { profile: 'full', minSide: minSide, maxControls: Infinity, allowText: true };
+    }
+
+    /**
+     * Try the authored layout first, then apply adapter-supplied reversible
+     * degradations in order. This core only consumes measurements and returns
+     * effective state; it never mutates the requested configuration or DOM.
+     */
+    function computeProgressiveLayout(input) {
+        if (!input || (input.degradationSteps !== undefined && !Array.isArray(input.degradationSteps)) ||
+                (input.degradationSteps && input.degradationSteps.length > 32)) {
+            return { status: 'invalid', reason: 'invalid-degradation-steps', placements: [], trace: [] };
+        }
+        var steps = input.degradationSteps || [];
+        var declaredStepIds = new Set();
+        for (var declaredIndex = 0; declaredIndex < steps.length; declaredIndex++) {
+            var declared = steps[declaredIndex];
+            if (!declared || typeof declared.id !== 'string' || !declared.id || declaredStepIds.has(declared.id) ||
+                    !Array.isArray(declared.changes) || declared.changes.length > 64 ||
+                    (declared.gap !== undefined && (!Number.isFinite(declared.gap) || declared.gap < 0))) {
+                return { status: 'invalid', reason: 'invalid-degradation-step', placements: [], trace: [] };
+            }
+            declaredStepIds.add(declared.id);
+        }
+        var shapeCheck = computeLayout({ stage: input.stage, visibleRect: input.visibleRect,
+            obstacles: input.obstacles, items: input.items, gap: input.gap });
+        if (shapeCheck.status === 'invalid') return shapeCheck;
+        var profile = classifySurface(input.stage);
+        var profileHidden = [];
+        var eligibleItems = Array.isArray(input.items) ? input.items.slice() : [];
+        if (profile.profile !== 'unmeasured') {
+            if (!profile.allowText) {
+                eligibleItems = eligibleItems.filter(function (item) {
+                    if (item.kind === 'info') { profileHidden.push(item.id); return false; }
+                    return true;
+                });
+            }
+            if (Number.isFinite(profile.maxControls)) {
+                var controls = eligibleItems.filter(function (item) { return item.kind === 'control'; })
+                    .sort(function (a, b) { return Number(!!b.pinned) - Number(!!a.pinned) || (b.priority || 0) - (a.priority || 0) ||
+                        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+                var retained = new Set(controls.slice(0, profile.maxControls).map(function (item) { return item.id; }));
+                eligibleItems = eligibleItems.filter(function (item) {
+                    if (item.kind === 'control' && !retained.has(item.id) && !item.pinned) { profileHidden.push(item.id); return false; }
+                    return true;
+                });
+            }
+        }
+        var base = { stage: input.stage, visibleRect: input.visibleRect, obstacles: input.obstacles,
+            items: eligibleItems, gap: input.gap };
+        var result = computeLayout(base);
+        if (result.status === 'ok') return Object.assign({}, result, { profile: profile, degraded: [], hidden: profileHidden });
+        if (profile.profile === 'unmeasured') return result;
+
+        var ids = new Set();
+        var current = { stage: base.stage, visibleRect: base.visibleRect, obstacles: base.obstacles,
+            items: base.items.map(function (item) { return Object.assign({}, item,
+                { measurement: Object.assign({}, item.measurement) }); }), gap: base.gap };
+        var knownItemIds = new Set(base.items.map(function (item) { return item.id; }));
+        var applied = [];
+        var hidden = profileHidden.slice();
+        for (var s = 0; s < steps.length; s++) {
+            var step = steps[s];
+            if (!step || typeof step.id !== 'string' || !step.id || ids.has(step.id) ||
+                    !Array.isArray(step.changes) || step.changes.length > 64 ||
+                    (step.gap !== undefined && (!Number.isFinite(step.gap) || step.gap < 0))) {
+                return { status: 'invalid', reason: 'invalid-degradation-step', placements: [], trace: [] };
+            }
+            ids.add(step.id);
+            var nextItems = current.items.slice();
+            var nextHidden = hidden.slice();
+            var valid = true;
+            for (var c = 0; c < step.changes.length; c++) {
+                var change = step.changes[c];
+                if (!change || typeof change.item !== 'string' || !change.item) { valid = false; break; }
+                var index = nextItems.findIndex(function (item) { return item.id === change.item; });
+                if (index < 0) {
+                    if (knownItemIds.has(change.item) && nextHidden.indexOf(change.item) >= 0) continue;
+                    valid = false; break;
+                }
+                if (change.kind === 'hide') {
+                    if (nextItems[index].pinned) continue;
+                    nextItems.splice(index, 1);
+                    nextHidden.push(change.item);
+                } else if (change.kind === 'resize' && change.measurement &&
+                        change.measurement.state === 'known' && Number.isFinite(change.measurement.width) &&
+                        change.measurement.width > 0 && Number.isFinite(change.measurement.height) &&
+                        change.measurement.height > 0 && Number.isFinite(change.minWidth) && change.minWidth >= 0) {
+                    nextItems[index] = Object.assign({}, nextItems[index], { minWidth: change.minWidth,
+                        measurement: Object.assign({}, change.measurement),
+                        wrap: change.wrap === undefined ? nextItems[index].wrap : !!change.wrap });
+                } else { valid = false; break; }
+            }
+            if (!valid) return { status: 'invalid', reason: 'invalid-degradation-change', placements: [], trace: [] };
+            current = { stage: current.stage, visibleRect: current.visibleRect, obstacles: current.obstacles,
+                items: nextItems, gap: step.gap === undefined ? current.gap : step.gap };
+            hidden = nextHidden;
+            applied.push(step.id);
+            result = computeLayout(current);
+            if (result.status === 'ok') return Object.assign({}, result, { profile: profile,
+                degraded: applied, hidden: hidden });
+            if (result.status === 'invalid' || result.status === 'needs-measurement') return result;
+        }
+        return Object.assign({}, result, { profile: profile, degraded: applied, hidden: hidden });
+    }
+
+    return Object.freeze({ computeLayout: computeLayout, computeActivityLayout: computeActivityLayout,
+        classifySurface: classifySurface, computeProgressiveLayout: computeProgressiveLayout });
 }));

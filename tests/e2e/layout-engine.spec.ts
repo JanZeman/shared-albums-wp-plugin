@@ -171,6 +171,57 @@ test('shadow planning remeasures wrapped text before returning a complete result
     expect(result.after).toEqual(result.before);
 });
 
+test('progressive degradation keeps tiny tiles photo-first and restores every authored state', async ({ page }) => {
+    await page.setContent(`<style>
+        .jzsa-album { position:relative; width:70px; height:70px; }
+        .swiper-button-fullscreen, .swiper-button-download { position:absolute; top:10px; right:10px; width:44px; height:44px; margin:0; }
+        .jzsa-info-stack-top { position:absolute; top:10px; left:10px; width:150px; height:24px; }
+        .jzsa-info-box { display:block; width:150px; height:24px; white-space:nowrap; }
+    </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="swiper-button-fullscreen" aria-label="Open fullscreen"></button>
+        <button class="swiper-button-download" aria-label="Download"></button>
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box" data-jzsa-layout-role="info.title">Album title</div></div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.jzsa-album').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const title = host.querySelector('.jzsa-info-box') as HTMLElement;
+        const primary = host.querySelector('.swiper-button-fullscreen') as HTMLElement;
+        const secondary = host.querySelector('.swiper-button-download') as HTMLElement;
+        const styleValue = (element: HTMLElement) => element.getAttribute('style') || null;
+        const before = {
+            titleStyle: styleValue(title), primaryStyle: styleValue(primary),
+            secondaryStyle: styleValue(secondary), titleAria: title.getAttribute('aria-hidden'),
+            secondaryTabIndex: secondary.getAttribute('tabindex')
+        };
+        const plan = adapter.plan(host, w.JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const degraded = {
+            profile: plan.profile.profile, hidden: plan.hidden,
+            titleDisplay: getComputedStyle(title).display,
+            primaryDisplay: getComputedStyle(primary).display,
+            secondaryDisplay: getComputedStyle(secondary).display
+        };
+        if (restore) restore();
+        return { plan, applied: !!restore, before, after: {
+            titleStyle: styleValue(title), primaryStyle: styleValue(primary),
+            secondaryStyle: styleValue(secondary), titleAria: title.getAttribute('aria-hidden'),
+            secondaryTabIndex: secondary.getAttribute('tabindex')
+        }, degraded };
+    });
+    expect(result.plan.status).toBe('ok');
+    expect(result.degraded.profile).toBe('essential');
+    expect(result.degraded.hidden).toEqual(expect.arrayContaining(['info.title', 'action-1']));
+    expect(result.degraded.titleDisplay).toBe('none');
+    expect(result.degraded.primaryDisplay).not.toBe('none');
+    expect(result.degraded.secondaryDisplay).toBe('none');
+    expect(result.applied).toBe(true);
+    expect(result.after).toEqual(result.before);
+});
+
 test('colliding inline actions move to the nearest free interval and retain their hit size', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }

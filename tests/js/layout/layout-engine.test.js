@@ -2,7 +2,101 @@ import { describe, expect, test } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { computeLayout } = require('../../../assets/js/layout/layout-engine.js');
+const { computeLayout, classifySurface, computeProgressiveLayout } = require('../../../assets/js/layout/layout-engine.js');
+
+describe('progressive layout profiles', () => {
+    test.each([
+        [47, 300, 'image-only', 0, false],
+        [48, 300, 'essential', 1, false],
+        [79, 300, 'essential', 1, false],
+        [80, 300, 'minimal', 3, true],
+        [119, 300, 'minimal', 3, true],
+        [120, 300, 'compact', 5, true],
+        [199, 300, 'compact', 5, true],
+        [200, 300, 'full', Infinity, true],
+        [900, 119, 'minimal', 3, true],
+    ])('classifies %i x %i as %s', (width, height, profile, maxControls, allowText) => {
+        expect(classifySurface({ x: 0, y: 0, width, height })).toMatchObject({ profile, maxControls, allowText });
+    });
+
+    test('rejects invalid and unmeasured surfaces distinctly', () => {
+        expect(classifySurface({ x: 0, y: 0, width: 0, height: 100 }).profile).toBe('unmeasured');
+        expect(classifySurface(null).profile).toBe('unmeasured');
+    });
+});
+
+describe('progressive layout planning', () => {
+    const stage = { x: 0, y: 0, width: 100, height: 100 };
+    const text = { id: 'info.title', kind: 'info', priority: 60, anchor: 'left', y: 10, order: 0, minWidth: 40, wrap: false,
+        measurement: { state: 'known', width: 60, height: 20 } };
+    const primary = { id: 'action.open', kind: 'control', priority: 100, anchor: 'right', y: 10, order: 1, minWidth: 32, wrap: false,
+        measurement: { state: 'known', width: 32, height: 32 } };
+    const input = (overrides = {}) => ({ stage, gap: 6, obstacles: [], items: [text, primary], degradationSteps: [], ...overrides });
+
+    test('keeps the authored layout when it already fits', () => {
+        const result = computeProgressiveLayout(input({ stage: { ...stage, width: 200, height: 200 } }));
+        expect(result).toMatchObject({ status: 'ok', profile: { profile: 'full' }, degraded: [], hidden: [] });
+    });
+
+    test('applies compact measurements progressively and stops at the first fitting step', () => {
+        const compactText = { state: 'known', width: 38, height: 16 };
+        const compactControl = { state: 'known', width: 32, height: 32 };
+        const result = computeProgressiveLayout(input({ obstacles: [{ x: 42, y: 0, width: 16, height: 100 }],
+            degradationSteps: [
+                { id: 'compact-spacing', gap: 2, changes: [{ kind: 'resize', item: text.id, minWidth: 36,
+                    measurement: compactText }, { kind: 'resize', item: primary.id, minWidth: 30,
+                    measurement: compactControl }] },
+                { id: 'hide-info', changes: [{ kind: 'hide', item: text.id }] },
+                { id: 'remove-primary', changes: [{ kind: 'hide', item: primary.id }] },
+            ] }));
+        expect(result).toMatchObject({ status: 'ok', profile: { profile: 'minimal' }, degraded: ['compact-spacing'], hidden: [] });
+        expect(result.placements.map(({ id }) => id)).toEqual([text.id, primary.id]);
+    });
+
+    test('reports hidden elements in deterministic step order and never mutates requested input', () => {
+        const requested = input({ obstacles: [{ x: 0, y: 0, width: 70, height: 70 }],
+            degradationSteps: [
+                { id: 'hide-info', changes: [{ kind: 'hide', item: text.id }] },
+                { id: 'hide-open', changes: [{ kind: 'hide', item: primary.id }] },
+            ] });
+        const original = JSON.parse(JSON.stringify(requested));
+        const result = computeProgressiveLayout(requested);
+        expect(result).toMatchObject({ status: 'ok', degraded: ['hide-info', 'hide-open'], hidden: [text.id, primary.id] });
+        expect(result.placements).toEqual([]);
+        expect(requested).toEqual(original);
+    });
+
+    test('rejects malformed or repeated degradation steps rather than returning a partial plan', () => {
+        expect(computeProgressiveLayout(input({ degradationSteps: [{ id: 'same', changes: [{ kind: 'hide', item: text.id }] },
+            { id: 'same', changes: [{ kind: 'hide', item: primary.id }] }] })))
+            .toMatchObject({ status: 'invalid', reason: 'invalid-degradation-step', placements: [] });
+        expect(computeProgressiveLayout(input({ obstacles: [{ x: 0, y: 0, width: 100, height: 100 }],
+            degradationSteps: [{ id: 'bad', changes: [{ kind: 'hide', item: 'missing' }] }] })))
+            .toMatchObject({ status: 'invalid', reason: 'invalid-degradation-change', placements: [] });
+    });
+
+    test('does not apply text degradation below the defined no-text profile unless supplied', () => {
+        const result = computeProgressiveLayout(input({ stage: { x: 0, y: 0, width: 70, height: 70 },
+            obstacles: [{ x: 0, y: 0, width: 70, height: 70 }] }));
+        expect(result.profile).toMatchObject({ profile: 'essential', allowText: false });
+        expect(result.status).toBe('unfit');
+        expect(result.degraded).toEqual([]);
+        expect(result.hidden).toEqual([text.id]);
+    });
+
+    test('keeps only the highest-priority control allowed by the tile profile', () => {
+        const controls = [
+            { ...primary, id: 'action-primary', priority: 100 },
+            { ...primary, id: 'action-secondary', priority: 60 },
+        ];
+        const result = computeProgressiveLayout(input({ stage: { x: 0, y: 0, width: 70, height: 70 },
+            items: [text, ...controls] }));
+        expect(result.profile.profile).toBe('essential');
+        expect(result.hidden).toContain(text.id);
+        expect(result.hidden).toContain('action-secondary');
+        expect(result.placements.map(({ id }) => id)).toEqual(['action-primary']);
+    });
+});
 
 describe('measured information box layout', () => {
     const stage = { x: 0, y: 0, width: 400, height: 300 };

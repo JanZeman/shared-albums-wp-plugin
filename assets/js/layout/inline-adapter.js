@@ -37,6 +37,27 @@
         return box.getAttribute('data-jzsa-layout-role') || (box.classList.contains('swiper-pagination') ? 'info.bottom' : 'info-' + index);
     }
 
+    function actionPriority(action) {
+        if (action.classList.contains('swiper-button-lightbox') || action.classList.contains('swiper-button-fullscreen') ||
+                action.classList.contains('jzsa-gallery-thumb-fs-btn')) return 100;
+        if (action.classList.contains('swiper-button-prev') || action.classList.contains('swiper-button-next')) return 90;
+        if (action.classList.contains('swiper-button-external-link') || action.classList.contains('jzsa-gallery-thumb-link-btn')) return 80;
+        if (action.classList.contains('swiper-button-play-pause')) return 70;
+        if (action.classList.contains('swiper-button-download') || action.classList.contains('jzsa-gallery-thumb-download-btn')) return 60;
+        return 50;
+    }
+
+    function infoPriority(id) {
+        if (/title|filename/.test(id)) return 60;
+        if (/description|caption/.test(id)) return 50;
+        if (/date/.test(id)) return 40;
+        if (/dimension|metadata|exif/.test(id)) return 30;
+        if (/pagination|bottom/.test(id)) return 20;
+        if (/primary/.test(id)) return 60;
+        if (/secondary/.test(id)) return 50;
+        return 10;
+    }
+
     function findBox(boxes, id) {
         for (var i = 0; i < boxes.length; i++) {
             if (boxes[i].getAttribute('data-jzsa-layout-role') === id) return boxes[i];
@@ -105,7 +126,7 @@
     }
 
     /** Measure wrapped text at a requested visual width without changing the box. */
-    function measureAtWidth(box, width, preferredWidth) {
+    function measureAtWidth(box, width, preferredWidth, whiteSpace) {
         if (!box || !box.parentElement || !Number.isFinite(width) || width <= 0 || !box.offsetWidth) return null;
         var current = rect(box);
         var scale = current.width / box.offsetWidth;
@@ -126,6 +147,7 @@
         css.setProperty('width', width / scale + 'px', 'important');
         css.setProperty('max-width', 'none', 'important');
         css.setProperty('height', 'auto', 'important');
+        if (whiteSpace) css.setProperty('white-space', whiteSpace, 'important');
         box.parentElement.appendChild(clone);
         try {
             var measured = rect(clone);
@@ -178,7 +200,8 @@
         actions.forEach(function (action, index) {
             var r = rect(action);
             var center = r.x + r.width / 2;
-            items.push({ id: 'action-' + index, anchor: center < stage.x + stage.width / 2 ? 'left' : 'right',
+            items.push({ id: 'action-' + index, kind: 'control', priority: actionPriority(action),
+                pinned: action === host.ownerDocument.activeElement, anchor: center < stage.x + stage.width / 2 ? 'left' : 'right',
                 preferredX: r.x, y: r.y, order: index, minWidth: r.width, wrap: false, allowVerticalShift: true,
                 measurement: { state: 'known', width: r.width, height: r.height } });
         });
@@ -206,7 +229,8 @@
                         height: wrapped.height, measuredAtWidth: wrapped.measuredAtWidth };
                 }
             }
-            var item = { id: boxId(box, index), anchor: align, y: r.y, order: actions.length + index,
+            var id = boxId(box, index);
+            var item = { id: id, kind: 'info', priority: infoPriority(id), anchor: align, y: r.y, order: actions.length + index,
                 minWidth: Math.min(120, r.width), wrap: style.whiteSpace !== 'nowrap',
                 allowVerticalShift: true,
                 measurement: measurement };
@@ -240,6 +264,47 @@
         var actionItems = input.items.filter(function (item) { return item.id.indexOf('action-') === 0; });
         var boxItems = input.items.filter(function (item) { return item.id.indexOf('action-') !== 0; });
         var gap = input.gap;
+        var degradationSteps = [];
+        degradationSteps.push({ id: 'reduce-spacing-1', gap: 4, changes: [] });
+        degradationSteps.push({ id: 'reduce-spacing-2', gap: 2, changes: [] });
+        function changedSize(item, target) {
+            var width = Math.min(item.measurement.width, target);
+            var height = Math.min(item.measurement.height, target);
+            return width < item.measurement.width || height < item.measurement.height ? {
+                kind: 'resize', item: item.id, minWidth: Math.min(width, 24),
+                measurement: { state: 'known', width: width, height: height }
+            } : null;
+        }
+        [0.8, 0.6].forEach(function (ratio) {
+            var changes = boxItems.map(function (item) {
+                var box = findBox(boxes, item.id);
+                var width = item.measurement.width * ratio;
+                if (!box || width < 24 || width >= item.measurement.width) return null;
+                var measured = measureAtWidth(box, width, item.measurement.width, 'normal');
+                return measured ? { kind: 'resize', item: item.id, minWidth: Math.min(width, 24), measurement: measured, wrap: true } : null;
+            }).filter(Boolean);
+            if (changes.length) degradationSteps.push({ id: 'compact-information-' + Math.round(ratio * 100), changes: changes });
+        });
+        [32, 24].forEach(function (size) {
+            var changes = actionItems.map(function (item) { return changedSize(item, size); }).filter(Boolean);
+            if (changes.length) degradationSteps.push({ id: 'compact-controls-' + size, changes: changes });
+        });
+        boxItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
+            .forEach(function (item) { degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] }); });
+        // Keep only the most useful actions when all other reversible options fail.
+        actionItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
+            .slice(0, Math.max(0, actionItems.length - 1))
+            .forEach(function (item) {
+                var element = findAction(actions, item.id);
+                if (element && !item.pinned) {
+                    degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] });
+                }
+            });
+        degradationSteps.push({ id: 'image-only', changes: input.items.filter(function (item) {
+            return !item.pinned;
+        }).map(function (item) {
+            return { kind: 'hide', item: item.id };
+        }) });
         function fitItems(items, obstacles) {
             if (!items.length) return { status: 'ok', placements: [], trace: [], reason: 'no-items' };
             var measuredRequests = new Set();
@@ -266,6 +331,15 @@
         // Search controls and information together. If a preferred control row
         // blocks text, bounded backtracking can try another control placement
         // before declaring the complete layout unfit.
+        var progressive = null;
+        if (typeof engine.computeProgressiveLayout === 'function') {
+            progressive = engine.computeProgressiveLayout({ stage: input.stage, visibleRect: input.visibleRect,
+                obstacles: input.obstacles, items: actionItems.concat(boxItems), gap: gap,
+                degradationSteps: degradationSteps });
+            if (progressive.status === 'ok') return progressive;
+            if (progressive.profile && progressive.profile.profile !== 'full') return progressive;
+        }
+
         var combinedResult = fitItems(actionItems.concat(boxItems), input.obstacles);
         if (combinedResult.status === 'ok') return combinedResult;
 
@@ -300,12 +374,28 @@
             var box = action ? findAction(actions, placement.id) : findBox(boxes, placement.id);
             if (!box || !placement.rect || ![placement.rect.x, placement.rect.y, placement.rect.width, placement.rect.height].every(Number.isFinite) ||
                     placement.rect.width <= 0 || placement.rect.height <= 0) return null;
-            entries.push({ box: box, rect: placement.rect, action: action,
+            entries.push({ box: box, rect: placement.rect, action: action, overflow: placement.overflow, wrap: placement.wrap,
                 standalone: !action && box.parentElement === host });
         }
+        (Array.isArray(result.hidden) ? result.hidden : []).forEach(function (id) {
+            var action = id.indexOf('action-') === 0;
+            var element = action ? findAction(actions, id) : findBox(boxes, id);
+            if (element && !entries.some(function (entry) { return entry.box === element; })) {
+                entries.push({ box: element, hidden: true, action: action, standalone: false });
+            }
+        });
         var saved = [];
         var attributes = [];
+        var originalStyleAttributes = new Map();
+        function setAttribute(element, name, value) {
+            attributes.push({ element: element, name: name, value: element.hasAttribute(name) ? element.getAttribute(name) : null });
+            if (value === null) element.removeAttribute(name);
+            else element.setAttribute(name, value);
+        }
         function set(element, property, value) {
+            if (!originalStyleAttributes.has(element)) {
+                originalStyleAttributes.set(element, element.hasAttribute('style') ? element.getAttribute('style') : null);
+            }
             saved.push({ element: element, property: property, value: element.style.getPropertyValue(property),
                 priority: element.style.getPropertyPriority(property) });
             element.style.setProperty(property, value, 'important');
@@ -316,23 +406,26 @@
                 else item.element.style.removeProperty(item.property);
             });
             saved.length = 0;
+            originalStyleAttributes.forEach(function (value, element) {
+                if (value === null && !(element.getAttribute('style') || '').trim()) element.removeAttribute('style');
+            });
+            originalStyleAttributes.clear();
             attributes.forEach(function (item) {
-                if (item.value === null) item.element.removeAttribute('data-jzsa-layout-active');
-                else item.element.setAttribute('data-jzsa-layout-active', item.value);
+                if (item.value === null) item.element.removeAttribute(item.name);
+                else item.element.setAttribute(item.name, item.value);
             });
             attributes.length = 0;
         }
         var stacks = [];
         entries.forEach(function (entry) {
-            if (entry.action || entry.standalone) return;
+            if (entry.hidden || entry.action || entry.standalone) return;
             var stack = entry.box.parentElement;
             if (stacks.indexOf(stack) >= 0) return;
             stacks.push(stack);
             var computed = stack.ownerDocument.defaultView.getComputedStyle(stack);
             var visual = { transform: computed.transform, origin: computed.transformOrigin,
                 pointerEvents: computed.pointerEvents, zIndex: computed.zIndex };
-            attributes.push({ element: stack, value: stack.getAttribute('data-jzsa-layout-active') });
-            stack.setAttribute('data-jzsa-layout-active', 'v1');
+            setAttribute(stack, 'data-jzsa-layout-active', 'v1');
             set(stack, 'transform', visual.transform);
             set(stack, 'transform-origin', visual.origin);
             set(stack, 'pointer-events', visual.pointerEvents);
@@ -353,7 +446,7 @@
         if (invalidStack) { restore(); return null; }
         entries.forEach(function (entry) {
             var box = entry.box;
-            if (entry.action || entry.standalone) return;
+            if (entry.hidden || entry.action || entry.standalone) return;
             var stack = box.parentElement;
             var m = metrics.get(stack);
             set(box, 'position', 'absolute');
@@ -363,8 +456,16 @@
             set(box, 'right', 'auto');
             set(box, 'bottom', 'auto');
             set(box, 'width', entry.rect.width / m.xScale + 'px');
+            set(box, 'height', entry.rect.height / m.yScale + 'px');
             set(box, 'max-width', 'none');
             set(box, 'min-width', '0');
+            if (entry.overflow === 'ellipsis') {
+                set(box, 'white-space', 'nowrap');
+                set(box, 'overflow', 'hidden');
+                set(box, 'text-overflow', 'ellipsis');
+            } else if (entry.wrap) {
+                set(box, 'white-space', 'normal');
+            }
             ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'].forEach(function (property) {
                 set(box, property, '0px');
             });
@@ -377,6 +478,12 @@
             restore(); return null;
         }
         entries.forEach(function (entry) {
+            if (entry.hidden) {
+                set(entry.box, 'display', 'none');
+                setAttribute(entry.box, 'aria-hidden', 'true');
+                if (entry.action) setAttribute(entry.box, 'tabindex', '-1');
+                return;
+            }
             if (!entry.action && !entry.standalone) return;
             var button = entry.box;
             set(button, 'position', 'absolute');
@@ -387,7 +494,10 @@
             set(button, 'bottom', 'auto');
             set(button, 'width', entry.rect.width / hostXScale + 'px');
             if (entry.action) set(button, 'height', entry.rect.height / hostYScale + 'px');
-            else set(button, 'max-width', 'none');
+            else {
+                set(button, 'height', entry.rect.height / hostYScale + 'px');
+                set(button, 'max-width', 'none');
+            }
             ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'].forEach(function (property) {
                 set(button, property, '0px');
             });
@@ -396,6 +506,7 @@
         });
         // A theme's transforms or unsupported geometry must never yield a partial plan.
         var mismatch = entries.some(function (entry) {
+            if (entry.hidden) return false;
             var actual = rect(entry.box);
             return Math.abs(actual.x - entry.rect.x) > 1 || Math.abs(actual.y - entry.rect.y) > 1 ||
                 Math.abs(actual.width - entry.rect.width) > 1 || Math.abs(actual.height - entry.rect.height) > 1;
