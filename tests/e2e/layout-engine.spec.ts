@@ -726,6 +726,76 @@ test('one tile scheduler handles a large album and follows the visible viewport'
     expect(await page.locator('#item-99 .jzsa-info-box').evaluate((el: HTMLElement) => el.style.position)).toBe('');
 });
 
+test('partially visible gallery tiles receive PDL and notify the album warning', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    await page.setContent(`<style>
+        html, body { margin: 0 }
+        .spacer { height: 500px }
+        .jzsa-album { position:relative; width:320px }
+        .jzsa-gallery-item { position:relative; width:320px; height:240px }
+        .jzsa-info-stack-top, .jzsa-info-stack-bottom { position:absolute; left:0; right:0; display:flex; justify-content:center }
+        .jzsa-info-stack-top { top:4px }
+        .jzsa-info-stack-bottom { bottom:4px }
+        .jzsa-info-box { box-sizing:border-box; width:280px; height:160px; font-size:48px; white-space:normal }
+    </style><div class="spacer"></div>
+    <div class="jzsa-album" id="partial-visibility" data-mode="gallery" data-jzsa-controls-style="outline">
+        <div class="jzsa-gallery-item" id="partial-tile">
+            <div class="jzsa-info-stack-top"><div class="jzsa-info-box jzsa-info-top-secondary" data-jzsa-layout-role="info.top.secondary">Secondary photo details occupy a tall area.</div></div>
+            <div class="jzsa-info-stack-bottom"><div class="jzsa-info-box jzsa-info-bottom" data-jzsa-layout-role="info.bottom">Photo counter and caption occupy a tall area.</div></div>
+        </div>
+    </div><div id="jzsa-layout-warning-partial-visibility" hidden>Layout degraded.</div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    await page.evaluate(() => {
+        const album = document.querySelector('#partial-visibility')!;
+        (window as any).controller = (window as any).JZSALayoutInlineAdapter.createTileController(
+            album, (window as any).JZSALayoutEngine, '.jzsa-gallery-item'
+        );
+    });
+
+    await expect.poll(() => page.locator('#partial-tile').evaluate((tile) => {
+        const r = tile.getBoundingClientRect();
+        return r.top < innerHeight && r.bottom > 0;
+    })).toBe(true);
+    await expect.poll(() => page.locator('#partial-tile .jzsa-info-bottom').evaluate((el: HTMLElement) => el.style.display)).toBe('none');
+    await expect(page.locator('#jzsa-layout-warning-partial-visibility')).toBeVisible();
+    await page.evaluate(() => (window as any).controller.dispose());
+});
+
+test('carousel tiles reflow when a shared control becomes visible after initialization', async ({ page }) => {
+    await page.setContent(`<style>
+        .jzsa-album { position:relative; width:200px; height:100px }
+        .swiper-slide { position:relative; width:200px; height:100px }
+        .jzsa-carousel-slide-overlay-btn { position:absolute; top:0; left:0; width:44px; height:44px }
+        .swiper-button-play-pause { position:absolute; top:0; left:0; width:44px; height:44px }
+        .hidden { display:none }
+    </style><div class="jzsa-album" data-mode="carousel">
+        <button class="swiper-button-play-pause hidden"></button>
+        <div class="swiper-wrapper"><div class="swiper-slide"><button class="swiper-button-external-link jzsa-carousel-slide-overlay-btn"></button></div></div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    await page.evaluate(() => {
+        const w = window as any;
+        w.controller = w.JZSALayoutInlineAdapter.createTileController(
+            document.querySelector('.jzsa-album'), w.JZSALayoutEngine, ':scope > .swiper-wrapper > .swiper-slide'
+        );
+    });
+    const tileButton = page.locator('.swiper-slide .swiper-button-external-link');
+    const playPause = page.locator('.swiper-button-play-pause');
+    await expect.poll(() => tileButton.evaluate((button: HTMLElement) => button.style.left)).toBe('0px');
+    await playPause.evaluate((button: HTMLElement) => button.classList.remove('hidden'));
+    await expect.poll(async () => {
+        const tile = await tileButton.boundingBox();
+        const shared = await playPause.boundingBox();
+        return !!tile && !!shared && (tile.x + tile.width <= shared.x || tile.x >= shared.x + shared.width ||
+            tile.y + tile.height <= shared.y || tile.y >= shared.y + shared.height);
+    }).toBe(true);
+    await page.evaluate(() => (window as any).controller.dispose());
+});
+
 test('viewer shadow plan respects the scaled info stack and retains the center anchor', async ({ page }) => {
     await gotoFixture(page, '/?pagename=viewer-fixture');
     const album = page.locator('.jzsa-album.swiper').first();

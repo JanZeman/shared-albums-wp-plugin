@@ -5606,6 +5606,9 @@
             // Add fullscreen class for CSS styling
             $(containerElement).addClass('jzsa-is-fullscreen');
             applyFullscreenDisplayOverrides(containerElement, swiper, params, true);
+            // Native fullscreen changes do not pass through toggleFullscreen(),
+            // so publish the viewer-state change after the class is in place.
+            $(containerElement).trigger('jzsa:viewer-state', [true]);
 
             // Apply fullscreen background color if set
             var fsBgColor = $(containerElement).attr('data-fullscreen-background-color');
@@ -5779,6 +5782,7 @@
                 );
                 clearCountdownRing($(containerElement));
             }
+            $(containerElement).trigger('jzsa:viewer-state', [isReturningToLightbox]);
 
             params.slideshowPausedByInteraction = false;
 
@@ -8645,6 +8649,7 @@
                 swiper.on('slideChangeTransitionEnd', updateAllInfoBoxes);
                 swiper.on('resize', updateAllInfoBoxes);
                 $container.on('jzsa:fullscreen-state', updateAllInfoBoxes);
+                $container.on('jzsa:viewer-state', updateAllInfoBoxes);
                 $container.on('jzsa:exif-update', updateAllInfoBoxes);
             } else {
                 updateAllInfoBoxes();

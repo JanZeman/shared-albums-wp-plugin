@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import { mkdtempSync,writeFileSync,rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join,resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { generate,coverage,shortcode,WIDTHS } from './cases.mjs';
-import { intersection,inspect } from './oracle.mjs';
+import { intersection,inspect,collect } from './oracle.mjs';
 import { classifyGalleryState,compareGeometry,GEOMETRY_TOLERANCE } from './contracts.mjs';
 import { movePointerToReveal,activateControlAtPoint } from './interactions.mjs';
 import { RUN_LEVELS,selectRunLevel,selectShard,viewerPairKey } from './profiles.mjs';
@@ -26,6 +27,26 @@ test('independent intersection oracle detects overlap but not edges or subpixel 
   assert.equal(intersection(r(0,0,10,10),r(9.5,0,20,10)),null);
   assert.deepEqual(intersection(r(0,0,10,10),r(8,3,20,8)),{width:2,height:5,area:10});
   assert.equal(intersection(r(0,0,10,10),r(11,11,20,20)),null);
+});
+test('browser oracle ignores collisions behind an ancestor overflow clip',()=>{
+  const dom=new JSDOM('<div class="shell" style="overflow:hidden;height:100px"><div id="album" class="jzsa-album" data-mode="gallery" style="overflow:visible"><div class="jzsa-gallery-item" style="overflow:visible"><div class="jzsa-info-box jzsa-info-top-secondary">Top</div><div class="jzsa-info-box jzsa-info-bottom">Bottom</div></div></div></div>');
+  const previous={document:globalThis.document,getComputedStyle:globalThis.getComputedStyle,innerWidth:globalThis.innerWidth,innerHeight:globalThis.innerHeight};
+  globalThis.document=dom.window.document;
+  globalThis.getComputedStyle=dom.window.getComputedStyle.bind(dom.window);
+  globalThis.innerWidth=800;globalThis.innerHeight=600;
+  const bounds=(node,value)=>{node.getBoundingClientRect=()=>({x:value.left,y:value.top,left:value.left,top:value.top,right:value.right,bottom:value.bottom,width:value.right-value.left,height:value.bottom-value.top});};
+  const shell=document.querySelector('.shell'),album=document.querySelector('#album'),tile=document.querySelector('.jzsa-gallery-item');
+  bounds(shell,{left:0,top:0,right:320,bottom:100});
+  bounds(album,{left:0,top:0,right:320,bottom:300});
+  bounds(tile,{left:0,top:80,right:320,bottom:180});
+  bounds(tile.children[0],{left:10,top:105,right:310,bottom:145});
+  bounds(tile.children[1],{left:10,top:103,right:310,bottom:143});
+  try {
+    assert.deepEqual(collect(album).items,[]);
+  } finally {
+    globalThis.document=previous.document;globalThis.getComputedStyle=previous.getComputedStyle;
+    globalThis.innerWidth=previous.innerWidth;globalThis.innerHeight=previous.innerHeight;dom.window.close();
+  }
 });
 test('related geometry is exempt, independent controls are not',()=>{
   const a=item('button',r(0,0,20,20),['icon']);const b=item('icon',r(4,4,16,16),['button']);

@@ -39,6 +39,21 @@ export function collect(root) {
   const rect = r => ({left:r.left,top:r.top,right:r.right,bottom:r.bottom});
   const intersect = (a,b) => ({left:Math.max(a.left,b.left),top:Math.max(a.top,b.top),right:Math.min(a.right,b.right),bottom:Math.min(a.bottom,b.bottom)});
   const area = a => Math.max(0,a.right-a.left)*Math.max(0,a.bottom-a.top);
+  const clipStage = (surface,stage) => {
+    let clipped=intersect(stage,rootRect);
+    for(let ancestor=surface;ancestor;ancestor=ancestor.parentElement){
+      const style=getComputedStyle(ancestor),bounds=rect(ancestor.getBoundingClientRect());
+      if(style.overflowX!=='visible'){
+        clipped.left=Math.max(clipped.left,bounds.left);
+        clipped.right=Math.min(clipped.right,bounds.right);
+      }
+      if(style.overflowY!=='visible'){
+        clipped.top=Math.max(clipped.top,bounds.top);
+        clipped.bottom=Math.min(clipped.bottom,bounds.bottom);
+      }
+    }
+    return intersect(clipped,{left:0,top:0,right:innerWidth,bottom:innerHeight});
+  };
   const rootRect=rect(root.getBoundingClientRect());
   const selected=new Map();
   for(const [role,selector] of candidates) for(const node of root.querySelectorAll(selector)) if(!selected.has(node)) selected.set(node,role);
@@ -74,7 +89,7 @@ export function collect(root) {
     // control below the fold is not clipped by the layout; users can scroll to
     // it. Measure the complete gallery/tile surface and use the viewport only
     // for hit-testing controls that can currently receive a pointer event.
-    const layoutStage=intersect(stage,rootRect);
+    const layoutStage=clipStage(tile||root,stage);
     if(area(layoutStage)<=1) continue;
     const clipped=intersect(bounds,layoutStage);
     if(area(clipped)<=1) continue;

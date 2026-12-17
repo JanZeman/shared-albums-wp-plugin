@@ -715,8 +715,13 @@
         var restores = new Map();
         var known = new Set();
         var visible = new Set();
+        var observedRootObstacles = new Set();
         var frame = null;
         var disposed = false;
+        var rootObstacleSelector = ':scope > .swiper-button-prev, :scope > .swiper-button-next, ' +
+            ':scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, ' +
+            ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, :scope > .swiper-pagination, ' +
+            ':scope > .jzsa-activity-container, :scope > .jzsa-lightbox-close, :scope > .swiper-slideshow-progress';
         var intersection = typeof view.IntersectionObserver === 'function' ? new view.IntersectionObserver(function (entries) {
             if (disposed) return;
             entries.forEach(function (entry) {
@@ -740,6 +745,7 @@
                 if (intersection) intersection.observe(tile);
                 else visible.add(tile);
             });
+            if (observeRootObstacles()) schedule();
         }
         function markInteractedTile(event) {
             var target = event.target;
@@ -781,6 +787,20 @@
         }
         var observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
         if (observer) observer.observe(album);
+        var rootObstacleObserver = typeof view.MutationObserver === 'function' ? new view.MutationObserver(schedule) : null;
+        function observeRootObstacles() {
+            var changed = false;
+            Array.prototype.forEach.call(album.querySelectorAll(rootObstacleSelector), function (element) {
+                if (observedRootObstacles.has(element)) return;
+                observedRootObstacles.add(element);
+                if (observer) observer.observe(element);
+                if (rootObstacleObserver) rootObstacleObserver.observe(element, {
+                    attributes: true, attributeFilter: ['class', 'style', 'aria-hidden', 'hidden']
+                });
+                changed = true;
+            });
+            return changed;
+        }
         var stateObserver = typeof view.MutationObserver === 'function' ? new view.MutationObserver(schedule) : null;
         if (stateObserver) stateObserver.observe(album, { attributes: true, attributeFilter: ['class', 'data-jzsa-controls-style'] });
         var mutation = typeof view.MutationObserver === 'function' ? new view.MutationObserver(function (records) {
@@ -788,6 +808,7 @@
                 return Array.prototype.some.call(record.addedNodes, hasTile) || Array.prototype.some.call(record.removedNodes, hasTile);
             });
             if (changed) { syncTiles(); schedule(); }
+            else if (observeRootObstacles()) schedule();
         }) : null;
         function hasTile(node) {
             return node.nodeType === 1 && (node.matches('.jzsa-gallery-item, .swiper-slide') ||
@@ -810,6 +831,7 @@
             disposed = true;
             if (frame !== null) view.cancelAnimationFrame(frame);
             if (observer) observer.disconnect();
+            if (rootObstacleObserver) rootObstacleObserver.disconnect();
             if (stateObserver) stateObserver.disconnect();
             if (intersection) intersection.disconnect();
             if (mutation) mutation.disconnect();
@@ -823,6 +845,7 @@
             clear();
             known.clear();
             visible.clear();
+            observedRootObstacles.clear();
             untrack();
         }
         untrack = trackAttachment(album, dispose);

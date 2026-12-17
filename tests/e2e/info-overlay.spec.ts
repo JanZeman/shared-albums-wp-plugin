@@ -122,6 +122,28 @@ test.describe('Info overlay - info-top placeholder substitution', () => {
     });
 });
 
+test('fullscreen entry refreshes viewer-specific info text and exit hides viewer-only text', async ({ page }) => {
+    await gotoFixture(page, '/?pagename=random-fixture');
+    const album = await waitForAlbum(page, 9);
+    const box = album.locator('.jzsa-info-box.jzsa-info-top');
+    await expect(box).toBeAttached();
+    await expect(box).toBeHidden();
+
+    await album.evaluate((element) => {
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: element });
+        document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    await expect(album).toHaveClass(/jzsa-is-fullscreen/, { timeout: 10_000 });
+    await expect(box).toHaveText(/^Wild\s+\d+$/, { timeout: 5_000 });
+
+    await page.evaluate(() => {
+        Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
+        document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    await expect(album).not.toHaveClass(/jzsa-is-fullscreen/, { timeout: 10_000 });
+    await expect(box).toBeHidden();
+});
+
 test.describe('Info overlay - data attributes', () => {
     test.beforeEach(async ({ page }) => {
         await gotoFixture(page, FIXTURE_URL);

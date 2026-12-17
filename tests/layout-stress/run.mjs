@@ -69,7 +69,7 @@ async function run() {
   let browser=null;
   const manifestHash=digest(JSON.stringify({version:VERSION,sourceManifestHash,level,shard,wanted,pilot:args.includes('--pilot'),caseIds:cases.map(testCase=>testCase.id)}));
   const startedMonotonicMs=Number(startedMonotonic)/1e6;
-  const header={type:'header',version:VERSION,runnerVersion:6,level,sourceManifestHash,manifestHash,startedAt,commit,browser:browserName,shard,expected:cases.length,runToken,environment:fixture.environment,runnerConfig:{caseIsolation:'one-page-and-context-per-case',actionTimeoutMs:10000,geometryTolerance:0.75,touchReveal:'gallery-touch-event-sequence',touchActivation:'touchscreen-tap',progressiveDegradation:'separate-expected-suppressions'}};
+  const header={type:'header',version:VERSION,runnerVersion:11,level,sourceManifestHash,manifestHash,startedAt,commit,browser:browserName,shard,expected:cases.length,runToken,environment:fixture.environment,runnerConfig:{caseIsolation:'one-page-and-context-per-case',actionTimeoutMs:10000,geometryTolerance:0.75,touchReveal:'synthetic-touch-or-pointer-events-without-click',touchActivation:'touchscreen-tap',progressiveDegradation:'separate-expected-suppressions'}};
   write(out,'');
   const record=row=>appendFileSync(out,JSON.stringify(row)+'\n');
   const summary={cases:0,issues:0,errors:0,clean:0};
@@ -99,6 +99,22 @@ async function run() {
           return route.abort();
         });
         page=await context.newPage();page.setDefaultTimeout(10000);
+        if(process.env.JZSA_LAYOUT_STRESS_CAPTURE_PLAN==='1')await page.addInitScript(()=>{
+          const Native=window.IntersectionObserver;if(!Native)return;
+          (window).__jzsaIntersectionLog=[];
+          window.IntersectionObserver=class extends Native{
+            constructor(callback,options){super((entries,observer)=>{
+              entries.forEach(entry=>{
+                const tile=entry.target.closest?.('.jzsa-gallery-item,.swiper-slide');
+                if(!tile)return;
+                const album=tile.closest('.jzsa-album');
+                (window).__jzsaIntersectionLog.push({tileClass:tile.className,index:album?[...album.querySelectorAll('.jzsa-gallery-item,.swiper-slide')].indexOf(tile):-1,
+                  intersecting:entry.isIntersecting,ratio:entry.intersectionRatio,rect:{x:entry.boundingClientRect.x,y:entry.boundingClientRect.y,width:entry.boundingClientRect.width,height:entry.boundingClientRect.height},viewport:{width:innerWidth,height:innerHeight,scrollY}});
+              });
+              callback(entries,observer);
+            },options);}
+          };
+        });
         const clientErrors=[];page.on('pageerror',error=>clientErrors.push(error.message));
         stage='navigation';
         const response=await page.goto(`${baseURL}/?pagename=${batch.slug}`,{waitUntil:'domcontentloaded',timeout:30000});
@@ -146,8 +162,12 @@ async function run() {
             }
           }
           if(c.path!=='inline'){
-            const expand=(kind,scope,viewer=false)=>scope.locator(viewer?`:scope > .swiper-button-${kind}`:
-              c.mode==='carousel'?`.swiper-slide-active > .swiper-button-${kind}`:`.swiper-button-${kind}`).filter({visible:true}).first();
+            const expand=(kind,scope,viewer=false)=>{
+              if(viewer)return scope.locator(`:scope > .swiper-button-${kind}`).filter({visible:true}).first();
+              const surface=c.mode==='gallery'?scope.locator('.jzsa-gallery-item').first():
+                c.mode==='carousel'?scope.locator('.swiper-slide-active').first():scope;
+              return surface.locator(`.swiper-button-${kind}`).filter({visible:true}).first();
+            };
             if(c.mode!=='slider'&&!await reveal(page,root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide-active').first(),touch))row.issues.push({phase:'inline-revealed',rule:'REVEAL-POINT-MISSING'});
             if(c.path==='lightbox'||c.path==='via-lightbox'){
               if(await clickControl(page,expand('lightbox',root),row,'inline-revealed','lightbox',touch)){
@@ -203,7 +223,7 @@ async function run() {
   const report=buildRunSummary({
     status,level,startedAt,finishedAt,elapsedMs,expectedCases:cases.length,recordedCases:casesRecorded,
     plannedCases:cases,runnerErrors:summary.errors-caseErrorCount,coverage:coverage({...manifest,cases}),
-    metadata:{runnerVersion:header.runnerVersion,manifestHash:header.manifestHash,sourceManifestHash,
+      metadata:{runnerVersion:header.runnerVersion,manifestHash:header.manifestHash,sourceManifestHash,
       commit,browser:browserName,browserVersion:header.browserVersion,shard,environment:fixture.environment,
       runnerConfig:header.runnerConfig},
     runError,releaseError,interruptedBy,
@@ -222,8 +242,16 @@ async function reveal(page,locator,touch=false){
   await locator.scrollIntoViewIfNeeded({timeout:5000});
   if(touch&&await locator.evaluate(el=>el.matches('.jzsa-album.jzsa-gallery-album')))return true;
   const point=await locator.evaluate(el=>{
-    const r=el.getBoundingClientRect();
-    const fractions=[[.5,.5],[.5,.8],[.8,.5],[.2,.5],[.5,.2],[.8,.8],[.2,.8],[.8,.2],[.2,.2],[.5,.95],[.95,.5],[.05,.5]];
+    const media=[...el.querySelectorAll('img.jzsa-gallery-thumb,img.jzsa-progressive-image,video')].find(node=>{
+      const bounds=node.getBoundingClientRect(),style=getComputedStyle(node);
+      return bounds.width>1&&bounds.height>1&&style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)>.05;
+    });
+    const host=el.getBoundingClientRect(),bounds=(media||el).getBoundingClientRect();
+    const clipped={left:Math.max(host.left,bounds.left),top:Math.max(host.top,bounds.top),right:Math.min(host.right,bounds.right),bottom:Math.min(host.bottom,bounds.bottom)};
+    clipped.width=clipped.right-clipped.left;clipped.height=clipped.bottom-clipped.top;
+    const r=clipped.right-clipped.left>1&&clipped.bottom-clipped.top>1?clipped:host;
+    const fractions=[[.5,.5],[.5,.8],[.8,.5],[.2,.5],[.5,.2],[.8,.8],[.2,.8],[.8,.2],[.2,.2],[.5,.95],[.95,.5],[.05,.5],
+      [.35,.35],[.65,.35],[.35,.65],[.65,.65],[.5,.4],[.5,.6]];
     for(const [fx,fy] of fractions){
       const x=r.left+r.width*fx,y=r.top+r.height*fy,hit=document.elementFromPoint(x,y);
       if(!hit||!el.contains(hit))continue;
@@ -251,8 +279,22 @@ async function reveal(page,locator,touch=false){
         target.dispatchEvent(new TouchEvent('touchend',{touches:[],targetTouches:[],changedTouches:[moved],bubbles:true,cancelable:true}));
       },point);
     }else{
-      // Inline slider/carousel controls flash into view after a tap.
-      await page.touchscreen.tap(point.x,point.y);
+      // Reveal inline slider/carousel controls without performing the actual
+      // tap action, which can open the Lightbox and detach the inline root.
+      await locator.evaluate((el,point)=>{
+        const target=document.elementFromPoint(point.x,point.y)||el;
+        if(window.PointerEvent){
+          const init={bubbles:true,cancelable:true,pointerId:91,pointerType:'touch',isPrimary:true,
+            clientX:point.x,clientY:point.y,screenX:point.x,screenY:point.y,button:0};
+          target.dispatchEvent(new PointerEvent('pointerdown',{...init,buttons:1}));
+          target.dispatchEvent(new PointerEvent('pointerup',{...init,buttons:0}));
+          return;
+        }
+        const touch=new Touch({identifier:91,target,clientX:point.x,clientY:point.y,
+          screenX:point.x,screenY:point.y,pageX:point.x,pageY:point.y,force:1,radiusX:1,radiusY:1});
+        target.dispatchEvent(new TouchEvent('touchstart',{touches:[touch],targetTouches:[touch],changedTouches:[touch],bubbles:true,cancelable:true}));
+        target.dispatchEvent(new TouchEvent('touchend',{touches:[],targetTouches:[],changedTouches:[touch],bubbles:true,cancelable:true}));
+      },point);
     }
     await settle(page);
   }else{
@@ -265,9 +307,11 @@ async function waitVisible(locator,row,phase,rule){
   catch(error){if(error.name==='TimeoutError'){row.issues.push({phase,rule});return false;}throw error;}
 }
 async function clickControl(page,locator,row,phase,role,touch=false){
-  if(!await locator.count()||!await locator.isVisible()){
+  const controlCount=await locator.count();
+  const controlVisible=controlCount?await locator.isVisible():false;
+  if(!controlCount||!controlVisible){
     if(row.degradations.some(item=>item.phase===phase&&item.rule==='PDL-SUPPRESSED'&&item.role===role))return false;
-    row.issues.push({phase,rule:'CONTROL-NOT-ACTIONABLE',a:role});return false;
+    row.issues.push({phase,rule:'CONTROL-NOT-ACTIONABLE',a:role,details:{count:controlCount,visible:controlVisible,locator:locator.toString()}});return false;
   }
   const surface=locator.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," swiper-slide ") or contains(concat(" ",normalize-space(@class)," ")," jzsa-gallery-item ")][1]');
   if(await surface.count()){
@@ -287,6 +331,8 @@ async function clickControl(page,locator,row,phase,role,touch=false){
   }
   const blocker=()=>locator.evaluate(el=>{
     const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    const controlRect={x:r.x,y:r.y,width:r.width,height:r.height};
+    const hitPoint={x:r.left+r.width/2,y:r.top+r.height/2,scrollX,scrollY,viewport:{width:innerWidth,height:innerHeight}};
     const control=getComputedStyle(el);
     if(!hit||hit===el||el.contains(hit))return null;
     const owner=hit.closest('button,a,[role="button"]')||hit;
@@ -294,8 +340,10 @@ async function clickControl(page,locator,row,phase,role,touch=false){
     const blocked=getComputedStyle(owner);
     const br=owner.getBoundingClientRect();
     const tile=el.closest('.swiper-slide');
+    const heading=document.querySelector('h1.wp-block-post-title'),headingStyle=heading&&getComputedStyle(heading),headingRect=heading?.getBoundingClientRect();
     return {name:`${owner.tagName.toLowerCase()}${classes?'.'+classes:''}`,
-      blockerRect:{x:br.x,y:br.y,width:br.width,height:br.height},
+      hitPoint,heading:headingRect&&{rect:{x:headingRect.x,y:headingRect.y,width:headingRect.width,height:headingRect.height},position:headingStyle.position,top:headingStyle.top,zIndex:headingStyle.zIndex},
+      controlRect,blockerRect:{x:br.x,y:br.y,width:br.width,height:br.height},
       controlStyle:{pointerEvents:control.pointerEvents,opacity:control.opacity,zIndex:control.zIndex,position:control.position},
       blockedStyle:{pointerEvents:blocked.pointerEvents,opacity:blocked.opacity,zIndex:blocked.zIndex,position:blocked.position},
       hover:{tile:!!tile&&tile.matches(':hover'),control:el.matches(':hover'),media:matchMedia('(hover: hover) and (pointer: fine)').matches,
@@ -303,8 +351,19 @@ async function clickControl(page,locator,row,phase,role,touch=false){
           `${node.tagName.toLowerCase()}${typeof node.className==='string'&&node.className?'.'+node.className.trim().split(/\\s+/).slice(0,3).join('.'):''}`).slice(-8)}};
   });
   let blockedBy;
-  try { blockedBy=await blocker(); } catch { blockedBy=null; }
-  if(blockedBy){row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:blockedBy.name,blockerRect:blockedBy.blockerRect,controlStyle:blockedBy.controlStyle,blockedStyle:blockedBy.blockedStyle,hover:blockedBy.hover});return false;}
+  if(!touch)try { blockedBy=await blocker(); } catch { blockedBy=null; }
+  try {
+    // Let Playwright perform its real actionability hit test before classifying
+    // a centre-point sample as blocked. Touch contexts use the real touchscreen
+    // tap below because a mouse trial does not represent their input path.
+    if(!touch)await locator.click({trial:true,timeout:10000});
+  } catch(error) {
+    if(blockedBy||String(error).includes('intercepts pointer events')){
+      row.issues.push({phase,rule:'HIT-BLOCKED',a:role,by:blockedBy?.name??'pointer-intercept',hitPoint:blockedBy?.hitPoint,controlRect:blockedBy?.controlRect,blockerRect:blockedBy?.blockerRect,controlStyle:blockedBy?.controlStyle,blockedStyle:blockedBy?.blockedStyle,hover:blockedBy?.hover});return false;
+    }
+    if(error.name==='TimeoutError'){row.issues.push({phase,rule:'CONTROL-ACTION-TIMEOUT',a:role});return false;}
+    throw error;
+  }
   try {
     const activated=await activateControlAtPoint(page,locator,touch);
     if(!activated)row.issues.push({phase,rule:'CONTROL-NOT-ACTIONABLE',a:role});
@@ -359,8 +418,17 @@ async function capture(page,root,phase,row){
     const safeApplied=typeof safeRestore==='function';
     const safeHidden=el.querySelectorAll('[aria-hidden="true"][style*="display: none"]').length;
     if(safeApplied)safeRestore();
-    return plan&&{inputItems:input&&input.items.map(item=>item.id),actions:[...el.querySelectorAll(':scope > .swiper-button-prev, :scope > .swiper-button-next, :scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, :scope > .swiper-button-download, :scope > .swiper-button-play-pause')].map(button=>({className:button.className,rect:(()=>{const r=button.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height}})()})),applied,safeApplied,safeHidden,status:plan.status,reason:plan.reason,profile:plan.profile&&plan.profile.profile,
-      hidden:plan.hidden||[],placements:(plan.placements||[]).map(item=>({id:item.id,rect:item.rect}))};
+    const tileLayouts=[...el.querySelectorAll('.jzsa-gallery-item,.swiper-slide')].map((tile,index)=>{
+      const tileInput=adapter.snapshot(tile,true),tilePlan=adapter.plan(tile,engine,true),r=tile.getBoundingClientRect();
+      const restoreTile=tilePlan&&adapter.apply(tile,tilePlan),tileApplied=typeof restoreTile==='function';
+      if(tileApplied)restoreTile();
+      return {id:`tile-${index}`,stage:{x:r.x,y:r.y,width:r.width,height:r.height},inputItems:tileInput&&tileInput.items.map(item=>item.id),
+        obstacles:tileInput&&tileInput.obstacles,placements:tilePlan&&(tilePlan.placements||[]).map(item=>({id:item.id,rect:item.rect})),
+        hidden:tilePlan&&tilePlan.hidden||[],status:tilePlan&&tilePlan.status,reason:tilePlan&&tilePlan.reason,applied:tileApplied};
+    });
+    return {inputItems:input&&input.items.map(item=>item.id),actions:[...el.querySelectorAll(':scope > .swiper-button-prev, :scope > .swiper-button-next, :scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, :scope > .swiper-button-download, :scope > .swiper-button-play-pause')].map(button=>({className:button.className,rect:(()=>{const r=button.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height}})()})),tileLayouts,intersectionLog:(window.__jzsaIntersectionLog||[]).slice(-80),viewport:{width:innerWidth,height:innerHeight,scrollY},applied,safeApplied,safeHidden,
+      status:plan&&plan.status,reason:plan&&plan.reason,profile:plan&&plan.profile&&plan.profile.profile,
+      hidden:plan&&plan.hidden||[],placements:plan&&(plan.placements||[]).map(item=>({id:item.id,rect:item.rect}))};
   }):undefined;
   // Store geometry for every phase; compare normalized positions, not screenshots.
   row.snapshots.push({phase,...snapshot,...(layoutPlan===undefined?{}:{layoutPlan})});
