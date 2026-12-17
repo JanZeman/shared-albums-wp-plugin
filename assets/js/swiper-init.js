@@ -8563,12 +8563,14 @@
                 $container.append($bottomInfoStack);
             }
 
-            // The experiment owns inline and viewer info-box placement for modern
-            // controls. Classic continues to use the legacy CSS layout.
+            // Progressive placement keeps authored positions when they fit and
+            // degrades only constrained layouts, including the Classic style.
             var inlineLayoutController = null;
             var hasInfoBottom = !!($container.attr('data-info-bottom') || $container.attr('data-fullscreen-info-bottom') ||
                 $container.attr('data-lightbox-info-bottom'));
-            if (['slider', 'slideshow', 'carousel'].indexOf(mode) >= 0 && (containerBoxes.length || hasInfoBottom) &&
+            var controlsStyle = $container.attr('data-jzsa-controls-style') || 'classic';
+            if (['slider', 'slideshow', 'carousel'].indexOf(mode) >= 0 &&
+                    (containerBoxes.length || hasInfoBottom || controlsStyle === 'classic') &&
                     window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
                 inlineLayoutController = window.JZSALayoutInlineAdapter.createController($container[0], window.JZSALayoutEngine, true);
                 swiper.on('slideChange', inlineLayoutController.schedule);

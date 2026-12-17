@@ -12,13 +12,14 @@
         ':scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, ' +
         ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, ' +
         ':scope > .swiper-pagination, :scope > .jzsa-activity-container, ' +
-        ':scope > .jzsa-lightbox-close, :scope > .swiper-slideshow-progress';
+        ':scope > .jzsa-lightbox-close, :scope > .swiper-slideshow-progress, ' +
+        '.plyr__control--overlaid, .plyr__controls';
     var SLIDER_ACTION_SELECTOR = ':scope > .swiper-button-prev, :scope > .swiper-button-next, ' +
         ':scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, ' +
         ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, :scope > .jzsa-lightbox-close';
     var TILE_CONTROL_SELECTOR = ':scope > .jzsa-gallery-thumb-fs-btn, :scope > .jzsa-gallery-thumb-link-btn, ' +
         ':scope > .jzsa-gallery-thumb-download-btn, :scope > .jzsa-carousel-slide-overlay-btn, ' +
-        ':scope > .jzsa-activity-tile';
+        ':scope > .jzsa-activity-tile, .plyr__control--overlaid, .plyr__controls';
     var TILE_ACTION_SELECTOR = ':scope > .jzsa-gallery-thumb-fs-btn, :scope > .jzsa-gallery-thumb-link-btn, ' +
         ':scope > .jzsa-gallery-thumb-download-btn, :scope > .jzsa-carousel-slide-overlay-btn';
 
@@ -58,6 +59,7 @@
     }
 
     function actionPriority(action) {
+        if (action.classList.contains('jzsa-lightbox-close')) return 110;
         if (action.classList.contains('swiper-button-lightbox') || action.classList.contains('swiper-button-fullscreen') ||
                 action.classList.contains('jzsa-gallery-thumb-fs-btn')) return 100;
         if (action.classList.contains('swiper-button-prev') || action.classList.contains('swiper-button-next')) return 90;
@@ -194,8 +196,7 @@
         if (!album || (!slider && !galleryTile && !carouselTile) ||
                 (galleryTile && album.getAttribute('data-mode') !== 'gallery') ||
                 (carouselTile && album.getAttribute('data-mode') !== 'carousel') ||
-                ['soft', 'circular', 'outline'].indexOf(album.getAttribute('data-jzsa-controls-style')) < 0 ||
-                (viewer && (!allowViewer || !slider)) || host.querySelector('.plyr:not(.plyr--stopped)')) {
+                (viewer && (!allowViewer || !slider))) {
             return null;
         }
         var stage = rect(host);
@@ -221,7 +222,8 @@
             var r = rect(action);
             var center = r.x + r.width / 2;
             items.push({ id: 'action-' + index, kind: 'control', priority: actionPriority(action),
-                pinned: action === host.ownerDocument.activeElement, anchor: center < stage.x + stage.width / 2 ? 'left' : 'right',
+                pinned: action === host.ownerDocument.activeElement || action.classList.contains('jzsa-lightbox-close'),
+                anchor: center < stage.x + stage.width / 2 ? 'left' : 'right',
                 preferredX: r.x, y: r.y, order: index, minWidth: r.width, wrap: false, allowVerticalShift: true,
                 measurement: { state: 'known', width: r.width, height: r.height } });
         });
@@ -251,7 +253,7 @@
             }
             var id = boxId(box, index);
             var item = { id: id, kind: 'info', priority: infoPriority(id), anchor: align, y: r.y, order: actions.length + index,
-                minWidth: Math.min(120, r.width), wrap: style.whiteSpace !== 'nowrap',
+                minWidth: Math.min(naturalWidth, Math.max(80, r.width)), wrap: style.whiteSpace !== 'nowrap',
                 allowVerticalShift: true,
                 measurement: measurement };
             if (box.parentElement.classList.contains('jzsa-info-stack-top')) {
@@ -273,6 +275,16 @@
         return input;
     }
 
+    function safeImageOnlyPlan(host, engine, allowViewer, profile) {
+        var input = snapshot(host, allowViewer);
+        if (!input) return null;
+        return { status: 'ok', placements: [], hidden: input.items.filter(function (item) {
+            return !item.pinned;
+        }).map(function (item) { return item.id; }), trace: [], reason: 'safe-image-only-fallback',
+            profile: profile || (engine && engine.classifySurface ? engine.classifySurface(input.stage) : null),
+            degraded: ['safe-image-only-fallback'], unresolvedMeasurements: [] };
+    }
+
     /** Resolve at most eight text remeasurements before falling back to CSS. */
     function plan(host, engine, allowViewer) {
         var input = snapshot(host, allowViewer);
@@ -287,27 +299,15 @@
         var degradationSteps = [];
         degradationSteps.push({ id: 'reduce-spacing-1', gap: 4, changes: [] });
         degradationSteps.push({ id: 'reduce-spacing-2', gap: 2, changes: [] });
-        function changedSize(item, target) {
-            var width = Math.min(item.measurement.width, target);
-            var height = Math.min(item.measurement.height, target);
-            return width < item.measurement.width || height < item.measurement.height ? {
-                kind: 'resize', item: item.id, minWidth: Math.min(width, 24),
-                measurement: { state: 'known', width: width, height: height }
-            } : null;
-        }
         [0.8, 0.6].forEach(function (ratio) {
             var changes = boxItems.map(function (item) {
                 var box = findBox(boxes, item.id);
                 var width = item.measurement.width * ratio;
                 if (!box || width < 24 || width >= item.measurement.width) return null;
                 var measured = measureAtWidth(box, width, item.measurement.width, 'normal');
-                return measured ? { kind: 'resize', item: item.id, minWidth: Math.min(width, 24), measurement: measured, wrap: true } : null;
+                return measured ? { kind: 'resize', item: item.id, minWidth: Math.min(item.measurement.width, 80), measurement: measured, wrap: true } : null;
             }).filter(Boolean);
             if (changes.length) degradationSteps.push({ id: 'compact-information-' + Math.round(ratio * 100), changes: changes });
-        });
-        [32, 24].forEach(function (size) {
-            var changes = actionItems.map(function (item) { return changedSize(item, size); }).filter(Boolean);
-            if (changes.length) degradationSteps.push({ id: 'compact-controls-' + size, changes: changes });
         });
         boxItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
             .forEach(function (item) { degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] }); });
@@ -348,16 +348,49 @@
             return { status: 'unfit', placements: [], reason: 'measurement-limit', unresolvedMeasurements: [] };
         }
 
+        function fitProgressively(items, steps) {
+            if (typeof engine.computeProgressiveLayout !== 'function') return null;
+            var measuredRequests = new Set();
+            var layoutInput = { stage: input.stage, visibleRect: input.visibleRect, obstacles: input.obstacles,
+                items: items, gap: gap, degradationSteps: steps };
+            var result = null;
+            for (var pass = 0; pass < 8; pass++) {
+                result = engine.computeProgressiveLayout(layoutInput);
+                if (result.status !== 'needs-measurement' || !result.unresolvedMeasurements.length) return result;
+                var updated = 0;
+                for (var i = 0; i < result.unresolvedMeasurements.length; i++) {
+                    var request = result.unresolvedMeasurements[i];
+                    var key = request.id + ':' + request.width;
+                    if (measuredRequests.has(key)) return result;
+                    measuredRequests.add(key);
+                    var item = items.find(function (entry) { return entry.id === request.id; });
+                    var box = item && findBox(boxes, request.id);
+                    if (!item || !box) return result;
+                    var measured = measureAtWidth(box, request.width, item.measurement.width);
+                    if (!measured) return result;
+                    item.measurement = measured;
+                    steps.forEach(function (step) {
+                        step.changes.forEach(function (change) {
+                            if (change.kind === 'resize' && change.item === request.id) change.measurement = measured;
+                        });
+                    });
+                    updated++;
+                }
+                if (!updated) return result;
+            }
+            return result || { status: 'unfit', placements: [], reason: 'measurement-limit', unresolvedMeasurements: [] };
+        }
+
         // Search controls and information together. If a preferred control row
         // blocks text, bounded backtracking can try another control placement
         // before declaring the complete layout unfit.
-        var progressive = null;
-        if (typeof engine.computeProgressiveLayout === 'function') {
-            progressive = engine.computeProgressiveLayout({ stage: input.stage, visibleRect: input.visibleRect,
-                obstacles: input.obstacles, items: actionItems.concat(boxItems), gap: gap,
-                degradationSteps: degradationSteps });
+        var progressive = fitProgressively(actionItems.concat(boxItems), degradationSteps);
+        if (progressive) {
             if (progressive.status === 'ok') return progressive;
-            if (progressive.profile && progressive.profile.profile !== 'full') return progressive;
+            // A failed bounded search or unresolved text measurement must not
+            // expose the original colliding CSS. Fall back to the explicit
+            // image-only PDL state, with a warning for administrators.
+            return safeImageOnlyPlan(host, engine, allowViewer, progressive.profile);
         }
 
         var combinedResult = fitItems(actionItems.concat(boxItems), input.obstacles);
@@ -377,7 +410,12 @@
         // obstacles and still allow an independent text layout when it can fit.
         var actionBounds = actions.map(rect);
         var textResult = fitItems(boxItems, input.obstacles.concat(actionBounds));
-        return textResult.status === 'ok' ? textResult : combinedResult;
+        if (textResult.status === 'ok') return textResult;
+
+        // Never fall back to an overlapping authored layout after every bounded
+        // placement strategy has failed. Keep a focused control, suppress the
+        // rest, and let the existing admin-only notice explain the degradation.
+        return safeImageOnlyPlan(host, engine, allowViewer);
     }
 
     /** Apply a complete plan atomically; return a function restoring authored styles. */
@@ -588,6 +626,10 @@
             var result = plan(host, engine, allowViewer);
             if (result && result.status === 'ok') {
                 restore = apply(host, result);
+                if (!restore) {
+                    var fallback = safeImageOnlyPlan(host, engine, allowViewer);
+                    if (fallback) restore = apply(host, fallback);
+                }
                 if (!restore) setDegradationState(host, []);
             } else {
                 setDegradationState(host, []);
@@ -652,6 +694,15 @@
                 else visible.add(tile);
             });
         }
+        function markInteractedTile(event) {
+            var target = event.target;
+            if (!target || typeof target.closest !== 'function') return;
+            var tile = target.closest('.jzsa-gallery-item, .swiper-slide');
+            if (tile && known.has(tile)) {
+                visible.add(tile);
+                schedule();
+            }
+        }
         function clear() {
             restores.forEach(function (restore) { restore(false); });
             restores.clear();
@@ -673,6 +724,7 @@
                     return;
                 }
                 var restore = apply(tile, result);
+                if (!restore) restore = apply(tile, safeImageOnlyPlan(tile, engine));
                 if (restore) restores.set(tile, restore);
                 else setDegradationState(tile, []);
             });
@@ -695,6 +747,9 @@
                 !!node.querySelector('.jzsa-gallery-item, .swiper-slide'));
         }
         if (mutation) mutation.observe(album, { childList: true, subtree: true });
+        album.addEventListener('pointerover', markInteractedTile, true);
+        album.addEventListener('focusin', markInteractedTile, true);
+        album.addEventListener('touchstart', markInteractedTile, { capture: true, passive: true });
         view.addEventListener('resize', schedule);
         if (!intersection) view.addEventListener('scroll', schedule, true);
         if (album.ownerDocument.fonts && album.ownerDocument.fonts.ready) album.ownerDocument.fonts.ready.then(schedule);
@@ -711,6 +766,9 @@
             if (mutation) mutation.disconnect();
             view.removeEventListener('resize', schedule);
             if (!intersection) view.removeEventListener('scroll', schedule, true);
+            album.removeEventListener('pointerover', markInteractedTile, true);
+            album.removeEventListener('focusin', markInteractedTile, true);
+            album.removeEventListener('touchstart', markInteractedTile, true);
             clear();
             known.clear();
             visible.clear();

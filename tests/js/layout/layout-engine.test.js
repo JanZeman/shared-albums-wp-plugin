@@ -234,6 +234,14 @@ describe('measured information box layout', () => {
         expect(run({ items: [wrapped] })).toMatchObject({ status: 'needs-measurement', unresolvedMeasurements: [{ id: 'top', width: 228 }] });
     });
 
+    test('does not squeeze long information below its readable minimum width', () => {
+        const longText = { ...box, minWidth: 80, wrap: true,
+            measurement: { state: 'known', width: 200, height: 25, measuredAtWidth: 200 } };
+        const narrowCenter = { x: 50, y: 0, width: 20, height: 40 };
+        expect(run({ stage: { x: 0, y: 0, width: 160, height: 100 }, obstacles: [narrowCenter], items: [longText] }))
+            .toMatchObject({ status: 'unfit', placements: [] });
+    });
+
     test('uses the remeasured height and rechecks the complete wrapped band', () => {
         const item = { ...box, wrap: true, measurement: {
             state: 'known', width: 380, height: 50, measuredAtWidth: 228

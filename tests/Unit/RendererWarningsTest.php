@@ -131,13 +131,13 @@ class RendererWarningsTest extends TestCase {
 		$this->assertStringNotContainsString( 'jzsa-layout-degradation-warning', $html );
 	}
 
-	public function test_progressive_layout_notice_is_not_rendered_for_classic_controls(): void {
+	public function test_progressive_layout_notice_is_rendered_for_classic_controls(): void {
 		$GLOBALS['jzsa_test_is_user_logged_in'] = true;
 		$GLOBALS['jzsa_test_current_user_can']  = true;
 
 		$html = $this->render( array( 'mode' => 'slider', 'controls-style' => 'classic' ) );
 
-		$this->assertStringNotContainsString( 'jzsa-layout-degradation-warning', $html );
+		$this->assertStringContainsString( 'jzsa-layout-degradation-warning', $html );
 	}
 
 	// -------------------------------------------------------------------------

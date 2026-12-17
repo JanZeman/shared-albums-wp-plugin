@@ -858,7 +858,7 @@ class JZSA_Renderer {
 		$style = isset( $config['controls-style'] ) ? $config['controls-style'] : 'classic';
 
 		if ( ! in_array( $mode, array( 'slider', 'carousel', 'gallery' ), true )
-			|| ! in_array( $style, array( 'soft', 'circular', 'outline' ), true )
+			|| ! in_array( $style, array( 'classic', 'soft', 'circular', 'outline' ), true )
 			|| ! is_user_logged_in()
 			|| ! current_user_can( jzsa_get_admin_capability() ) ) {
 			return '';

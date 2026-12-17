@@ -238,6 +238,7 @@ async function waitVisible(locator,row,phase,rule){
 }
 async function clickControl(page,locator,row,phase,role,touch=false){
   if(!await locator.count()||!await locator.isVisible()){
+    if(row.degradations.some(item=>item.phase===phase&&item.rule==='PDL-SUPPRESSED'&&item.role===role))return false;
     row.issues.push({phase,rule:'CONTROL-NOT-ACTIONABLE',a:role});return false;
   }
   const blocker=()=>locator.evaluate(el=>{
@@ -291,8 +292,24 @@ async function capture(page,root,phase,row){
     for(const alternatives of expected)if(!alternatives.some(r=>roles.has(r))&&!alternatives.some(r=>suppressedRoles.has(r)))row.issues.push({phase,rule:'EXPECTED-NOT-OBSERVED',a:alternatives.join('|')});
   }
   const issues=inspect(snapshot).map(i=>({phase,...i}));row.issues.push(...issues);
+  const layoutPlan=process.env.JZSA_LAYOUT_STRESS_CAPTURE_PLAN==='1'?await root.evaluate(el=>{
+    const adapter=window.JZSALayoutInlineAdapter,engine=window.JZSALayoutEngine;
+    if(!adapter||!engine)return null;
+    const plan=adapter.plan(el,engine,true);
+    const restore=plan&&adapter.apply(el,plan);
+    const applied=typeof restore==='function';
+    if(applied)restore();
+    const input=adapter.snapshot(el,true);
+    const fallback={status:'ok',placements:[],hidden:input?input.items.filter(item=>!item.pinned).map(item=>item.id):[]};
+    const safeRestore=adapter.apply(el,fallback);
+    const safeApplied=typeof safeRestore==='function';
+    const safeHidden=el.querySelectorAll('[aria-hidden="true"][style*="display: none"]').length;
+    if(safeApplied)safeRestore();
+    return plan&&{applied,safeApplied,safeHidden,status:plan.status,reason:plan.reason,profile:plan.profile&&plan.profile.profile,
+      hidden:plan.hidden||[],placements:(plan.placements||[]).map(item=>({id:item.id,rect:item.rect}))};
+  }):undefined;
   // Store geometry for every phase; compare normalized positions, not screenshots.
-  row.snapshots.push({phase,...snapshot});
+  row.snapshots.push({phase,...snapshot,...(layoutPlan===undefined?{}:{layoutPlan})});
 }
 function readRun(file){
   const rows=readFileSync(file,'utf8').trim().split('\n').map(JSON.parse);

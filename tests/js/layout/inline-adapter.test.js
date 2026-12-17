@@ -73,6 +73,26 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
+    test('uses the warned image-only profile instead of returning a failed plan to overlapping CSS', () => {
+        const { host } = fixture();
+        const failedEngine = {
+            computeLayout: engine.computeLayout,
+            classifySurface: engine.classifySurface,
+            computeProgressiveLayout: () => ({ status: 'unfit', reason: 'search-limit',
+                profile: { profile: 'compact' }, placements: [], hidden: [] })
+        };
+        const plan = adapter.plan(host, failedEngine);
+        const warning = document.getElementById('jzsa-layout-warning-' + host.id);
+
+        expect(plan).toMatchObject({ status: 'ok', reason: 'safe-image-only-fallback',
+            hidden: ['action-0', 'action-1', 'info.title'] });
+        const restore = adapter.apply(host, plan);
+        expect(restore).toBeTypeOf('function');
+        expect(warning.hidden).toBe(false);
+        expect(getComputedStyle(host.querySelector('.swiper-button-fullscreen')).display).toBe('none');
+        restore();
+    });
+
     test('applies the essential profile, warns administrators and restores authored state', () => {
         const { host, primary, secondary, title } = fixture();
         const warning = document.getElementById('jzsa-layout-warning-' + host.id);
@@ -81,6 +101,7 @@ describe('inline progressive layout adapter', () => {
         }));
         const plan = adapter.plan(host, engine);
         expect(plan).toMatchObject({ status: 'ok', profile: { profile: 'essential' }, hidden: ['info.title', 'action-1'] });
+        expect(plan.placements.find(({ id }) => id === 'action-0').rect.width).toBe(44);
 
         const restore = adapter.apply(host, plan);
         expect(restore).toBeTypeOf('function');
@@ -136,5 +157,54 @@ describe('inline progressive layout adapter', () => {
         expect(getComputedStyle(secondary).display).not.toBe('none');
         expect(getComputedStyle(primary).display).toBe('none');
         restore();
+    });
+
+    test('applies PDL to Classic only when its authored layout does not fit', () => {
+        const { host, primary, secondary } = fixture();
+        host.setAttribute('data-jzsa-controls-style', 'classic');
+
+        const plan = adapter.plan(host, engine);
+        expect(plan).toMatchObject({ status: 'ok', profile: { profile: 'essential' }, hidden: ['info.title', 'action-1'] });
+        expect(plan.placements.find(({ id }) => id === 'action-0').rect.width).toBe(44);
+        const restore = adapter.apply(host, plan);
+        expect(restore).toBeTypeOf('function');
+        expect(getComputedStyle(secondary).display).toBe('none');
+        expect(getComputedStyle(primary).display).not.toBe('none');
+        restore();
+    });
+
+    test('pins the lightbox close control so degradation never removes the exit action', () => {
+        const { host } = fixture();
+        host.classList.add('jzsa-lightbox-active');
+        const close = document.createElement('button');
+        close.className = 'jzsa-lightbox-close';
+        close.style.cssText = 'position:absolute;top:10px;right:10px;width:44px;height:44px';
+        host.append(close);
+        setRect(close, { x: 16, y: 10, width: 44, height: 44 });
+
+        const input = adapter.snapshot(host, true);
+        const closeItem = input.items.find(({ id }) => id === 'action-2');
+        expect(closeItem).toMatchObject({ pinned: true, priority: 110 });
+    });
+
+    test('keeps layout planning active around visible video player controls', () => {
+        const { host } = fixture();
+        host.setAttribute('data-mode', 'carousel');
+        const tile = document.createElement('div');
+        tile.className = 'swiper-slide';
+        const player = document.createElement('div');
+        player.className = 'plyr';
+        const controls = document.createElement('div');
+        controls.className = 'plyr__controls';
+        controls.style.cssText = 'position:absolute;left:0;top:40px;width:70px;height:30px';
+        player.append(controls);
+        tile.append(player);
+        host.append(tile);
+        setRect(tile, { x: 0, y: 0, width: 70, height: 70 });
+        setRect(controls, { x: 0, y: 40, width: 70, height: 30 });
+
+        const input = adapter.snapshot(tile);
+        expect(input).not.toBeNull();
+        expect(input.obstacles).toContainEqual({ x: 0, y: 40, width: 70, height: 30 });
     });
 });
