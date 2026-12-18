@@ -31,10 +31,11 @@ The model was calibrated against a representative 48-case Chromium pilot on Word
 7.2 and plugin commit `1fc491d4`. Its prediction of whether a case was degraded matched
 all 48 browser results. This is a small calibration sample, not proof for every
 combination. The model predicts when a warning is required; it does not verify that
-WordPress rendered the administrator warning correctly. The exact pilot inputs and
-observed degraded/clean outcomes are checked in `fixtures/engine-model-browser-pilot.json`;
-they are kept separately from generated stress cases so generator changes cannot silently
-change the calibration set.
+WordPress rendered the administrator warning correctly. That is covered separately by the
+Playwright test `progressive degradation warns the authorized admin and sends no warning to
+visitors`. The exact pilot inputs and observed degraded/clean outcomes are checked in
+`fixtures/engine-model-browser-pilot.json`; they are kept separately from generated stress
+cases so generator changes cannot silently change the calibration set.
 
 The fast command runs the existing layout-engine and adapter unit tests, the model
 runner's contract tests, then the nested 400-case model profile. Use `--level full`

@@ -29,10 +29,17 @@ test('the gated inline controller restores CSS when a viewer opens', async ({ pa
 });
 
 test('progressive degradation warns the authorized admin and sends no warning to visitors', async ({ page }) => {
+    // Keep the WordPress album and layout behavior real without relying on public photo delivery.
+    await page.route('https://lh3.googleusercontent.com/**', (route) => route.fulfill({
+        status: 200,
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="100%" height="100%" fill="#8b9baf"/></svg>',
+    }));
     await loginAsAdmin(page);
     await gotoFixture(page, '/?pagename=layout-degradation-fixture');
 
     const album = page.locator('.jzsa-album').first();
+    await album.scrollIntoViewIfNeeded();
     await expect(album).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
     const warning = page.locator('.jzsa-layout-degradation-warning');
     await expect(warning).toHaveCount(1);
@@ -49,6 +56,8 @@ test('a fullscreen mosaic that cannot fit is hidden and warned to administrators
     await gotoFixture(page, '/?pagename=random-fixture');
 
     const album = page.locator('.jzsa-album').nth(5);
+    const albumId = await album.getAttribute('id');
+    expect(albumId).toBeTruthy();
     await album.scrollIntoViewIfNeeded();
     await expect(album).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
     await album.evaluate((element) => {
@@ -62,7 +71,7 @@ test('a fullscreen mosaic that cannot fit is hidden and warned to administrators
     const viewer = page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
     await expect(viewer).toBeVisible();
     await expect(viewer.locator('.jzsa-fullscreen-mosaic')).toHaveClass(/jzsa-mosaic-pdl-hidden/);
-    await expect(page.locator('.jzsa-layout-degradation-warning')).toBeVisible();
+    await expect(page.locator(`#jzsa-layout-warning-${albumId}`)).toBeVisible();
 });
 
 test('the production engine accepts measured geometry from a real album', async ({ page }) => {
