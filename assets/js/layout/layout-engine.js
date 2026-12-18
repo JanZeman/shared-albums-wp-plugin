@@ -259,7 +259,10 @@
         var current = { stage: base.stage, visibleRect: base.visibleRect, obstacles: base.obstacles,
             items: base.items.map(function (item) { return Object.assign({}, item,
                 { measurement: Object.assign({}, item.measurement) }); }), gap: base.gap };
-        var knownItemIds = new Set(base.items.map(function (item) { return item.id; }));
+        // Profile filtering may already suppress an item that later degradation
+        // steps still reference. Treat those known, already-hidden items as
+        // completed changes, while continuing to reject unknown IDs.
+        var knownItemIds = new Set(input.items.map(function (item) { return item.id; }));
         var applied = [];
         var hidden = profileHidden.slice();
         for (var s = 0; s < steps.length; s++) {

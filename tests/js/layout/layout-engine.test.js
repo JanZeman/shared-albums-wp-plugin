@@ -96,6 +96,23 @@ describe('progressive layout planning', () => {
         expect(result.hidden).toContain('action-secondary');
         expect(result.placements.map(({ id }) => id)).toEqual(['action-primary']);
     });
+
+    test('continues degradation when later steps reference items already hidden by the profile', () => {
+        const secondary = { ...primary, id: 'action-secondary', priority: 60 };
+        const result = computeProgressiveLayout(input({ stage: { x: 0, y: 0, width: 70, height: 70 },
+            obstacles: [{ x: 0, y: 0, width: 70, height: 70 }], items: [text, primary, secondary],
+            degradationSteps: [
+                { id: 'compact-information', changes: [{ kind: 'resize', item: text.id, minWidth: 24,
+                    measurement: { state: 'known', width: 38, height: 16, measuredAtWidth: 38 }, wrap: true }] },
+                { id: 'hide-information', changes: [{ kind: 'hide', item: text.id }] },
+                { id: 'hide-secondary', changes: [{ kind: 'hide', item: secondary.id }] },
+                { id: 'image-only', changes: [text, primary, secondary].map(item => ({ kind: 'hide', item: item.id })) },
+            ] }));
+
+        expect(result).toMatchObject({ status: 'ok', profile: { profile: 'essential' },
+            degraded: ['compact-information', 'hide-information', 'hide-secondary', 'image-only'],
+            hidden: [text.id, secondary.id, primary.id], placements: [] });
+    });
 });
 
 describe('measured information box layout', () => {

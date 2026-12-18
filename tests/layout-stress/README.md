@@ -6,6 +6,34 @@ WordPress shortcodes, the actual frontend lifecycle and CSS in a real browser.
 It does not call either layout implementation or insert synthetic control DOM.
 Only the media content is deterministic. Existing E2E tests remain unchanged.
 
+## Fast layout-engine model (no WordPress or browser)
+
+The engine-only model is a separate, quick development check. It sends deterministic
+synthetic geometry through the production `assets/js/layout/layout-engine.js`; it
+does not start WordPress, Docker, Chromium, CSS measurement or the browser oracle.
+It checks complete placements, bounds, collisions, deterministic results and which
+plans require an administrator warning because items were hidden. If its estimated
+text measurements do not converge, it records the adapter's safe image-only fallback
+separately from invalid layouts. Text dimensions are estimates, so this is not a
+browser-layout result and must not be compared with the WordPress stress runner's
+issue counts.
+
+The fast command runs the existing layout-engine and adapter unit tests, the model
+runner's contract tests, then the nested 400-case model profile. Use `--level full`
+for all generated cases:
+
+```sh
+npm run test:layout:fast
+npm run test:layout:fast -- --level focused
+npm run test:layout:fast -- --level full
+node --test tests/layout-stress/engine-model.test.mjs
+```
+
+The default quick corpus, seed and 7,192-case set match the existing layout-stress
+manifest. `--out`
+can write the per-case plans as JSON for diagnosis. The original WordPress/Playwright
+stress suite remains the end-to-end authority and is unchanged.
+
 ## Run (disposable local Docker WordPress only)
 
 Requirements: existing npm dependencies, Playwright browsers, a disposable
