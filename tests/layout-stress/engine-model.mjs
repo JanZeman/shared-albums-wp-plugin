@@ -16,6 +16,9 @@ const EPSILON = 1e-7;
 
 const TEXT_LENGTHS = Object.freeze({ short: 5, normal: 30, long: 83, unbreakable: 144, unicode: 44 });
 const STYLE_CONTROL_SIZES = Object.freeze({ classic: 32, soft: 44, circular: 48, outline: 44 });
+const FIXTURE_PHOTO_RATIOS = Object.freeze([1.5, 2 / 3, 1, 16 / 9, 1.5, 2 / 3, 1, 16 / 9]);
+const GALLERY_ROW_HEIGHT = 200;
+const GALLERY_GAP = 4;
 
 function parseArgs(args) {
     const options = { level: 'smoke', seed: DEFAULT_SEED, random: DEFAULT_RANDOM_COUNT, corpus: 'quick', limit: 0, out: '' };
@@ -91,14 +94,66 @@ function infoItem(id, label, priority, y, order, testCase, stage, after) {
     };
 }
 
-function buildModelInput(testCase) {
+function estimatedInlineSize(testCase) {
+    const width = Math.max(1, Math.min(testCase.width, testCase.screen[0] - 48));
+    const scale = width / testCase.width;
+    return { width, height: testCase.height * scale };
+}
+
+function justifiedTileSizes(width, testCase) {
+    const rows = [];
+    let row = [];
+    let rowWidth = 0;
+    for (const ratio of FIXTURE_PHOTO_RATIOS) {
+        const photoWidth = GALLERY_ROW_HEIGHT * ratio;
+        const gapBefore = row.length ? GALLERY_GAP : 0;
+        const widthWithPhoto = rowWidth + gapBefore + photoWidth;
+        if (row.length && widthWithPhoto > width && widthWithPhoto - width > width - rowWidth) {
+            rows.push(row);
+            row = [];
+            rowWidth = 0;
+        }
+        row.push({ ratio, width: photoWidth });
+        rowWidth += (row.length > 1 ? GALLERY_GAP : 0) + photoWidth;
+    }
+    if (row.length) rows.push(row);
+
+    const rowCount = Math.max(1, Math.min(testCase.galleryRows ?? 2, rows.length));
+    return rows.slice(0, rowCount).flatMap(items => {
+        const naturalWidth = items.reduce((total, item) => total + item.width, 0) + GALLERY_GAP * (items.length - 1);
+        const scale = width / Math.max(1, naturalWidth);
+        return items.map(item => ({ width: item.width * scale, height: GALLERY_ROW_HEIGHT }));
+    });
+}
+
+function estimatedTileSizes(testCase) {
+    const root = estimatedInlineSize(testCase);
+    if (testCase.mode === 'carousel') {
+        const viewportWidth = testCase.screen[0];
+        const slidesPerView = viewportWidth >= 1024 ? 3 : 2;
+        const gap = viewportWidth >= 1024 ? 20 : viewportWidth >= 640 ? 15 : 10;
+        const width = Math.max(1, (root.width - gap * (slidesPerView - 1)) / slidesPerView);
+        return [{ width, height: root.height }];
+    }
+    if (testCase.galleryLayout === 'justified') return justifiedTileSizes(root.width, testCase);
+    const columns = Math.max(1, testCase.columns);
+    const width = Math.max(1, (root.width - GALLERY_GAP * (columns - 1)) / columns);
+    return [{ width, height: width * 0.75 }];
+}
+
+function buildModelInput(testCase, context, tileSize) {
     const screen = { width: testCase.screen[0], height: testCase.screen[1] };
-    const viewer = testCase.path !== 'inline';
+    const viewer = context === 'viewer';
+    const tile = context === 'tile';
+    const inlineSize = estimatedInlineSize(testCase);
+    const size = tile ? tileSize : viewer
+        ? { width: testCase.width, height: testCase.height }
+        : inlineSize;
     const stage = {
-        x: viewer ? (screen.width - testCase.width) / 2 : 0,
-        y: viewer ? (screen.height - testCase.height) / 2 : 0,
-        width: testCase.width,
-        height: testCase.height,
+        x: viewer ? (screen.width - size.width) / 2 : 0,
+        y: viewer ? (screen.height - size.height) / 2 : 0,
+        width: size.width,
+        height: size.height,
     };
     const visibleRect = viewer ? { x: 0, y: 0, width: screen.width, height: screen.height } : undefined;
     const edge = Math.min(8, Math.max(2, Math.floor(Math.min(stage.width, stage.height) / 12)));
@@ -121,43 +176,47 @@ function buildModelInput(testCase) {
     const bottomY = stage.y + stage.height - edge - Math.max(18, Math.round(testCase.font * 1.8));
     const midY = stage.y + (stage.height - controlSize) / 2;
 
-    if (testCase.actions & 1) {
+    const tileControls = tile || (viewer && testCase.mode !== 'slider');
+    const sliderControls = viewer || (context === 'root' && testCase.mode === 'slider');
+    if ((tileControls || sliderControls) && (testCase.actions & 1)) {
         items.push(controlItem('action.external', controlSize, 55, 'left', stage.x + leftOffset, topY, order++));
         leftOffset += controlSize + edge;
     }
-    if (testCase.actions & 2) {
+    if ((tileControls || sliderControls) && (testCase.actions & 2)) {
         items.push(controlItem('action.download', controlSize, 65, 'left', stage.x + leftOffset, topY, order++));
         leftOffset += controlSize + edge;
     }
-    if (testCase.expand !== 'none') {
+    if ((tileControls || sliderControls) && testCase.expand !== 'none') {
         items.push(controlItem('action.open', controlSize, 100, 'right', stage.x + stage.width - rightOffset - controlSize, topY, order++));
         rightOffset += controlSize + edge;
     }
-    if (testCase.expand === 'both') {
+    if ((tileControls || sliderControls) && testCase.expand === 'both') {
         items.push(controlItem('action.fullscreen', controlSize, 75, 'right', stage.x + stage.width - rightOffset - controlSize, topY, order++));
         rightOffset += controlSize + edge;
     }
-    if (testCase.navigation && ['slider', 'carousel'].includes(testCase.mode)) {
+    const rootControls = context === 'root' && ['slider', 'carousel'].includes(testCase.mode);
+    if ((viewer || rootControls) && testCase.navigation && ['slider', 'carousel'].includes(testCase.mode)) {
         items.push(controlItem('action.prev', controlSize, 85, 'left', stage.x + edge, midY, order++));
         items.push(controlItem('action.next', controlSize, 85, 'right', stage.x + stage.width - edge - controlSize, midY, order++));
     }
-    if (['slider', 'carousel'].includes(testCase.mode)) {
+    if ((viewer || rootControls) && ['slider', 'carousel'].includes(testCase.mode)) {
         const counterWidth = Math.min(stage.width * 0.6, Math.max(42, testCase.font * 5));
         items.push({ id: 'action.counter', kind: 'control', priority: 60, anchor: 'center', y: bottomY, order: order++,
             minWidth: Math.min(32, counterWidth), wrap: false, allowVerticalShift: true,
             measurement: { state: 'known', width: counterWidth, height: Math.max(18, testCase.font * 1.8) } });
     }
-    if (testCase.slideshow !== 'disabled' && ['slider', 'carousel'].includes(testCase.mode)) {
+    if ((viewer || rootControls) && testCase.slideshow !== 'disabled' && ['slider', 'carousel'].includes(testCase.mode)) {
         items.push(controlItem('action.play-pause', controlSize, 50, 'center', undefined, bottomY, order++));
     }
 
     const boxSpecs = [
         { bit: 1, id: 'info.top', priority: 80, y: topY, label: 'top' },
         { bit: 2, id: 'info.top-secondary', priority: 50, y: topY, label: 'top-secondary' },
-        { bit: 4, id: 'info.bottom', priority: 30, y: bottomY, label: 'bottom' },
+        ...(testCase.mode !== 'gallery' ? [{ bit: 4, id: 'info.bottom', priority: 30, y: bottomY, label: 'bottom' }] : []),
     ];
     let previousTop;
-    for (const box of boxSpecs) {
+    const includesPhotoInfo = tile || viewer || (context === 'root' && testCase.mode === 'slider');
+    for (const box of (includesPhotoInfo ? boxSpecs : [])) {
         if (!(testCase.boxes & box.bit)) continue;
         const item = infoItem(box.id, box.label, box.priority, box.y, order++, testCase, stage,
             box.label === 'top-secondary' ? previousTop : undefined);
@@ -276,13 +335,30 @@ function validateResult(input, result) {
 }
 
 export function evaluateCase(testCase) {
-    const input = buildModelInput(testCase);
-    const planned = computeWithSyntheticMeasurements(input, testCase);
-    const result = ['unfit', 'needs-measurement'].includes(planned.status)
-        ? { status: 'fallback', profile: engine.classifySurface(input.stage), degraded: ['safe-image-only-fallback'],
-            hidden: input.items.filter(item => !item.pinned).map(item => item.id), placements: [], reason: planned.reason }
-        : planned;
-    validateResult(input, result);
+    const contexts = [];
+    if (testCase.mode === 'slider' || testCase.mode === 'carousel') contexts.push({ context: 'root' });
+    if (testCase.mode === 'gallery' || testCase.mode === 'carousel') {
+        for (const tileSize of estimatedTileSizes(testCase)) contexts.push({ context: 'tile', tileSize });
+    }
+    if (testCase.path !== 'inline') contexts.push({ context: 'viewer' });
+
+    const surfaces = contexts.map(({ context, tileSize }) => {
+        const input = buildModelInput(testCase, context, tileSize);
+        const planned = computeWithSyntheticMeasurements(input, testCase);
+        const result = ['unfit', 'needs-measurement'].includes(planned.status)
+            ? { status: 'fallback', profile: engine.classifySurface(input.stage), degraded: ['safe-image-only-fallback'],
+                hidden: input.items.filter(item => !item.pinned).map(item => item.id), placements: [], reason: planned.reason }
+            : planned;
+        validateResult(input, result);
+        return { context, stage: input.stage, profile: result.profile?.profile ?? 'unknown', status: result.status,
+            degraded: result.degraded ?? [], hidden: result.hidden ?? [],
+            placements: result.placements.map(({ id, rect, overflow, wrap }) => ({ id, rect, overflow, wrap })) ,
+            reason: result.reason };
+    });
+    const hidden = surfaces.flatMap(surface => surface.hidden.map(id => `${surface.context}:${id}`));
+    const degraded = surfaces.flatMap(surface => surface.degraded.map(id => `${surface.context}:${id}`));
+    const placements = surfaces.flatMap(surface => surface.placements.map(item => ({ ...item, context: surface.context })));
+    const fallback = surfaces.some(surface => surface.status === 'fallback');
     return {
         id: testCase.id,
         group: testCase.group,
@@ -290,13 +366,14 @@ export function evaluateCase(testCase) {
         mode: testCase.mode,
         path: testCase.path,
         size: [testCase.width, testCase.height],
-        profile: result.profile?.profile ?? 'unknown',
-        status: result.status,
-        degraded: result.degraded ?? [],
-        hidden: result.hidden ?? [],
-        warningRequired: (result.hidden?.length ?? 0) > 0,
-        placements: result.placements.map(({ id, rect, overflow, wrap }) => ({ id, rect, overflow, wrap })),
-        reason: result.reason,
+        profile: surfaces.find(surface => surface.profile !== 'unknown')?.profile ?? 'unknown',
+        status: fallback ? 'fallback' : 'ok',
+        degraded,
+        hidden,
+        warningRequired: hidden.length > 0,
+        placements,
+        surfaces,
+        reason: surfaces.find(surface => surface.reason)?.reason,
     };
 }
 
@@ -322,7 +399,7 @@ export function runModel(options = {}) {
     const elapsedMs = Number(process.hrtime.bigint() - started) / 1e6;
     const summary = {
         runner: 'layout-engine-model',
-        modelVersion: 1,
+        modelVersion: 2,
         level,
         cases: rows.length,
         sourceCases: manifest.cases.length,

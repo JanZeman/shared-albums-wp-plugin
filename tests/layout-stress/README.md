@@ -18,6 +18,24 @@ separately from invalid layouts. Text dimensions are estimates, so this is not a
 browser-layout result and must not be compared with the WordPress stress runner's
 issue counts.
 
+Model version 2 evaluates the separate surfaces used by the adapter: the inline
+slider/carousel root, carousel slides, gallery tiles, and a viewer when the case opens
+one. Grid tiles use the configured columns, 4px gallery gap and 4:3 thumbnail ratio.
+Justified rows use the fixture album's known photo ratios, 200px row height and 4px
+gap. Carousel slide widths use the plugin's mobile, tablet and desktop breakpoints.
+Inline width also allows for the 24px page gutters measured in the stress site's
+theme. These are deterministic fixture assumptions; other themes and real text
+metrics still require a browser run.
+
+The model was calibrated against a representative 48-case Chromium pilot on WordPress
+7.2 and plugin commit `1fc491d4`. Its prediction of whether a case was degraded matched
+all 48 browser results. This is a small calibration sample, not proof for every
+combination. The model predicts when a warning is required; it does not verify that
+WordPress rendered the administrator warning correctly. The exact pilot inputs and
+observed degraded/clean outcomes are checked in `fixtures/engine-model-browser-pilot.json`;
+they are kept separately from generated stress cases so generator changes cannot silently
+change the calibration set.
+
 The fast command runs the existing layout-engine and adapter unit tests, the model
 runner's contract tests, then the nested 400-case model profile. Use `--level full`
 for all generated cases:

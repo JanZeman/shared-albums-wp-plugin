@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { generate } from './cases.mjs';
 import { evaluateCase, runModel } from './engine-model.mjs';
+
+const browserPilot = JSON.parse(readFileSync(new URL('./fixtures/engine-model-browser-pilot.json', import.meta.url), 'utf8'));
 
 test('model evaluates generated cases with a complete deterministic plan', () => {
     const testCase = generate(20261216, 0, 'quick').cases.find(candidate =>
@@ -32,4 +35,17 @@ test('measurement-limit cases become the documented image-only fallback with a w
     assert.equal(result.status, 'fallback');
     assert.equal(result.warningRequired, true);
     assert.deepEqual(result.placements, []);
+});
+
+test('warning predictions match the recorded 48-case Chromium pilot', () => {
+    assert.equal(browserPilot.formatVersion, 1);
+    assert.equal(browserPilot.calibration.runnerVersion, 11);
+    assert.equal(browserPilot.calibration.browser, 'chromium');
+    assert.equal(browserPilot.cases.length, 48);
+    assert.equal(new Set(browserPilot.cases.map(entry => entry.id)).size, 48);
+
+    for (const { id, warningRequired, case: candidate } of browserPilot.cases) {
+        assert.equal(candidate.id, id);
+        assert.equal(evaluateCase(candidate).warningRequired, warningRequired, id);
+    }
 });
