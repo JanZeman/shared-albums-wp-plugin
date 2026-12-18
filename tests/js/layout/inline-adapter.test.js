@@ -216,6 +216,19 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
+    test('leaves a fitting authored Classic layout untouched', () => {
+        const { host, primary, secondary, title } = fixture();
+        host.setAttribute('data-jzsa-controls-style', 'classic');
+        setRect(host, { x: 0, y: 0, width: 320, height: 180 });
+        setRect(primary, { x: 10, y: 10, width: 44, height: 44 });
+        setRect(secondary, { x: 64, y: 10, width: 44, height: 44 });
+        setRect(title, { x: 10, y: 100, width: 150, height: 24 });
+        const before = [primary, secondary, title].map((element) => element.getAttribute('style'));
+
+        expect(adapter.plan(host, engine)).toBeNull();
+        expect([primary, secondary, title].map((element) => element.getAttribute('style'))).toEqual(before);
+    });
+
     test('pins the lightbox close control so degradation never removes the exit action', () => {
         const { host } = fixture();
         host.classList.add('jzsa-lightbox-active');

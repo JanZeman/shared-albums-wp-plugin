@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { gotoFixture } from './support/navigation';
 import { loginAsAdmin } from './support/auth';
 
-test('the gated inline controller restores CSS when a viewer opens', async ({ page }) => {
+test('the gated inline controller keeps managing the active viewer surface', async ({ page }) => {
     await page.addInitScript(() => { (window as any).__JZSA_LAYOUT_ENGINE_TEST__ = true; });
     await gotoFixture(page, '/?pagename=info-fixture');
     const album = page.locator('.jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)').nth(1);
@@ -15,7 +15,7 @@ test('the gated inline controller restores CSS when a viewer opens', async ({ pa
         el.classList.add('jzsa-is-fullscreen');
         (window as any).jQuery(el).trigger('jzsa:fullscreen-state');
     });
-    await expect.poll(() => box.evaluate((el: HTMLElement) => el.style.position)).toBe('');
+    await expect.poll(() => box.evaluate((el: HTMLElement) => el.style.position)).toBe('absolute');
     await album.evaluate((el) => {
         el.classList.remove('jzsa-is-fullscreen');
         (window as any).jQuery(el).trigger('jzsa:fullscreen-state');
@@ -204,17 +204,20 @@ test('shadow planning remeasures wrapped text before returning a complete result
         const plan = adapter.plan(host, w.JZSALayoutEngine);
         const restore = adapter.apply(host, plan);
         const applied = box.getBoundingClientRect();
+        const appliedRect = { x: applied.x, y: applied.y, width: applied.width, height: applied.height };
         if (restore) restore();
         const after = box.getBoundingClientRect();
-        return { plan, applied: !!restore, appliedRect: { x: applied.x, y: applied.y, width: applied.width, height: applied.height },
+        return { plan, applied: !!restore, appliedRect,
             before: { x: before.x, y: before.y, width: before.width, height: before.height },
             after: { x: after.x, y: after.y, width: after.width, height: after.height } };
     });
+    const infoPlacement = result.plan.placements.find((placement: any) => placement.id === 'info-0');
+    expect(infoPlacement).toBeTruthy();
     expect(result.plan.status).toBe('ok');
-    expect(result.plan.placements[0].rect.width).toBeLessThan(320);
-    expect(result.plan.placements[0].rect.height).toBeGreaterThan(20);
+    expect(infoPlacement.rect.width).toBeLessThan(320);
+    expect(infoPlacement.rect.height).toBeGreaterThan(20);
     expect(result.applied).toBe(true);
-    expect(result.appliedRect.width).toBeCloseTo(result.plan.placements[0].rect.width, 0);
+    expect(result.appliedRect.width).toBeCloseTo(infoPlacement.rect.width, 0);
     expect(result.after).toEqual(result.before);
 });
 
@@ -310,10 +313,10 @@ test('colliding inline actions move to the nearest free interval and retain thei
         result.info.y >= result.buttons[0].y + result.buttons[0].height + 5).toBe(true);
 });
 
-test('colliding actions stack vertically when a narrow gallery cannot fit them in one row', async ({ page }) => {
+test('colliding actions stack vertically on an 80px minimal surface', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
-        .jzsa-album { position:relative; width:70px; height:140px }
+        .jzsa-album { position:relative; width:80px; height:140px }
         .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
     </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
         <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
@@ -341,17 +344,17 @@ test('colliding actions stack vertically when a narrow gallery cannot fit them i
     ]);
 });
 
-test('an unfit info box does not discard a complete collision-free action plan', async ({ page }) => {
+test('essential layout keeps the primary action and warns when text and a secondary action are hidden', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
         .jzsa-album { position:relative; width:70px; height:140px }
         .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
-        .jzsa-info-stack-top { position:absolute; left:0; right:0; top:110px; display:flex; justify-content:center }
+        .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; justify-content:center }
         .jzsa-info-box { width:64px; height:200px; white-space:normal }
-    </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+    </style><div class="jzsa-album" id="tiny-essential" data-mode="slider" data-jzsa-controls-style="outline">
         <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
-        <div class="jzsa-info-stack-top"><div class="jzsa-info-box">Long text that cannot fit in this short stage.</div></div>
-    </div>`);
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box" data-jzsa-layout-role="info.title">Long text that cannot fit in this short stage.</div></div>
+    </div><div id="jzsa-layout-warning-tiny-essential" hidden>Layout warning</div>`);
     for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
         await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
     }
@@ -359,66 +362,64 @@ test('an unfit info box does not discard a complete collision-free action plan',
         const w = window as any;
         const adapter = w.JZSALayoutInlineAdapter;
         const info = host.querySelector('.jzsa-info-box') as HTMLElement;
-        const before = info.getBoundingClientRect().toJSON();
         const plan = adapter.plan(host, w.JZSALayoutEngine);
         const restore = adapter.apply(host, plan);
         const buttons = Array.from(host.querySelectorAll('button')).map((button) => {
             const r = button.getBoundingClientRect();
             return { x: r.x, y: r.y, width: r.width, height: r.height };
         });
-        const after = info.getBoundingClientRect().toJSON();
+        const hidden = plan.hidden.slice();
+        const infoHidden = getComputedStyle(info).display === 'none';
+        const warningVisible = !host.ownerDocument.getElementById('jzsa-layout-warning-tiny-essential')!.hidden;
         if (restore) restore();
-        return { reason: plan.reason, status: plan.status, applied: !!restore, buttons, before, after };
+        return { status: plan.status, applied: !!restore, buttons, hidden, infoHidden, warningVisible };
     });
     expect(result.status).toBe('ok');
-    expect(result.reason).toBe('actions-placed-text-unfit');
     expect(result.applied).toBe(true);
-    expect(result.buttons).toEqual([
-        { x: 10, y: 10, width: 44, height: 44 },
-        { x: 10, y: 60, width: 44, height: 44 }
-    ]);
-    expect(result.after).toEqual(result.before);
+    expect(result.hidden).toEqual(expect.arrayContaining(['info.title', 'action-1']));
+    expect(result.infoHidden).toBe(true);
+    expect(result.warningVisible).toBe(true);
+    expect(result.buttons[0]).toEqual({ x: 10, y: 10, width: 44, height: 44 });
 });
 
-test('an unfit text fallback prevents controls from moving across its current bounds', async ({ page }) => {
+test('image-only fallback warns and hides overlays when no control can fit safely', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
-        .jzsa-album { position:relative; width:70px; height:140px }
+        .jzsa-album { position:relative; width:30px; height:30px }
         .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
         .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; justify-content:center }
         .jzsa-info-box { width:64px; height:200px; white-space:normal }
-    </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+    </style><div class="jzsa-album" id="tiny-image-only" data-mode="slider" data-jzsa-controls-style="outline">
         <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
-        <div class="jzsa-info-stack-top"><div class="jzsa-info-box">Long text that cannot fit in this short stage.</div></div>
-    </div>`);
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box" data-jzsa-layout-role="info.title">Long text that cannot fit in this short stage.</div></div>
+    </div><div id="jzsa-layout-warning-tiny-image-only" hidden>Layout warning</div>`);
     for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
         await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
     }
     const result = await page.locator('.jzsa-album').evaluate((host) => {
         const w = window as any;
         const adapter = w.JZSALayoutInlineAdapter;
-        const before = Array.from(host.querySelectorAll('button,.jzsa-info-box')).map((node) => {
-            const r = node.getBoundingClientRect();
-            return { left:r.left,top:r.top,right:r.right,bottom:r.bottom };
-        });
         const plan = adapter.plan(host, w.JZSALayoutEngine);
         const restore = adapter.apply(host, plan);
-        const after = Array.from(host.querySelectorAll('button,.jzsa-info-box')).map((node) => {
-            const r = node.getBoundingClientRect();
-            return { left:r.left,top:r.top,right:r.right,bottom:r.bottom };
-        });
+        const hidden = plan.hidden.slice();
+        const hiddenCount = Array.from(host.querySelectorAll('button,.jzsa-info-box'))
+            .filter((node) => getComputedStyle(node).display === 'none').length;
+        const warningVisible = !host.ownerDocument.getElementById('jzsa-layout-warning-tiny-image-only')!.hidden;
         if (restore) restore();
-        return { status:plan.status, before, after };
+        return { status:plan.status, profile:plan.profile.profile, hidden, hiddenCount, warningVisible };
     });
-    expect(result.status).toBe('unfit');
-    expect(result.after).toEqual(result.before);
+    expect(result.status).toBe('ok');
+    expect(result.profile).toBe('image-only');
+    expect(result.hidden).toEqual(expect.arrayContaining(['info.title', 'action-0', 'action-1']));
+    expect(result.hiddenCount).toBe(3);
+    expect(result.warningVisible).toBe(true);
 });
 
 test('carousel tile pagination text is planned as a box instead of a fixed control', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
-        .jzsa-album { position:relative; width:70px; height:140px }
-        .swiper-slide { position:relative; width:70px; height:140px }
+        .jzsa-album { position:relative; width:120px; height:140px }
+        .swiper-slide { position:relative; width:120px; height:140px }
         .jzsa-carousel-slide-overlay-btn { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
         .jzsa-info-bottom { position:absolute; left:3px; bottom:10px; width:64px; height:24px; white-space:nowrap; background:#fff }
     </style><div class="jzsa-album" data-mode="carousel" data-jzsa-controls-style="outline">
@@ -618,7 +619,7 @@ for (const mode of ['gallery', 'carousel']) {
     });
 }
 
-test('gallery tile plans clear the real styled corner control without shifting on hover', async ({ page }) => {
+test('gallery tile plans clear the real styled corner control without collision or hover shift', async ({ page }) => {
     await gotoFixture(page, '/?pagename=viewer-fixture');
     const sourceAlbum = page.locator('.jzsa-album.swiper').first();
     await expect(sourceAlbum).toBeVisible();
@@ -647,7 +648,9 @@ test('gallery tile plans clear the real styled corner control without shifting o
                 const bounds = tile.getBoundingClientRect();
                 tile.classList.add('jzsa-item-touched');
                 const hovered = tile.querySelector('.jzsa-info-box')!.getBoundingClientRect();
-                const result = { status: plan?.status, applied: !!restore, gap: button.left - box.right,
+                const separated = button.bottom + 5 <= box.top || box.bottom + 5 <= button.top ||
+                    button.right + 5 <= box.left || box.right + 5 <= button.left;
+                const result = { status: plan?.status, applied: !!restore, separated,
                     centered: (box.left + box.right - bounds.left - bounds.right) / 2,
                     widthBefore: box.width, widthAfter: hovered.width };
                 if (restore) restore();
@@ -655,7 +658,7 @@ test('gallery tile plans clear the real styled corner control without shifting o
             }, { style, width });
             expect(result.status, `${style} ${width}`).toBe('ok');
             expect(result.applied, `${style} ${width}`).toBe(true);
-            expect(result.gap, `${style} ${width}`).toBeGreaterThanOrEqual(5);
+            expect(result.separated, `${style} ${width}`).toBe(true);
             expect(Math.abs(result.centered), `${style} ${width}`).toBeLessThan(1);
             expect(result.widthAfter).toBeCloseTo(result.widthBefore, 2);
         }
@@ -779,7 +782,7 @@ test('carousel tiles reflow when a shared control becomes visible after initiali
         .jzsa-carousel-slide-overlay-btn { position:absolute; top:0; left:0; width:44px; height:44px }
         .swiper-button-play-pause { position:absolute; top:0; left:0; width:44px; height:44px }
         .hidden { display:none }
-    </style><div class="jzsa-album" data-mode="carousel">
+    </style><div class="jzsa-album" data-mode="carousel" data-jzsa-controls-style="outline">
         <button class="swiper-button-play-pause hidden"></button>
         <div class="swiper-wrapper"><div class="swiper-slide"><button class="swiper-button-external-link jzsa-carousel-slide-overlay-btn"></button></div></div>
     </div>`);
@@ -975,12 +978,12 @@ test('carousel tile and viewer controllers share a host without replacing one an
     const tileBox = page.locator('.tile-box');
     const position = (locator: typeof rootBox) => locator.evaluate((el: HTMLElement) => el.style.position);
     await expect.poll(() => position(tileBox)).toBe('absolute');
-    expect(await position(rootBox)).toBe('');
+    await expect.poll(() => position(rootBox)).toBe('absolute');
     await page.locator('.jzsa-album').evaluate((host) => host.classList.add('jzsa-is-fullscreen'));
     await expect.poll(() => position(rootBox)).toBe('absolute');
     await expect.poll(() => position(tileBox)).toBe('');
     await page.locator('.jzsa-album').evaluate((host) => host.classList.remove('jzsa-is-fullscreen'));
-    await expect.poll(() => position(rootBox)).toBe('');
+    await expect.poll(() => position(rootBox)).toBe('absolute');
     await expect.poll(() => position(tileBox)).toBe('absolute');
     await page.evaluate(() => { (window as any).viewerController.dispose(); (window as any).tileController.dispose(); });
 });

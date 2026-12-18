@@ -111,6 +111,37 @@
         return fallback ? actions[Number(fallback[1])] || null : null;
     }
 
+    /** Keep authored Classic geometry untouched unless its current boxes collide or leave the surface. */
+    function authoredLayoutFits(input, actions, boxes) {
+        var rects = [];
+        for (var i = 0; i < input.items.length; i++) {
+            var item = input.items[i];
+            var element = item.id.indexOf('action-') === 0 ? findAction(actions, item.id) : findBox(boxes, item.id);
+            if (!element) return false;
+            var bounds = rect(element);
+            if (bounds.width <= 0 || bounds.height <= 0 || bounds.x < input.stage.x || bounds.y < input.stage.y ||
+                    bounds.x + bounds.width > input.stage.x + input.stage.width ||
+                    bounds.y + bounds.height > input.stage.y + input.stage.height) return false;
+            if (input.visibleRect && (bounds.x < input.visibleRect.x || bounds.y < input.visibleRect.y ||
+                    bounds.x + bounds.width > input.visibleRect.x + input.visibleRect.width ||
+                    bounds.y + bounds.height > input.visibleRect.y + input.visibleRect.height)) return false;
+            rects.push(bounds);
+        }
+        function overlaps(a, b) {
+            return a.x < b.x + b.width && a.x + a.width > b.x &&
+                a.y < b.y + b.height && a.y + a.height > b.y;
+        }
+        for (var first = 0; first < rects.length; first++) {
+            for (var obstacle = 0; obstacle < input.obstacles.length; obstacle++) {
+                if (overlaps(rects[first], input.obstacles[obstacle])) return false;
+            }
+            for (var second = first + 1; second < rects.length; second++) {
+                if (overlaps(rects[first], rects[second])) return false;
+            }
+        }
+        return true;
+    }
+
     function infoBoxSelector(host) {
         var selector = ':scope > .jzsa-info-stack-top > .jzsa-info-box, :scope > .jzsa-info-stack-bottom > .jzsa-info-box';
         if (host.classList.contains('swiper-slide')) return selector + ', :scope > .jzsa-carousel-tile-info-box.jzsa-info-bottom';
@@ -313,6 +344,10 @@
         var actionSelector = slider ? SLIDER_ACTION_SELECTOR : TILE_ACTION_SELECTOR;
         var actions = Array.prototype.filter.call(host.querySelectorAll(actionSelector), measurable);
         var boxes = host.querySelectorAll(infoBoxSelector(host));
+        var album = host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album');
+        var controlsStyle = host.getAttribute('data-jzsa-controls-style') ||
+            (album && album.getAttribute('data-jzsa-controls-style')) || 'classic';
+        if (controlsStyle === 'classic' && authoredLayoutFits(input, actions, boxes)) return null;
         var actionItems = input.items.filter(function (item) { return item.id.indexOf('action-') === 0; });
         var boxItems = input.items.filter(function (item) { return item.id.indexOf('action-') !== 0; });
         var gap = input.gap;
