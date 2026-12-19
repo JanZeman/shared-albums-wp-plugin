@@ -989,6 +989,15 @@
                 scheduleTile(tile);
             }
         }
+        /** A tap or click changes only the tile it happened on (or, outside tiles, anything). */
+        function scheduleEventTile(event) {
+            var target = event && event.target;
+            var tile = target && typeof target.closest === 'function' ? target.closest('.jzsa-gallery-item, .swiper-slide') : null;
+            if (!tile || !known.has(tile)) { schedule(); return; }
+            if (lastInteractedTile && lastInteractedTile !== tile && known.has(lastInteractedTile)) scheduleTile(lastInteractedTile);
+            lastInteractedTile = tile;
+            scheduleTile(tile);
+        }
         function clear() {
             restores.forEach(function (restore) { restore(false); });
             restores.clear();
@@ -1107,10 +1116,10 @@
         }
         if (mutation) mutation.observe(album, { childList: true, subtree: true });
         album.addEventListener('pointerover', markInteractedTile, true);
-        album.addEventListener('pointerup', schedule, true);
+        album.addEventListener('pointerup', scheduleEventTile, true);
         album.addEventListener('focusin', markInteractedTile, true);
         album.addEventListener('touchstart', markInteractedTile, { capture: true, passive: true });
-        album.addEventListener('touchend', schedule, { capture: true, passive: true });
+        album.addEventListener('touchend', scheduleEventTile, { capture: true, passive: true });
         view.addEventListener('resize', schedule);
         if (!intersection) view.addEventListener('scroll', schedule, true);
         if (album.ownerDocument.fonts && album.ownerDocument.fonts.ready) album.ownerDocument.fonts.ready.then(schedule);
@@ -1129,10 +1138,10 @@
             view.removeEventListener('resize', schedule);
             if (!intersection) view.removeEventListener('scroll', schedule, true);
             album.removeEventListener('pointerover', markInteractedTile, true);
-            album.removeEventListener('pointerup', schedule, true);
+            album.removeEventListener('pointerup', scheduleEventTile, true);
             album.removeEventListener('focusin', markInteractedTile, true);
             album.removeEventListener('touchstart', markInteractedTile, true);
-            album.removeEventListener('touchend', schedule, true);
+            album.removeEventListener('touchend', scheduleEventTile, true);
             clear();
             known.clear();
             visible.clear();
