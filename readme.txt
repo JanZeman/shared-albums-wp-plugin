@@ -165,6 +165,7 @@ Contact: support@janzeman.com
 * New: Choose from four control styles - Classic, Soft, Circular, and Outline. Set a site-wide default in Settings or override it per gallery with `controls-style`. New installations start with Outline; existing installations keep Classic unless changed.
 * Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
 * Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
+* Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
 * Fixed: Galleries can continue loading photos and refreshing expired media URLs after cache eviction.
 * Hardened: Public album requests are restricted to albums previously rendered or cached by the site.

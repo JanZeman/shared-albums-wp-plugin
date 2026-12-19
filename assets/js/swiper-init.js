@@ -1477,7 +1477,8 @@
         var MAX_HINT_DISPLAYS = 1; // Maximum number of times to show hints
         var HINT_FADE_IN_DELAY = 100; // ms
         var HINT_FADE_OUT_DELAY = 500; // ms
-        var HINT_DISPLAY_DURATION = 9500; // ms - how long hint stays visible
+        var HINT_DISPLAY_DURATION = 4500; // ms - visible time; with the fade the hint is gone after ~5 s
+        var HINT_GESTURE_DISMISS_DELAY = 500; // ms - after a browse gesture the hint is gone within ~1 s
         var DEFAULT_HINTS = [
             'Click / tap / swipe left or right to browse photos',
             'Press Esc or tap \u29C9 to exit fullscreen'
@@ -1506,20 +1507,47 @@
                 // Create hint overlay - use line breaks instead of bullets
                 var hintText = hints.join('<br>');
                 var $hint = $('<div class="jzsa-hint">' + hintText + '</div>');
-                $('#' + galleryId).append($hint);
+                var $host = $('#' + galleryId);
+                var hintNs = '.jzsaHint' + galleryId;
+                var hideTimer = null;
+                var hidden = false;
+                $host.append($hint);
 
-                // Fade in
-                setTimeout(function() {
-                    $hint.addClass('jzsa-hint-visible');
-                }, HINT_FADE_IN_DELAY);
-
-                // Fade out after some seconds
-                setTimeout(function() {
+                function hideHint() {
+                    if (hidden) {
+                        return;
+                    }
+                    hidden = true;
+                    clearTimeout(hideTimer);
+                    $host.off(hintNs);
+                    $(document).off(hintNs);
                     $hint.removeClass('jzsa-hint-visible');
                     setTimeout(function() {
                         $hint.remove();
                     }, HINT_FADE_OUT_DELAY);
-                }, HINT_DISPLAY_DURATION);
+                }
+
+                // The visitor already did one of the suggested gestures: hide soon.
+                function onBrowseGesture() {
+                    clearTimeout(hideTimer);
+                    hideTimer = setTimeout(hideHint, HINT_GESTURE_DISMISS_DELAY);
+                }
+                $host.on('pointerup' + hintNs + ' touchend' + hintNs, onBrowseGesture);
+                $(document).on('keydown' + hintNs, function(e) {
+                    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                        onBrowseGesture();
+                    }
+                });
+
+                // Fade in
+                setTimeout(function() {
+                    if (!hidden) {
+                        $hint.addClass('jzsa-hint-visible');
+                    }
+                }, HINT_FADE_IN_DELAY);
+
+                // Fade out after a few seconds
+                hideTimer = setTimeout(hideHint, HINT_DISPLAY_DURATION);
 
 			} catch (e) {
 				// localStorage might not be available (private browsing, etc.)
