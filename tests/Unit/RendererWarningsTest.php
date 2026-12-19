@@ -109,7 +109,7 @@ class RendererWarningsTest extends TestCase {
 		$this->assertStringContainsString( 'jzsa-layout-degradation-warning', $html );
 		$this->assertStringContainsString( 'id="jzsa-layout-warning-', $html );
 		$this->assertStringContainsString( 'aria-live="polite"', $html );
-		$this->assertStringContainsString( 'Some controls, photo information, or mosaic thumbnails are hidden', $html );
+		$this->assertStringContainsString( 'Some controls, photo information, or mosaic thumbnails are smaller or hidden', $html );
 		$this->assertStringContainsString( ' hidden ', $html );
 	}
 

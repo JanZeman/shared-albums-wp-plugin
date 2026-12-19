@@ -44,7 +44,7 @@ test('progressive degradation warns the authorized admin and sends no warning to
     const warning = page.locator('.jzsa-layout-degradation-warning');
     await expect(warning).toHaveCount(1);
     await expect(warning).toBeVisible({ timeout: 10_000 });
-    await expect(warning).toContainText('Some controls, photo information, or mosaic thumbnails are hidden');
+    await expect(warning).toContainText('Some controls, photo information, or mosaic thumbnails are smaller or hidden');
 
     await page.context().clearCookies();
     await gotoFixture(page, '/?pagename=layout-degradation-fixture');
