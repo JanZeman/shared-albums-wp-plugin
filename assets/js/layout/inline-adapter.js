@@ -67,7 +67,7 @@
     }
 
     function boxId(box, index) {
-        return box.getAttribute('data-jzsa-layout-role') || (box.classList.contains('swiper-pagination') ? 'info.bottom' : 'info-' + index);
+        return box.getAttribute('data-jzsa-layout-role') || (box.classList.contains('swiper-pagination') ? 'info.pagination' : 'info-' + index);
     }
 
     function actionPriority(action) {
@@ -98,7 +98,7 @@
         }
         var fallback = /^info-(\d+)$/.exec(id);
         if (fallback) return boxes[Number(fallback[1])] || null;
-        if (id === 'info.bottom') {
+        if (id === 'info.pagination') {
             for (var index = 0; index < boxes.length; index++) {
                 if (boxes[index].classList.contains('swiper-pagination')) return boxes[index];
             }

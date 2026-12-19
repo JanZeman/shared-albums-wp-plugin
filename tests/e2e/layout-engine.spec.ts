@@ -594,16 +594,19 @@ test('viewer controls reserve mosaic arrows even when the gallery wrapper is abs
     expect(result.overlap).toBe(false);
 });
 
-test('root fraction pagination is planned as bottom info rather than a fixed obstacle', async ({ page }) => {
+test('root fraction pagination keeps a distinct layout id from photo bottom information', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
         .jzsa-album { position:relative; width:300px; height:100px }
         .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; justify-content:center }
         .jzsa-info-top { width:100px; height:24px; white-space:nowrap; background:#fff }
+        .jzsa-info-stack-bottom { position:absolute; left:0; right:0; bottom:10px; display:flex; justify-content:center }
+        .jzsa-info-bottom { width:110px; height:24px; white-space:nowrap; background:#ddd }
         .swiper-pagination { position:absolute; right:10px; top:10px; width:80px; height:24px; white-space:nowrap; background:#eee }
     </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
         <div class="swiper-pagination">1 / 8</div>
         <div class="jzsa-info-stack-top"><div class="jzsa-info-box jzsa-info-top" data-jzsa-layout-role="info.top">Title</div></div>
+        <div class="jzsa-info-stack-bottom"><div class="jzsa-info-box jzsa-info-bottom" data-jzsa-layout-role="info.bottom">Photo caption</div></div>
     </div>`);
     for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
         await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
@@ -623,9 +626,12 @@ test('root fraction pagination is planned as bottom info rather than a fixed obs
         if (restore) restore();
         return output;
     });
+    expect(result.ids).toContain('info.pagination');
     expect(result.ids).toContain('info.bottom');
+    expect(new Set(result.ids).size).toBe(result.ids.length);
     expect(result.obstacleCount).toBe(0);
     expect(result.status).toBe('ok');
+    expect(result.placements).toContain('info.pagination');
     expect(result.placements).toContain('info.bottom');
     expect(result.applied).toBe(true);
     expect(result.pagination.width).toBeLessThanOrEqual(80);

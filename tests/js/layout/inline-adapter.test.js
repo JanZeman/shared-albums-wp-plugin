@@ -63,6 +63,30 @@ function fixture() {
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('inline progressive layout adapter', () => {
+    test('assigns unique layout IDs to pagination and photo bottom information', () => {
+        const { host } = fixture();
+        const bottomStack = document.createElement('div');
+        bottomStack.className = 'jzsa-info-stack-bottom';
+        const bottomInfo = document.createElement('div');
+        bottomInfo.className = 'jzsa-info-box';
+        bottomInfo.setAttribute('data-jzsa-layout-role', 'info.bottom');
+        bottomInfo.textContent = 'Photo caption';
+        bottomStack.append(bottomInfo);
+        const pagination = document.createElement('div');
+        pagination.className = 'swiper-pagination';
+        pagination.textContent = '1 / 8';
+        host.append(bottomStack, pagination);
+        setRect(bottomStack, { x: 0, y: 40, width: 70, height: 24 });
+        setRect(bottomInfo, { x: 5, y: 40, width: 60, height: 24 });
+        setRect(pagination, { x: 20, y: 40, width: 30, height: 18 });
+
+        const ids = adapter.snapshot(host).items.map(({ id }) => id);
+
+        expect(ids).toContain('info.pagination');
+        expect(ids).toContain('info.bottom');
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
     test('does not show the administrator notice when a layout suppresses nothing', () => {
         const { host } = fixture();
         const warning = document.getElementById('jzsa-layout-warning-' + host.id);

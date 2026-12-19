@@ -28,13 +28,14 @@ test('small model run reports a stable case and result hash', () => {
     assert.equal(first.resultHash, second.resultHash);
 });
 
-test('measurement-limit cases become the documented image-only fallback with a warning requirement', () => {
+test('synthetic measurements converge before the model reports a safe fallback', () => {
     const testCase = generate(20261216, 1000, 'quick').cases.find(candidate => candidate.id === '4ea27b8aeca8c42534a0');
     assert.ok(testCase);
     const result = evaluateCase(testCase);
-    assert.equal(result.status, 'fallback');
+    assert.equal(result.status, 'ok');
+    assert.ok(result.surfaces.every(surface => surface.reason !== 'measurement-limit'));
     assert.equal(result.warningRequired, true);
-    assert.deepEqual(result.placements, []);
+    assert.ok(result.placements.length > 0);
 });
 
 test('warning predictions match the recorded 48-case Chromium pilot', () => {

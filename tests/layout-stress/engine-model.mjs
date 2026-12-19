@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 const engine = require('../../assets/js/layout/layout-engine.js');
 const DEFAULT_SEED = 20261216;
 const DEFAULT_RANDOM_COUNT = 1000;
+const MAX_SYNTHETIC_MEASUREMENT_PASSES = 32;
 const EPSILON = 1e-7;
 
 const TEXT_LENGTHS = Object.freeze({ short: 5, normal: 30, long: 83, unbreakable: 144, unicode: 44 });
@@ -261,7 +262,9 @@ function gapForResult(result) {
 
 function computeWithSyntheticMeasurements(input, testCase) {
     const unresolved = new Set();
-    for (let pass = 0; pass < 8; pass++) {
+    // Synthetic widths are resolved one request at a time; this is not the
+    // browser adapter's DOM measurement loop and needs its own convergence cap.
+    for (let pass = 0; pass < MAX_SYNTHETIC_MEASUREMENT_PASSES; pass++) {
         const result = engine.computeProgressiveLayout(input);
         if (result.status !== 'needs-measurement' || !result.unresolvedMeasurements?.length) return result;
         for (const request of result.unresolvedMeasurements) {
