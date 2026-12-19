@@ -28,13 +28,18 @@
         if (!host) return;
         var album = host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album');
         if (!album || !album.id) return;
-        var notice = album.ownerDocument.getElementById('jzsa-layout-warning-' + album.id);
+        var doc = album.ownerDocument;
+        // A gallery's viewer is a separate album element ("<id>-slideshow") that
+        // shares the gallery's notice. Track surfaces per notice so the viewer
+        // and the tiles cannot clear each other's warning.
+        var notice = doc.getElementById('jzsa-layout-warning-' + album.id) ||
+            doc.getElementById('jzsa-layout-warning-' + album.id.replace(/-slideshow$/, ''));
         if (!notice) return;
 
-        var surfaces = degradedSurfaces.get(album);
+        var surfaces = degradedSurfaces.get(notice);
         if (!surfaces) {
             surfaces = new Set();
-            degradedSurfaces.set(album, surfaces);
+            degradedSurfaces.set(notice, surfaces);
         }
         var key = surface || host;
         if (hidden && hidden.length) surfaces.add(key);

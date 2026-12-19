@@ -63,6 +63,29 @@ function fixture() {
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('inline progressive layout adapter', () => {
+    test('shares the gallery warning with its viewer without either clearing the other', () => {
+        const gallery = document.createElement('div');
+        gallery.className = 'jzsa-album';
+        gallery.id = 'jzsa-gallery-7';
+        const viewer = document.createElement('div');
+        viewer.className = 'jzsa-album';
+        viewer.id = 'jzsa-gallery-7-slideshow';
+        const warning = document.createElement('div');
+        warning.id = 'jzsa-layout-warning-jzsa-gallery-7';
+        warning.hidden = true;
+        document.body.append(gallery, viewer, warning);
+        const tiles = document.createElement('div');
+        const mosaic = document.createElement('div');
+
+        adapter.setExternalDegradation(viewer, mosaic, true);
+        expect(warning.hidden).toBe(false);
+        adapter.setExternalDegradation(gallery, tiles, true);
+        adapter.setExternalDegradation(viewer, mosaic, false);
+        expect(warning.hidden).toBe(false);
+        adapter.setExternalDegradation(gallery, tiles, false);
+        expect(warning.hidden).toBe(true);
+    });
+
     test('prefers a top-row ellipsis for long information beside a corner action', () => {
         const { host, primary, secondary, title } = fixture();
         secondary.remove();
