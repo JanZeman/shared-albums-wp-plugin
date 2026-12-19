@@ -5952,6 +5952,13 @@
     }
 
 
+    // Interruption state must be the one object the rest of the slideshow code reads
+    // (resume on Lightbox close, hover resume, autoresume timer); a separate copy left the
+    // countdown ring on screen while the slideshow was already running again.
+    function sharedSlideshowState(swiper, fallback) {
+        return (swiper && swiper._jzsaFullscreenParams) || fallback;
+    }
+
     // Helper: Setup fullscreen button
     function setupFullscreenButton(swiper, $container, params) {
         if (params && params.interactionLock) {
@@ -6945,7 +6952,7 @@
 					clearPendingNavClick();
 					navClickTimer = setTimeout(function() {
 						navClickTimer = null;
-						pauseAutoplayOnInteraction(swiper, params);
+						pauseAutoplayOnInteraction(swiper, sharedSlideshowState(swiper, params));
 						jzsaDebug('🔍 Fullscreen click: navigate ' + direction);
 						if (direction === 'prev') {
 							swiper.slidePrev(300);
@@ -6954,7 +6961,7 @@
 						}
 					}, NAV_CLICK_DELAY);
 				} else {
-					pauseAutoplayOnInteraction(swiper, params);
+					pauseAutoplayOnInteraction(swiper, sharedSlideshowState(swiper, params));
 					jzsaDebug('🔍 Fullscreen click: navigate ' + direction);
 					if (direction === 'prev') {
 						swiper.slidePrev(300);
