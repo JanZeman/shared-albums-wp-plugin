@@ -241,7 +241,7 @@ test('wrapped text can be measured at a narrower width without changing the orig
     expect(result.afterCount).toBe(result.parentCount);
 });
 
-test('shadow planning remeasures wrapped text before returning a complete result', async ({ page }) => {
+test('wrapping text beside a control is ellipsized on its authored row before returning a complete result', async ({ page }) => {
     await page.setContent(`<style>
         .jzsa-album { position:relative; width:400px; height:100px }
         .swiper-button-fullscreen { position:absolute; right:10px; top:10px; width:70px; height:80px }
@@ -276,7 +276,11 @@ test('shadow planning remeasures wrapped text before returning a complete result
     expect(result.plan.status).toBe('ok');
     expect(infoPlacement.rect.x).toBeGreaterThanOrEqual(0);
     expect(infoPlacement.rect.x + infoPlacement.rect.width).toBeLessThanOrEqual(408);
-    expect(infoPlacement.rect.height).toBeGreaterThan(20);
+    // Long labels keep one row and end with an ellipsis instead of growing
+    // into extra lines beside the control (1c0b307).
+    expect(infoPlacement.overflow).toBe('ellipsis');
+    expect(infoPlacement.rect.y).toBeCloseTo(result.before.y, 0);
+    expect(infoPlacement.rect.height).toBeLessThan(result.before.height);
     expect(infoPlacement.rect.x + infoPlacement.rect.width <= result.actionRect.x ||
         result.actionRect.x + result.actionRect.width <= infoPlacement.rect.x ||
         infoPlacement.rect.y + infoPlacement.rect.height <= result.actionRect.y ||
@@ -411,7 +415,7 @@ test('colliding actions use 32px targets on an 80px compact surface', async ({ p
     ]);
 });
 
-test('small layout reduces text and controls before hiding anything else', async ({ page }) => {
+test('small layout reduces controls and ellipsizes text before hiding anything else', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
         .jzsa-album { position:relative; width:70px; height:140px }
@@ -437,14 +441,26 @@ test('small layout reduces text and controls before hiding anything else', async
         });
         const hidden = plan.hidden.slice();
         const infoHidden = getComputedStyle(info).display === 'none';
+        const infoRect = info.getBoundingClientRect();
+        const infoBox = { x: infoRect.x, y: infoRect.y, width: infoRect.width, height: infoRect.height };
+        const infoPlacement = plan.placements.find((placement: any) => placement.id === 'info.title');
         const warningVisible = !host.ownerDocument.getElementById('jzsa-layout-warning-tiny-essential')!.hidden;
         if (restore) restore();
-        return { status: plan.status, applied: !!restore, buttons, hidden, infoHidden, warningVisible };
+        return { status: plan.status, applied: !!restore, buttons, hidden, infoHidden, warningVisible, infoBox,
+            overflow: infoPlacement && infoPlacement.overflow };
     });
     expect(result.status).toBe('ok');
     expect(result.applied).toBe(true);
-    expect(result.hidden).toContain('info.title');
-    expect(result.infoHidden).toBe(true);
+    // One ellipsized line still fits, so the title stays visible (1c0b307).
+    expect(result.hidden).toEqual([]);
+    expect(result.infoHidden).toBe(false);
+    expect(result.overflow).toBe('ellipsis');
+    expect(result.infoBox.y + result.infoBox.height).toBeLessThanOrEqual(140);
+    for (const button of result.buttons) {
+        expect(result.infoBox.x + result.infoBox.width <= button.x || button.x + button.width <= result.infoBox.x ||
+            result.infoBox.y + result.infoBox.height <= button.y || button.y + button.height <= result.infoBox.y).toBe(true);
+    }
+    // Smaller controls are reported to administrators as well.
     expect(result.warningVisible).toBe(true);
     expect(result.buttons[0]).toMatchObject({ width: 28, height: 28 });
     expect(result.buttons[1]).toMatchObject({ width: 28, height: 28 });
@@ -867,9 +883,9 @@ test('partially visible gallery tiles receive PDL and notify the album warning',
     await page.setViewportSize({ width: 800, height: 600 });
     await page.setContent(`<style>
         html, body { margin: 0 }
-        .spacer { height: 500px }
+        .spacer { height: 550px }
         .jzsa-album { position:relative; width:320px }
-        .jzsa-gallery-item { position:relative; width:320px; height:240px }
+        .jzsa-gallery-item { position:relative; width:320px; height:100px }
         .jzsa-info-stack-top, .jzsa-info-stack-bottom { position:absolute; left:0; right:0; display:flex; justify-content:center }
         .jzsa-info-stack-top { top:4px }
         .jzsa-info-stack-bottom { bottom:4px }
@@ -895,7 +911,9 @@ test('partially visible gallery tiles receive PDL and notify the album warning',
         const r = tile.getBoundingClientRect();
         return r.top < innerHeight && r.bottom > 0;
     })).toBe(true);
-    await expect.poll(() => page.locator('#partial-tile .jzsa-info-bottom').evaluate((el: HTMLElement) => el.style.display)).toBe('none');
+    // Both labels stay visible in a reduced font instead of being hidden.
+    await expect.poll(() => page.locator('#partial-tile .jzsa-info-bottom').evaluate((el: HTMLElement) => el.style.fontSize)).toBe('12px');
+    await expect(page.locator('#partial-tile .jzsa-info-top-secondary')).toHaveCSS('font-size', '12px');
     await expect(page.locator('#jzsa-layout-warning-partial-visibility')).toBeVisible();
     await page.evaluate(() => (window as any).controller.dispose());
 });
@@ -1039,6 +1057,11 @@ test('modern info plans clear controls for all alignments in inline and fullscre
     await gotoFixture(page, '/?pagename=viewer-fixture');
     const album = page.locator('.jzsa-album.swiper').first();
     await expect(album).toBeVisible();
+    // Stop the album's own layout controller. Otherwise its asynchronous
+    // refresh leaves positions from the previous iteration in the DOM that
+    // this test then measures as authored geometry.
+    await album.evaluate((el: any) => el.swiper && el.swiper.destroy(false, false));
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     for (const style of ['soft', 'circular', 'outline']) {
         for (const fullscreen of [false, true]) {
             for (const align of ['left', 'center', 'right']) {
