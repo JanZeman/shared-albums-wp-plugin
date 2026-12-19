@@ -33,6 +33,8 @@
                     !Number.isFinite(item.y) || !Number.isFinite(item.minWidth) || item.minWidth < 0 ||
                     !Number.isFinite(item.order) ||
                     (item.preferredX !== undefined && !Number.isFinite(item.preferredX)) ||
+                    (item.preferredRight !== undefined && !Number.isFinite(item.preferredRight)) ||
+                    (item.maxWidth !== undefined && (!Number.isFinite(item.maxWidth) || item.maxWidth <= 0)) ||
                     (item.after !== undefined && (typeof item.after !== 'string' || !item.after || item.after === item.id)) ||
                     (item.allowVerticalShift !== undefined && typeof item.allowVerticalShift !== 'boolean') ||
                     (item.ellipsisFirst !== undefined && typeof item.ellipsisFirst !== 'boolean') ||
@@ -120,17 +122,31 @@
                             capacity = 2 * Math.min(center - range.start, range.end - center);
                         }
                         var width = Math.min(size.width, capacity);
+                        if (Number.isFinite(box.maxWidth)) width = Math.min(width, Math.max(box.minWidth, box.maxWidth));
+                        if (width < size.width && box.anchor !== 'center') {
+                            // Narrowed text keeps its authored edge inset instead of
+                            // sliding into the surface edge to win a few pixels.
+                            var insetCapacity = box.anchor === 'left' && Number.isFinite(box.preferredX) ?
+                                range.end - Math.max(range.start, box.preferredX) :
+                                box.anchor === 'right' && Number.isFinite(box.preferredRight) ?
+                                    Math.min(range.end, box.preferredRight) - range.start : capacity;
+                            if (insetCapacity >= box.minWidth && insetCapacity > 0) width = Math.min(width, insetCapacity);
+                        }
                         if (width < box.minWidth || width <= 0) return;
                         var x;
                         if (box.anchor === 'center') {
                             x = center - width / 2;
                         } else if (Number.isFinite(box.preferredX)) {
                             x = Math.max(range.start, Math.min(box.preferredX, range.end - width));
+                        } else if (box.anchor === 'right' && Number.isFinite(box.preferredRight)) {
+                            // Keep the authored right edge when the box becomes narrower.
+                            x = Math.max(range.start, Math.min(box.preferredRight - width, range.end - width));
                         } else {
                             x = box.anchor === 'left' ? range.start : range.end - width;
                         }
                         var edgeDistance = box.anchor === 'right' ? stage.x + stage.width - (x + width) : x - stage.x;
-                        var displacement = Number.isFinite(box.preferredX) ? Math.abs(x - box.preferredX) : 0;
+                        var displacement = Number.isFinite(box.preferredX) ? Math.abs(x - box.preferredX) :
+                            box.anchor === 'right' && Number.isFinite(box.preferredRight) ? Math.abs(x + width - box.preferredRight) : 0;
                         candidates.push({ x: x, y: y, width: width, height: height,
                             edgeDistance: edgeDistance, displacement: displacement });
                     });

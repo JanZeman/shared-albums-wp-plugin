@@ -1208,3 +1208,40 @@ test('carousel tile and viewer controllers share a host without replacing one an
     await expect.poll(() => position(tileBox)).toBe('absolute');
     await page.evaluate(() => { (window as any).viewerController.dispose(); (window as any).tileController.dispose(); });
 });
+
+test('corner-aligned information keeps its side and authored inset in every browser serialization', async ({ page }) => {
+    // Chromium 158 serializes align-self: flex-start as "flow-start".
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:400px; height:300px }
+        .swiper-button-fullscreen { position:absolute; top:10px; left:178px; width:44px; height:44px; margin:0 }
+        .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; flex-direction:column }
+        .jzsa-info-box { font:16px sans-serif; white-space:nowrap; max-width:300px; overflow:hidden }
+        .jzsa-info-top { align-self:flex-start; margin-left:30px }
+        .jzsa-info-top-secondary { align-self:flex-end; margin-right:30px }
+    </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="swiper-button-fullscreen"></button>
+        <div class="jzsa-info-stack-top">
+            <div class="jzsa-info-box jzsa-info-top" data-jzsa-layout-role="info.top.primary">Left aligned text that is long</div>
+            <div class="jzsa-info-box jzsa-info-top-secondary" data-jzsa-layout-role="info.top.secondary">Right aligned</div>
+        </div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.jzsa-album').evaluate((host) => {
+        const w = window as any;
+        const plan = w.JZSALayoutInlineAdapter.plan(host, w.JZSALayoutEngine);
+        const restore = w.JZSALayoutInlineAdapter.apply(host, plan);
+        const left = host.querySelector('.jzsa-info-top')!.getBoundingClientRect();
+        const right = host.querySelector('.jzsa-info-top-secondary')!.getBoundingClientRect();
+        const action = host.querySelector('button')!.getBoundingClientRect();
+        const out = { applied: !!restore, leftX: left.x, leftRight: left.right, rightRight: right.right, actionX: action.x };
+        if (restore) restore();
+        return out;
+    });
+    expect(result.applied).toBe(true);
+    expect(result.leftX).toBeCloseTo(30, 0);
+    expect(result.leftRight).toBeLessThanOrEqual(result.actionX - 6 + 0.5);
+    expect(result.rightRight).toBeCloseTo(370, 0);
+});

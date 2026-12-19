@@ -66,6 +66,17 @@
         return style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0;
     }
 
+    /**
+     * Map a computed align-self value to an anchor. Browsers serialize the same
+     * authored value differently (Chromium 158 reports flex-start as flow-start).
+     */
+    function alignmentAnchor(alignSelf) {
+        var value = String(alignSelf || '').replace(/^(safe|unsafe)\s+/, '');
+        if (['flex-start', 'flow-start', 'start', 'self-start', 'left'].indexOf(value) >= 0) return 'left';
+        if (['flex-end', 'flow-end', 'end', 'self-end', 'right'].indexOf(value) >= 0) return 'right';
+        return 'center';
+    }
+
     function boxId(box, index) {
         return box.getAttribute('data-jzsa-layout-role') || (box.classList.contains('swiper-pagination') ? 'info.pagination' : 'info-' + index);
     }
@@ -343,7 +354,7 @@
             if (!measurable(box)) return;
             var r = rect(box);
             var style = box.ownerDocument.defaultView.getComputedStyle(box);
-            var align = style.alignSelf === 'flex-start' ? 'left' : style.alignSelf === 'flex-end' ? 'right' : 'center';
+            var align = alignmentAnchor(style.alignSelf);
             var naturalWidth = r.width;
             var measurement = { state: 'known', width: naturalWidth, height: r.height };
             var ellipsisMeasurement = measureWrappedText(box, Math.max(1, stage.width - 12), 'nowrap');
@@ -363,12 +374,28 @@
                         height: wrapped.height, measuredAtWidth: wrapped.measuredAtWidth };
                 }
             }
+            // Corner-aligned text keeps its authored maximum width, which already
+            // leaves room for the controls on that side. Wrapped text keeps its
+            // authored lines; single-line text is ellipsized at that width.
+            var cornerMaxWidth = null;
+            if (align !== 'center' && naturalWidth > r.width && r.width > 0) {
+                if (style.whiteSpace === 'nowrap') {
+                    cornerMaxWidth = r.width;
+                } else if (r.height <= stage.height) {
+                    naturalWidth = r.width;
+                    measurement = { state: 'known', width: r.width, height: r.height, measuredAtWidth: r.width };
+                }
+            }
             var id = boxId(box, index);
             var item = { id: id, kind: 'info', priority: infoPriority(id), anchor: align, y: r.y, order: actions.length + index,
                 minWidth: Math.min(naturalWidth, minimumEllipsisWidth(box)), wrap: style.whiteSpace !== 'nowrap',
                 ellipsisFirst: true, ellipsisHeight: ellipsisMeasurement ? ellipsisMeasurement.height : r.height,
                 allowVerticalShift: true,
                 measurement: measurement };
+            if (cornerMaxWidth !== null) item.maxWidth = cornerMaxWidth;
+            // Corner-aligned text keeps its authored inset from the surface edge.
+            if (align === 'left') item.preferredX = r.x;
+            else if (align === 'right') item.preferredRight = r.x + r.width;
             if (box.parentElement.classList.contains('jzsa-info-stack-top')) {
                 if (previousTop) item.after = previousTop;
                 previousTop = item.id;

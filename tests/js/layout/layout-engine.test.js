@@ -163,7 +163,7 @@ describe('measured information box layout', () => {
     });
 
     test.each([
-        { anchor: 'left', preferredX: 10, obstacle: { x: 80, y: 0, width: 250, height: 45 }, check: (rect) => rect.x === 0 },
+        { anchor: 'left', preferredX: 10, obstacle: { x: 80, y: 0, width: 250, height: 45 }, check: (rect) => rect.x === 10 },
         { anchor: 'center', obstacle: { x: 245, y: 0, width: 55, height: 45 }, check: (rect) => rect.x + rect.width / 2 === 200 },
         { anchor: 'right', preferredX: 200, obstacle: { x: 80, y: 0, width: 170, height: 45 }, check: (rect) => rect.x + rect.width === 400 }
     ])('ellipsizes long $anchor-aligned information without shifting its row or anchor', ({ anchor, preferredX, obstacle, check }) => {
@@ -332,6 +332,27 @@ describe('measured information box layout', () => {
             .toMatchObject({ status: 'invalid', reason: 'input-limit' });
         expect(run({ items: [{ ...box, measurement: { ...box.measurement, measuredAtWidth: -1 } }] }).status)
             .toBe('invalid');
+    });
+
+    test('keeps the authored inset of corner-aligned text when it must narrow', () => {
+        const blocker = { x: 150, y: 0, width: 100, height: 40 };
+        const left = { ...box, id: 'left', anchor: 'left', preferredX: 20, ellipsisFirst: true,
+            minWidth: 30, measurement: { state: 'known', width: 200, height: 20 } };
+        const leftResult = computeLayout({ stage, gap: 6, obstacles: [blocker], items: [left] });
+        expect(leftResult.placements[0].rect).toMatchObject({ x: 20, y: 10, width: 124 });
+        const right = { ...left, id: 'right', anchor: 'right', preferredX: undefined, preferredRight: 380 };
+        const rightResult = computeLayout({ stage, gap: 6, obstacles: [blocker], items: [right] });
+        expect(rightResult.placements[0].rect).toMatchObject({ x: 256, y: 10, width: 124 });
+        expect(computeLayout({ stage, gap: 6, obstacles: [], items: [{ ...right, preferredRight: Infinity }] }).status)
+            .toBe('invalid');
+    });
+
+    test('never widens a box beyond its maximum width and ellipsizes the rest', () => {
+        const item = { ...box, anchor: 'left', preferredX: 20, ellipsisFirst: true, minWidth: 30, maxWidth: 150,
+            measurement: { state: 'known', width: 300, height: 20 } };
+        const result = computeLayout({ stage, gap: 6, obstacles: [], items: [item] });
+        expect(result.placements[0]).toMatchObject({ rect: { x: 20, width: 150 }, overflow: 'ellipsis' });
+        expect(computeLayout({ stage, gap: 6, obstacles: [], items: [{ ...item, maxWidth: 0 }] }).status).toBe('invalid');
     });
 
     test('never returns a rectangle outside the stage or in a reserved region', () => {
