@@ -859,6 +859,9 @@
             if (!observer) return;
             Array.prototype.forEach.call(host.querySelectorAll(layoutTargetSelector), function (element) {
                 if (observedTargets.has(element)) return;
+                // Carousel tile text belongs to the tile controller. Observing it
+                // here makes the two controllers wake each other up.
+                if (element.classList.contains('jzsa-info-box') && element.closest('.swiper-slide')) return;
                 observedTargets.add(element);
                 observer.observe(element);
             });
@@ -935,6 +938,7 @@
         var fullRefresh = false;
         var dirtyTiles = new Set();
         var lastInteractedTile = null;
+        var obstructedTiles = new Set();
         var rootObstacleSelector = ':scope > .swiper-button-prev, :scope > .swiper-button-next, ' +
             ':scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, ' +
             ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, :scope > .swiper-pagination, ' +
@@ -953,6 +957,7 @@
                 if (current.has(tile)) return;
                 if (intersection) intersection.unobserve(tile);
                 restoreTile(tile);
+                obstructedTiles.delete(tile);
                 known.delete(tile);
                 visible.delete(tile);
                 dirtyTiles.delete(tile);
@@ -1027,9 +1032,48 @@
             dirtyTiles.add(tile);
             if (!disposed && frame === null) frame = view.requestAnimationFrame(refresh);
         }
+        /**
+         * Tiles moved (for example during a carousel swipe). A moving tile keeps
+         * its own plan; only tiles that meet or leave a shared album control
+         * need a new one, so a swipe does not replan every slide in each frame.
+         */
+        function scheduleMoved() {
+            if (disposed || fullRefresh) return;
+            var scope = album.closest('.jzsa-gallery-wrapper, .jzsa-gallery-shell') || album;
+            var shared = Array.prototype.filter.call(scope.querySelectorAll(CONTROL_SELECTOR), function (element) {
+                return !element.closest('.jzsa-gallery-item, .swiper-slide') && measurable(element);
+            }).map(rect);
+            visible.forEach(function (tile) {
+                var r = rect(tile);
+                var near = { x: r.x - 6, y: r.y - 6, width: r.width + 12, height: r.height + 12 };
+                var hit = shared.some(function (obstacle) {
+                    return near.x < obstacle.x + obstacle.width && obstacle.x < near.x + near.width &&
+                        near.y < obstacle.y + obstacle.height && obstacle.y < near.y + near.height;
+                });
+                if (hit || obstructedTiles.has(tile)) scheduleTile(tile);
+                if (hit) obstructedTiles.add(tile);
+                else obstructedTiles.delete(tile);
+            });
+        }
         var observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(function () { schedule(); }) : null;
         if (observer) observer.observe(album);
-        var rootObstacleObserver = typeof view.MutationObserver === 'function' ? new view.MutationObserver(schedule) : null;
+        // The album's own controller restores and reapplies these controls on each
+        // refresh. Only a net change to an attribute should replan the tiles.
+        var rootObstacleObserver = typeof view.MutationObserver === 'function' ? new view.MutationObserver(function (records) {
+            var first = new Map();
+            records.forEach(function (record) {
+                var key = record.target;
+                if (!first.has(key)) first.set(key, new Map());
+                if (!first.get(key).has(record.attributeName)) first.get(key).set(record.attributeName, record.oldValue);
+            });
+            var changed = false;
+            first.forEach(function (attributes, element) {
+                attributes.forEach(function (oldValue, name) {
+                    if (element.getAttribute(name) !== oldValue) changed = true;
+                });
+            });
+            if (changed) schedule();
+        }) : null;
         function observeRootObstacles() {
             var changed = false;
             Array.prototype.forEach.call(album.querySelectorAll(rootObstacleSelector), function (element) {
@@ -1037,7 +1081,7 @@
                 observedRootObstacles.add(element);
                 if (observer) observer.observe(element);
                 if (rootObstacleObserver) rootObstacleObserver.observe(element, {
-                    attributes: true, attributeFilter: ['class', 'style', 'aria-hidden', 'hidden']
+                    attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'aria-hidden', 'hidden']
                 });
                 changed = true;
             });
@@ -1091,7 +1135,7 @@
             untrack();
         }
         untrack = trackAttachment(album, dispose);
-        return Object.freeze({ schedule: schedule, dispose: dispose });
+        return Object.freeze({ schedule: schedule, scheduleMoved: scheduleMoved, dispose: dispose });
     }
 
     return Object.freeze({ snapshot: snapshot, measureAtWidth: measureAtWidth, plan: plan, apply: apply,

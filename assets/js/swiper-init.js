@@ -8747,7 +8747,7 @@
                     var carouselLayoutController = window.JZSALayoutInlineAdapter.createTileController(
                         $container[0], window.JZSALayoutEngine, ':scope > .swiper-wrapper > .swiper-slide'
                     );
-                    swiper.on('setTranslate', carouselLayoutController.schedule);
+                    swiper.on('setTranslate', carouselLayoutController.scheduleMoved);
                     swiper.on('slideChangeTransitionEnd', carouselLayoutController.schedule);
                     swiper.on('resize', carouselLayoutController.schedule);
                     swiper.on('destroy', function() {
