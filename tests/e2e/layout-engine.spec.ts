@@ -1279,3 +1279,37 @@ test('hovering one tile replans only that tile, not the whole visible gallery', 
     expect(touched).toEqual(['tile-5']);
     await page.evaluate(() => (window as any).controller.dispose());
 });
+
+test('information does not jump when the album finishes loading and its controls appear', async ({ page }) => {
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { position:relative; width:400px; height:300px }
+        .swiper-button-fullscreen { position:absolute; top:10px; right:10px; width:44px; height:44px; margin:0 }
+        .jzsa-album.jzsa-loader-pending .swiper-button-fullscreen { visibility:hidden }
+        .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; flex-direction:column }
+        .jzsa-info-box { align-self:center; font:16px sans-serif; white-space:nowrap }
+    </style><div class="jzsa-album jzsa-loader-pending" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="swiper-button-fullscreen"></button>
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box" data-jzsa-layout-role="info.top.primary">A long caption that has to stay clear of the corner control</div></div>
+    </div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const box = () => page.locator('.jzsa-info-box').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.x), width: Math.round(r.width) };
+    });
+    await page.evaluate(() => {
+        const w = window as any;
+        w.controller = w.JZSALayoutInlineAdapter.createController(document.querySelector('.jzsa-album'), w.JZSALayoutEngine, true);
+    });
+    await frames();
+    const loading = await box();
+    await page.evaluate(() => document.querySelector('.jzsa-album')!.classList.remove('jzsa-loader-pending'));
+    await frames();
+    const loaded = await box();
+    expect(loaded.x + loaded.width).toBeLessThanOrEqual(400 - 10 - 44 - 6 + 1);
+    expect(loading).toEqual(loaded);
+    await page.evaluate(() => (window as any).controller.dispose());
+});

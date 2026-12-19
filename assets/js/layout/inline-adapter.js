@@ -68,7 +68,10 @@
         var style = element.ownerDocument.defaultView.getComputedStyle(element);
         var r = rect(element);
         // Opacity does not exclude a control: hover and keyboard can reveal it.
-        return style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+        // Controls are also only hidden while the album loads; reserving their
+        // space then keeps the text from jumping when loading finishes.
+        var hidden = style.visibility === 'hidden' && !element.closest('.jzsa-loader-pending');
+        return style.display !== 'none' && !hidden && r.width > 0 && r.height > 0;
     }
 
     /**
