@@ -7175,12 +7175,20 @@
             var tempImg = new Image();
             tempImg.referrerPolicy = 'no-referrer';
             tempImg.onload = function() {
-                entry.state = 'loaded';
-                entry.onLoad.forEach(function(cb) {
-                    cb();
-                });
-                entry.onLoad = [];
-                entry.onError = [];
+                var settle = function() {
+                    entry.state = 'loaded';
+                    entry.onLoad.forEach(function(cb) {
+                        cb();
+                    });
+                    entry.onLoad = [];
+                    entry.onError = [];
+                };
+                // Decode first, so swapping the shown preview for it never paints a blank frame.
+                if (typeof tempImg.decode === 'function') {
+                    tempImg.decode().then(settle, settle);
+                } else {
+                    settle();
+                }
             };
             tempImg.onerror = function() {
                 entry.state = 'error';
@@ -7254,7 +7262,10 @@
                     if (!$img.closest('html').length) {
                         return;
                     }
-                    $img.addClass('jzsa-image-error');
+                    // A shown preview stays usable; only an empty slide gets the error look.
+                    if (!hasUsablePreview($img)) {
+                        $img.addClass('jzsa-image-error');
+                    }
                     $img.data('full-loaded', 'error');
                     // console.warn('Failed to load image:', fullSrc);
                     if (typeof onError === 'function') {
@@ -7322,6 +7333,13 @@
             });
         }
 
+        // The slide already shows a loaded smaller version of its own photo.
+        function hasUsablePreview($img) {
+            var el = $img && $img[0];
+            return !!(el && !el.hasAttribute('data-jzsa-src') && el.getAttribute('src') &&
+                el.complete && el.naturalWidth > 0);
+        }
+
         function isRenderedAsFull($img) {
             if (!$img || !$img.length) {
                 return true;
@@ -7344,7 +7362,17 @@
                 if (needsCurrentGate) {
                     fullscreenGateToken += 1;
                     var gateToken = fullscreenGateToken;
-                    setFullscreenQualityGate(true);
+                    // A loaded preview is shown at once and replaced when the full photo is
+                    // ready; the loader is only for a slide that has nothing to show yet.
+                    var previewShown = hasUsablePreview($currentImg);
+                    setFullscreenQualityGate(!previewShown);
+                    if (!previewShown) {
+                        $currentImg.off('load.jzsaGate').one('load.jzsaGate', function() {
+                            if (gateToken === fullscreenGateToken && hasUsablePreview($currentImg)) {
+                                setFullscreenQualityGate(false);
+                            }
+                        });
+                    }
                     loadFullImage(
                         $currentImg,
                         function() {

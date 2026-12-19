@@ -167,6 +167,7 @@ Contact: support@janzeman.com
 * Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
 * Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
+* Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.
 * Fixed: Galleries can continue loading photos and refreshing expired media URLs after cache eviction.
 * Hardened: Public album requests are restricted to albums previously rendered or cached by the site.
 
