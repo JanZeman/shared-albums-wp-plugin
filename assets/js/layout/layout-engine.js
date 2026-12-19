@@ -307,6 +307,19 @@
                 });
             }
         }
+        var eligibleIds = new Set(eligibleItems.map(function (item) { return item.id; }));
+        eligibleItems = eligibleItems.map(function (item) {
+            var after = item.after;
+            while (after !== undefined && !eligibleIds.has(after)) {
+                var predecessor = input.items.find(function (candidate) { return candidate.id === after; });
+                after = predecessor ? predecessor.after : undefined;
+            }
+            if (after === item.after) return item;
+            var relinked = Object.assign({}, item);
+            if (after === undefined) delete relinked.after;
+            else relinked.after = after;
+            return relinked;
+        });
         var base = { stage: input.stage, visibleRect: input.visibleRect, obstacles: input.obstacles,
             items: eligibleItems, gap: input.gap };
         var result = computeLayout(base);
@@ -344,8 +357,17 @@
                 }
                 if (change.kind === 'hide') {
                     if (nextItems[index].pinned) continue;
-                    nextItems.splice(index, 1);
+                    var removed = nextItems.splice(index, 1)[0];
                     nextHidden.push(change.item);
+                    // A box stacked below a hidden one now follows that box's own
+                    // predecessor instead of making the whole layout invalid.
+                    nextItems = nextItems.map(function (item) {
+                        if (item.after !== removed.id) return item;
+                        var relinked = Object.assign({}, item);
+                        if (removed.after === undefined) delete relinked.after;
+                        else relinked.after = removed.after;
+                        return relinked;
+                    });
                 } else if (change.kind === 'resize' && change.measurement &&
                         change.measurement.state === 'known' && Number.isFinite(change.measurement.width) &&
                         change.measurement.width > 0 && Number.isFinite(change.measurement.height) &&

@@ -334,6 +334,15 @@ describe('measured information box layout', () => {
             .toBe('invalid');
     });
 
+    test('hiding a stacked box keeps the boxes below it placeable', () => {
+        const top = { ...box, id: 'top', priority: 10, kind: 'info', measurement: { state: 'known', width: 200, height: 150 } };
+        const below = { ...box, id: 'below', order: 1, after: 'top', kind: 'info',
+            measurement: { state: 'known', width: 200, height: 150 } };
+        const result = computeProgressiveLayout({ stage, gap: 6, obstacles: [], items: [top, below],
+            controlsStyle: 'outline', degradationSteps: [{ id: 'hide-top', changes: [{ kind: 'hide', item: 'top' }] }] });
+        expect(result).toMatchObject({ status: 'ok', hidden: ['top'], placements: [{ id: 'below' }] });
+    });
+
     test('keeps the authored inset of corner-aligned text when it must narrow', () => {
         const blocker = { x: 150, y: 0, width: 100, height: 40 };
         const left = { ...box, id: 'left', anchor: 'left', preferredX: 20, ellipsisFirst: true,
