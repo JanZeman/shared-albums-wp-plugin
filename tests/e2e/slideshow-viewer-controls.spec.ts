@@ -73,4 +73,33 @@ test.describe('Slideshow controls in viewer modes', () => {
         await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
         await expect.poll(() => page.evaluate(() => !!document.fullscreenElement), { timeout: 10_000 }).toBe(false);
     });
+
+    test('Autoresume ring is gone once the slideshow runs again after click browsing in the Lightbox', async ({ page }) => {
+        test.setTimeout(60_000);
+        const album = await waitForAlbum(page, 0);
+        const id = await album.getAttribute('id');
+        const el = page.locator('#' + id);
+
+        await el.locator(LIGHTBOX_BUTTON).click({ force: true });
+        await expect(backdrop(page)).toBeVisible();
+
+        // Click browsing interrupts the slideshow and starts the autoresume countdown.
+        const box = await el.boundingBox();
+        await page.mouse.click(box!.x + box!.width * 0.85, box!.y + box!.height / 2);
+        await expect(el.locator('.jzsa-countdown-ring')).toHaveCount(1);
+
+        // After closing, the slideshow stays interrupted until the countdown ends; it must
+        // never run again while the ring is still on screen.
+        await page.keyboard.press('Escape');
+        await expect(backdrop(page)).not.toBeVisible();
+        await page.mouse.move(1, 1);
+        await page.waitForTimeout(1_000);
+        expect(await el.evaluate((node: any) => node.swiper.autoplay.running)).toBe(false);
+        await expect(el.locator('.jzsa-countdown-ring')).toHaveCount(1);
+
+        // slideshow-autoresume="20": then it runs again and the ring is gone.
+        await expect.poll(() => el.evaluate((node: any) => node.swiper.autoplay.running), { timeout: 25_000 }).toBe(true);
+        await expect(el.locator('.jzsa-countdown-ring')).toHaveCount(0);
+        await expect(el).not.toHaveClass(/jzsa-countdown-ring-visible/);
+    });
 });

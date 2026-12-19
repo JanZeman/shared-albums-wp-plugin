@@ -1477,7 +1477,8 @@
         var MAX_HINT_DISPLAYS = 1; // Maximum number of times to show hints
         var HINT_FADE_IN_DELAY = 100; // ms
         var HINT_FADE_OUT_DELAY = 500; // ms
-        var HINT_DISPLAY_DURATION = 9500; // ms - how long hint stays visible
+        var HINT_DISPLAY_DURATION = 4500; // ms - visible time; with the fade the hint is gone after ~5 s
+        var HINT_GESTURE_DISMISS_DELAY = 500; // ms - after a browse gesture the hint is gone within ~1 s
         var DEFAULT_HINTS = [
             'Click / tap / swipe left or right to browse photos',
             'Press Esc or tap \u29C9 to exit fullscreen'
@@ -1506,20 +1507,47 @@
                 // Create hint overlay - use line breaks instead of bullets
                 var hintText = hints.join('<br>');
                 var $hint = $('<div class="jzsa-hint">' + hintText + '</div>');
-                $('#' + galleryId).append($hint);
+                var $host = $('#' + galleryId);
+                var hintNs = '.jzsaHint' + galleryId;
+                var hideTimer = null;
+                var hidden = false;
+                $host.append($hint);
 
-                // Fade in
-                setTimeout(function() {
-                    $hint.addClass('jzsa-hint-visible');
-                }, HINT_FADE_IN_DELAY);
-
-                // Fade out after some seconds
-                setTimeout(function() {
+                function hideHint() {
+                    if (hidden) {
+                        return;
+                    }
+                    hidden = true;
+                    clearTimeout(hideTimer);
+                    $host.off(hintNs);
+                    $(document).off(hintNs);
                     $hint.removeClass('jzsa-hint-visible');
                     setTimeout(function() {
                         $hint.remove();
                     }, HINT_FADE_OUT_DELAY);
-                }, HINT_DISPLAY_DURATION);
+                }
+
+                // The visitor already did one of the suggested gestures: hide soon.
+                function onBrowseGesture() {
+                    clearTimeout(hideTimer);
+                    hideTimer = setTimeout(hideHint, HINT_GESTURE_DISMISS_DELAY);
+                }
+                $host.on('pointerup' + hintNs + ' touchend' + hintNs, onBrowseGesture);
+                $(document).on('keydown' + hintNs, function(e) {
+                    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                        onBrowseGesture();
+                    }
+                });
+
+                // Fade in
+                setTimeout(function() {
+                    if (!hidden) {
+                        $hint.addClass('jzsa-hint-visible');
+                    }
+                }, HINT_FADE_IN_DELAY);
+
+                // Fade out after a few seconds
+                hideTimer = setTimeout(hideHint, HINT_DISPLAY_DURATION);
 
 			} catch (e) {
 				// localStorage might not be available (private browsing, etc.)
@@ -5910,6 +5938,13 @@
     }
 
 
+    // Interruption state must be the one object the rest of the slideshow code reads
+    // (resume on Lightbox close, hover resume, autoresume timer); a separate copy left the
+    // countdown ring on screen while the slideshow was already running again.
+    function sharedSlideshowState(swiper, fallback) {
+        return (swiper && swiper._jzsaFullscreenParams) || fallback;
+    }
+
     // Helper: Setup fullscreen button
     function setupFullscreenButton(swiper, $container, params) {
         if (params && params.interactionLock) {
@@ -6903,7 +6938,7 @@
 					clearPendingNavClick();
 					navClickTimer = setTimeout(function() {
 						navClickTimer = null;
-						pauseAutoplayOnInteraction(swiper, params);
+						pauseAutoplayOnInteraction(swiper, sharedSlideshowState(swiper, params));
 						jzsaDebug('🔍 Fullscreen click: navigate ' + direction);
 						if (direction === 'prev') {
 							swiper.slidePrev(300);
@@ -6912,7 +6947,7 @@
 						}
 					}, NAV_CLICK_DELAY);
 				} else {
-					pauseAutoplayOnInteraction(swiper, params);
+					pauseAutoplayOnInteraction(swiper, sharedSlideshowState(swiper, params));
 					jzsaDebug('🔍 Fullscreen click: navigate ' + direction);
 					if (direction === 'prev') {
 						swiper.slidePrev(300);
@@ -7133,12 +7168,20 @@
             var tempImg = new Image();
             tempImg.referrerPolicy = 'no-referrer';
             tempImg.onload = function() {
-                entry.state = 'loaded';
-                entry.onLoad.forEach(function(cb) {
-                    cb();
-                });
-                entry.onLoad = [];
-                entry.onError = [];
+                var settle = function() {
+                    entry.state = 'loaded';
+                    entry.onLoad.forEach(function(cb) {
+                        cb();
+                    });
+                    entry.onLoad = [];
+                    entry.onError = [];
+                };
+                // Decode first, so swapping the shown preview for it never paints a blank frame.
+                if (typeof tempImg.decode === 'function') {
+                    tempImg.decode().then(settle, settle);
+                } else {
+                    settle();
+                }
             };
             tempImg.onerror = function() {
                 entry.state = 'error';
@@ -7212,7 +7255,10 @@
                     if (!$img.closest('html').length) {
                         return;
                     }
-                    $img.addClass('jzsa-image-error');
+                    // A shown preview stays usable; only an empty slide gets the error look.
+                    if (!hasUsablePreview($img)) {
+                        $img.addClass('jzsa-image-error');
+                    }
                     $img.data('full-loaded', 'error');
                     // console.warn('Failed to load image:', fullSrc);
                     if (typeof onError === 'function') {
@@ -7280,6 +7326,13 @@
             });
         }
 
+        // The slide already shows a loaded smaller version of its own photo.
+        function hasUsablePreview($img) {
+            var el = $img && $img[0];
+            return !!(el && !el.hasAttribute('data-jzsa-src') && el.getAttribute('src') &&
+                el.complete && el.naturalWidth > 0);
+        }
+
         function isRenderedAsFull($img) {
             if (!$img || !$img.length) {
                 return true;
@@ -7302,7 +7355,17 @@
                 if (needsCurrentGate) {
                     fullscreenGateToken += 1;
                     var gateToken = fullscreenGateToken;
-                    setFullscreenQualityGate(true);
+                    // A loaded preview is shown at once and replaced when the full photo is
+                    // ready; the loader is only for a slide that has nothing to show yet.
+                    var previewShown = hasUsablePreview($currentImg);
+                    setFullscreenQualityGate(!previewShown);
+                    if (!previewShown) {
+                        $currentImg.off('load.jzsaGate').one('load.jzsaGate', function() {
+                            if (gateToken === fullscreenGateToken && hasUsablePreview($currentImg)) {
+                                setFullscreenQualityGate(false);
+                            }
+                        });
+                    }
                     loadFullImage(
                         $currentImg,
                         function() {

@@ -412,7 +412,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 										<td><code>lightbox-backdrop-color</code></td>
 											<td><?php echo wp_kses_post( __( 'Color of the dimmed overlay behind the lightbox box. Accepts a hex code, <code>transparent</code>, or an <code>rgba()</code>/<code>hsla()</code> value. Semi-transparent values are typical because the page can show through. Unique to Lightbox; no Fullscreen counterpart.', 'janzeman-shared-albums-for-google-photos' ) ); ?></td>
 										<td><code>#RRGGBB</code>, <code>rgb()</code>, <code>rgba()</code>, <code>hsl()</code>, <code>hsla()</code>, <code>transparent</code></td>
-										<td>rgba(0,0,0,0.85)</td>
+										<td>rgba(0,0,0,0.95)</td>
 									</tr>
 							</tbody>
 						</table>

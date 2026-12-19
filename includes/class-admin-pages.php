@@ -217,9 +217,10 @@ class JZSA_Admin_Pages {
 		);
 		?>
 		<div class="jzsa-section">
-			<h2><?php esc_html_e( 'Primary Source', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
+			<h2><?php esc_html_e( 'Primary Source for Samples', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
 			<div class="jzsa-primary-source-setting">
 				<h3><?php esc_html_e( 'Albums Used by the Samples on the Guide Page', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
+				<p><strong><?php esc_html_e( 'This setting only changes how the samples in these admin pages are shown. It does not change your website, your shortcodes, or your photos in Google Photos or iCloud.', 'janzeman-shared-albums-for-google-photos' ); ?></strong></p>
 				<?php foreach ( $sources as $source => $label ) : ?>
 					<label><input type="radio" name="jzsa-primary-source" value="<?php echo esc_attr( $source ); ?>" <?php checked( $source, $primary_source ); ?>> <?php echo esc_html( $label ); ?></label>
 				<?php endforeach; ?>

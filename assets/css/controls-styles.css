@@ -10,6 +10,7 @@
 	--jzsa-new-color: var(--jzsa-controls-color, #fff);
 	--jzsa-control-inset: 10px;
 	--jzsa-play-visual-size: var(--jzsa-controls-circle-size);
+	--jzsa-countdown-ring-extra: 0px;
 	--jzsa-bottom-control-gap: 6px;
 }
 

@@ -23,7 +23,7 @@ background-color: var(--gallery-bg-color, #FFFFFF);
     --jzsa-controls-icon-size: 20px;
     --jzsa-controls-pill-radius: 20px;
     --jzsa-controls-square-radius: 4px;
-    --jzsa-bottom-control-gap: 1px;
+    --jzsa-bottom-control-gap: 3px;
     --jzsa-progress-safe-gap: 5px;
     --jzsa-safe-stack-gap: 4px;
     --jzsa-slideshow-progress-bottom: 4px;
@@ -678,8 +678,10 @@ background-color: var(--gallery-bg-color, #FFFFFF);
     position: absolute;
     top: 50%;
     left: 50%;
-    width: var(--jzsa-play-visual-size);
-    height: var(--jzsa-play-visual-size);
+    /* A little larger than the symbol, so the thin ring keeps clear of it. */
+    width: calc(var(--jzsa-play-visual-size) + var(--jzsa-countdown-ring-extra, 6px));
+    height: calc(var(--jzsa-play-visual-size) + var(--jzsa-countdown-ring-extra, 6px));
+    overflow: visible;
     transform: translate(-50%, -50%) rotate(-90deg);
     pointer-events: none;
     opacity: 0;
@@ -693,7 +695,8 @@ background-color: var(--gallery-bg-color, #FFFFFF);
 .jzsa-album .swiper-button-play-pause .jzsa-countdown-ring circle {
     fill: none;
     stroke: #ffffff;
-    stroke-width: 1.75;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
     stroke-linecap: round;
     /* circumference = 2 * PI * 9 ≈ 56.55 */
     stroke-dasharray: 56.55;
@@ -946,10 +949,17 @@ body.jzsa-no-scroll {
     justify-content: center;
     box-sizing: border-box;
     padding: clamp(8px, 4vh, 48px);
-    background: rgba(0, 0, 0, 0.85);
+    background: rgba(0, 0, 0, 0.95);
     opacity: 0;
     transition: opacity 0.2s ease;
     overscroll-behavior: contain;
+}
+/* Phones: no frame around the box, so the photo gets the whole screen width
+   and the viewer reads as black instead of a box on a grey frame. */
+@media (max-width: 600px) {
+    .jzsa-lightbox-backdrop {
+        padding: 0;
+    }
 }
 .jzsa-lightbox-backdrop.jzsa-lightbox-visible {
     opacity: 1;

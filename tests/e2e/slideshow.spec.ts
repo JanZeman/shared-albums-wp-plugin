@@ -74,8 +74,22 @@ test.describe('Slideshow - play/pause button', () => {
         const ring = button.locator('.jzsa-countdown-ring');
         await expect(ring).toBeAttached();
         await expect(ring.locator('circle')).toHaveCount(1);
-        await expect(ring.locator('circle')).toHaveCSS('stroke-width', '1.75px');
+        await expect(ring.locator('circle')).toHaveCSS('stroke-width', '1px');
         await expect(progress).toBeAttached();
+    });
+
+    test('classic countdown ring stays clear of the photo counter', async ({ page }) => {
+        const album = await waitForAlbum(page, 0);
+        await album.evaluate((element) => element.setAttribute('data-jzsa-controls-style', 'classic'));
+        await album.locator('.swiper-button-next').click({ force: true });
+        const circle = album.locator('.swiper-button-play-pause .jzsa-countdown-ring circle');
+        await expect(circle).toHaveCSS('stroke-width', '1px');
+        const gap = await album.evaluate((element) => {
+            const ring = element.querySelector('.jzsa-countdown-ring circle')!.getBoundingClientRect();
+            const counter = element.querySelector('.swiper-pagination')!.getBoundingClientRect();
+            return counter.top - ring.bottom;
+        });
+        expect(gap).toBeGreaterThanOrEqual(2);
     });
 
     test('clicking play/pause on auto album pauses the slideshow', async ({ page }) => {
