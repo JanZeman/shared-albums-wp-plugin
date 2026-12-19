@@ -1080,6 +1080,79 @@ test('modern info plans clear controls for all alignments in inline and fullscre
     }
 });
 
+test('long info text ellipsizes before moving from its authored row across alignments and styles', async ({ page }) => {
+    await page.setContent(`<style>
+        html, body { margin: 0; padding: 0 }
+        .jzsa-album { position: relative; width: 400px; height: 300px; overflow: hidden }
+        .swiper-button-prev, .swiper-button-next, .swiper-button-fullscreen { position: absolute; width: 36px; height: 36px; }
+        .swiper-button-prev { left: 4px; top: 132px }
+        .swiper-button-next { right: 4px; top: 132px }
+        .swiper-button-fullscreen { top: 4px; right: 4px }
+    </style><div class="jzsa-album swiper" id="layout-matrix" data-mode="slider">
+        <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
+        <button class="swiper-button-fullscreen"></button>
+    </div>`);
+    await page.addStyleTag({ path: 'assets/css/swiper-style.css' });
+    await page.addStyleTag({ path: 'assets/css/controls-styles.css' });
+    await page.addScriptTag({ path: 'assets/js/layout/geometry.js' });
+    await page.addScriptTag({ path: 'assets/js/layout/layout-engine.js' });
+    await page.addScriptTag({ path: 'assets/js/layout/inline-adapter.js' });
+    const album = page.locator('#layout-matrix');
+    for (const style of ['soft', 'circular', 'outline']) {
+        for (const fullscreen of [false, true]) {
+            for (const region of ['top', 'bottom']) {
+                for (const align of ['left', 'center', 'right']) {
+                    const result = await album.evaluate((el, args) => {
+                        const host = el as HTMLElement;
+                        host.dataset.jzsaControlsStyle = args.style;
+                        host.dataset.infoTopTextAlign = args.align;
+                        host.dataset.infoBottomTextAlign = args.align;
+                        host.classList.toggle('jzsa-is-fullscreen', args.fullscreen);
+                        host.classList.toggle('jzsa-pseudo-fullscreen', args.fullscreen);
+                        host.style.width = '400px';
+                        host.style.height = '300px';
+                        host.querySelector(':scope > .jzsa-info-stack-top')?.remove();
+                        host.querySelector(':scope > .jzsa-info-stack-bottom')?.remove();
+                        const stack = document.createElement('div');
+                        stack.className = `jzsa-info-stack jzsa-info-stack-${args.region}`;
+                        stack.style.cssText = `position:absolute;left:0;right:0;${args.region}:4px;display:flex;justify-content:center`;
+                        const box = document.createElement('div');
+                        box.className = `jzsa-info-box jzsa-info-${args.region}`;
+                        box.setAttribute('data-jzsa-layout-role', `info.${args.region}`);
+                        box.style.cssText = `white-space:nowrap;align-self:${args.align === 'left' ? 'flex-start' : args.align === 'right' ? 'flex-end' : 'center'}`;
+                        box.textContent = 'A_very_long_filename_that_must_be_shortened_to_preserve_the_authored_layout_'.repeat(8);
+                        stack.appendChild(box);
+                        host.appendChild(stack);
+                        const authored = box.getBoundingClientRect();
+                        const w = window as any;
+                        const adapter = w.JZSALayoutInlineAdapter;
+                        const plan = adapter.plan(host, w.JZSALayoutEngine, true);
+                        const placement = plan?.placements.find((item: any) => item.id === `info.${args.region}`);
+                        const restore = adapter.apply(host, plan);
+                        const rendered = box.getBoundingClientRect();
+                        const stage = host.getBoundingClientRect();
+                        const textOverflow = getComputedStyle(box).textOverflow;
+                        const result = { status: plan?.status, applied: !!restore, overflow: placement?.overflow,
+                            authoredTop: authored.top, renderedTop: rendered.top, textOverflow,
+                            insideStage: rendered.left >= stage.left - 1 && rendered.right <= stage.right + 1 &&
+                                rendered.top >= stage.top - 1 && rendered.bottom <= stage.bottom + 1 };
+                        if (restore) restore();
+                        stack.remove();
+                        return result;
+                    }, { style, fullscreen, region, align });
+                    const context = `${style} ${fullscreen ? 'fullscreen' : 'inline'} ${region} ${align}`;
+                    expect(result.status, context).toBe('ok');
+                    expect(result.applied, context).toBe(true);
+                    expect(result.overflow, context).toBe('ellipsis');
+                    expect(result.textOverflow, context).toBe('ellipsis');
+                    expect(result.renderedTop, context).toBeCloseTo(result.authoredTop, 0);
+                    expect(result.insideStage, context).toBe(true);
+                }
+            }
+        }
+    }
+});
+
 test('carousel tile and viewer controllers share a host without replacing one another', async ({ page }) => {
     await page.setContent(`<style>
         .jzsa-album { position:relative; width:400px; height:200px }
