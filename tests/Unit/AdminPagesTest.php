@@ -441,6 +441,8 @@ class AdminPagesTest extends TestCase {
 		$this->assertSame( $sorted, $order );
 		$this->assertStringNotContainsString( 'Recommended: Set the Viewer Explicitly', $output );
 		$this->assertStringContainsString( 'value in a shortcode overrides this setting.', $output );
+		$this->assertStringContainsString( 'Primary Source for Samples', $output );
+		$this->assertStringContainsString( '<strong>This setting only changes how the samples in these admin pages are shown.', $output );
 		$this->assertStringNotContainsString( 'Changing it never rewrites your posts or pages.', $output );
 		$this->assertStringContainsString( 'Default Controls Style', $output );
 		$this->assertStringContainsString( 'Lightbox, recommended', $output );
