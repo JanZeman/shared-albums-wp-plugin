@@ -1245,3 +1245,37 @@ test('corner-aligned information keeps its side and authored inset in every brow
     expect(result.leftRight).toBeLessThanOrEqual(result.actionX - 6 + 0.5);
     expect(result.rightRight).toBeCloseTo(370, 0);
 });
+
+test('hovering one tile replans only that tile, not the whole visible gallery', async ({ page }) => {
+    const tiles = Array.from({ length: 12 }, (_, index) => `<div class="jzsa-gallery-item" id="tile-${index}">
+        <button class="jzsa-gallery-thumb-link-btn"></button><button class="jzsa-gallery-thumb-download-btn"></button></div>`).join('');
+    await page.setContent(`<style>
+        body { margin:0 }
+        .jzsa-album { display:flex; flex-wrap:wrap; gap:4px; width:400px }
+        .jzsa-gallery-item { position:relative; width:60px; height:60px; background:#888 }
+        .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn { position:absolute; top:4px; width:44px; height:44px; margin:0 }
+        .jzsa-gallery-thumb-link-btn { left:4px }
+        .jzsa-gallery-thumb-download-btn { right:4px }
+    </style><div class="jzsa-album" id="dense" data-mode="gallery" data-jzsa-controls-style="outline">${tiles}</div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    await page.evaluate(() => {
+        const w = window as any;
+        w.controller = w.JZSALayoutInlineAdapter.createTileController(document.querySelector('#dense'), w.JZSALayoutEngine, '.jzsa-gallery-item');
+    });
+    // Every tile is planned once it becomes visible.
+    await expect.poll(() => page.locator('#tile-11 .jzsa-gallery-thumb-link-btn').evaluate((el: HTMLElement) => el.style.position)).toBe('absolute');
+    const touched = await page.evaluate(() => new Promise<string[]>((done) => {
+        const changed = new Set<string>();
+        const observer = new MutationObserver((records) => records.forEach((record) => {
+            const tile = (record.target as Element).closest('.jzsa-gallery-item');
+            if (tile) changed.add(tile.id);
+        }));
+        observer.observe(document.querySelector('#dense')!, { attributes: true, subtree: true, attributeFilter: ['style'] });
+        document.querySelector('#tile-5 button')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+        requestAnimationFrame(() => requestAnimationFrame(() => { observer.disconnect(); done(Array.from(changed)); }));
+    }));
+    expect(touched).toEqual(['tile-5']);
+    await page.evaluate(() => (window as any).controller.dispose());
+});

@@ -461,48 +461,54 @@
             });
         }
         var gap = input.gap;
-        var degradationSteps = [];
-        degradationSteps.push({ id: 'reduce-spacing-1', gap: 4, changes: [] });
-        degradationSteps.push({ id: 'reduce-spacing-2', gap: 2, changes: [] });
-        if (sizePolicy && Number.isFinite(sizePolicy.fontSize)) {
-            var fontChanges = boxItems.map(function (item) {
-                var box = findBox(boxes, item.id);
-                if (!box) return null;
-                var currentFontSize = parseFloat(box.ownerDocument.defaultView.getComputedStyle(box).fontSize) || 16;
-                if (currentFontSize <= sizePolicy.fontSize) return null;
-                var measured = measureAtFontSize(box, sizePolicy.fontSize);
-                return measured ? { kind: 'resize', item: item.id,
-                    minWidth: Math.min(item.measurement.width, Math.max(24, measured.width * 0.4)),
-                    measurement: measured, wrap: item.wrap } : null;
-            }).filter(Boolean);
-            if (fontChanges.length) degradationSteps.push({ id: 'reduce-font-size', changes: fontChanges });
-        }
-        [0.8, 0.6].forEach(function (ratio) {
-            var changes = boxItems.map(function (item) {
-                var box = findBox(boxes, item.id);
-                var width = item.measurement.width * ratio;
-                if (!box || width < 24 || width >= item.measurement.width) return null;
-                var measured = measureAtWidth(box, width, item.measurement.width, 'normal', item.fontSize);
-                return measured ? { kind: 'resize', item: item.id, minWidth: Math.min(item.measurement.width, 80), measurement: measured, wrap: true } : null;
-            }).filter(Boolean);
-            if (changes.length) degradationSteps.push({ id: 'compact-information-' + Math.round(ratio * 100), changes: changes });
-        });
-        boxItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
-            .forEach(function (item) { degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] }); });
-        // Keep only the most useful actions when all other reversible options fail.
-        actionItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
-            .slice(0, Math.max(0, actionItems.length - 1))
-            .forEach(function (item) {
-                var element = findAction(actions, item.id);
-                if (element && !item.pinned) {
-                    degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] });
-                }
+        // Degradation steps measure text clones, which forces layout. Build
+        // them only when the authored sizes do not fit (most surfaces fit).
+        function buildDegradationSteps() {
+            var degradationSteps = [];
+            degradationSteps.push({ id: 'reduce-spacing-1', gap: 4, changes: [] });
+            degradationSteps.push({ id: 'reduce-spacing-2', gap: 2, changes: [] });
+            if (sizePolicy && Number.isFinite(sizePolicy.fontSize)) {
+                var fontChanges = boxItems.map(function (item) {
+                    var box = findBox(boxes, item.id);
+                    if (!box) return null;
+                    var currentFontSize = parseFloat(box.ownerDocument.defaultView.getComputedStyle(box).fontSize) || 16;
+                    if (currentFontSize <= sizePolicy.fontSize) return null;
+                    var measured = measureAtFontSize(box, sizePolicy.fontSize);
+                    return measured ? { kind: 'resize', item: item.id,
+                        minWidth: Math.min(item.measurement.width, Math.max(24, measured.width * 0.4)),
+                        measurement: measured, wrap: item.wrap } : null;
+                }).filter(Boolean);
+                if (fontChanges.length) degradationSteps.push({ id: 'reduce-font-size', changes: fontChanges });
+            }
+            [0.8, 0.6].forEach(function (ratio) {
+                var changes = boxItems.map(function (item) {
+                    var box = findBox(boxes, item.id);
+                    var width = item.measurement.width * ratio;
+                    if (!box || width < 24 || width >= item.measurement.width) return null;
+                    var measured = measureAtWidth(box, width, item.measurement.width, 'normal', item.fontSize);
+                    return measured ? { kind: 'resize', item: item.id, minWidth: Math.min(item.measurement.width, 80), measurement: measured, wrap: true } : null;
+                }).filter(Boolean);
+                if (changes.length) degradationSteps.push({ id: 'compact-information-' + Math.round(ratio * 100), changes: changes });
             });
-        degradationSteps.push({ id: 'image-only', changes: input.items.filter(function (item) {
-            return !item.pinned;
-        }).map(function (item) {
-            return { kind: 'hide', item: item.id };
-        }) });
+            boxItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
+                .forEach(function (item) { degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] }); });
+            // Keep only the most useful actions when all other reversible options fail.
+            actionItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
+                .slice(0, Math.max(0, actionItems.length - 1))
+                .forEach(function (item) {
+                    var element = findAction(actions, item.id);
+                    if (element && !item.pinned) {
+                        degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] });
+                    }
+                });
+            degradationSteps.push({ id: 'image-only', changes: input.items.filter(function (item) {
+                return !item.pinned;
+            }).map(function (item) {
+                return { kind: 'hide', item: item.id };
+            }) });
+            return degradationSteps;
+        }
+
         function fitItems(items, obstacles) {
             if (!items.length) return { status: 'ok', placements: [], trace: [], reason: 'no-items' };
             var measuredRequests = new Set();
@@ -562,7 +568,10 @@
         // Search controls and information together. If a preferred control row
         // blocks text, bounded backtracking can try another control placement
         // before declaring the complete layout unfit.
-        var progressive = fitProgressively(actionItems.concat(boxItems), degradationSteps);
+        var progressive = fitProgressively(actionItems.concat(boxItems), []);
+        if (progressive && progressive.status !== 'ok') {
+            progressive = fitProgressively(actionItems.concat(boxItems), buildDegradationSteps());
+        }
         if (progressive) {
             if (progressive.status === 'ok') {
                 if (sizePolicy && (controlsResized || progressive.degraded.indexOf('reduce-font-size') >= 0)) {
@@ -601,6 +610,23 @@
         // placement strategy has failed. Keep a focused control, suppress the
         // rest, and let the existing admin-only notice explain the degradation.
         return safeImageOnlyPlan(host, engine, allowViewer);
+    }
+
+    /** True when a plan keeps every element exactly where the authored CSS put it. */
+    function planKeepsAuthoredLayout(host, result) {
+        if (!result || result.status !== 'ok' || !Array.isArray(result.placements) ||
+                (Array.isArray(result.hidden) && result.hidden.length) || result.sizePolicy) return false;
+        var slider = isSliderControlHost(host);
+        var actions = Array.prototype.filter.call(host.querySelectorAll(slider ? SLIDER_ACTION_SELECTOR : TILE_ACTION_SELECTOR), measurable);
+        var boxes = host.querySelectorAll(infoBoxSelector(host));
+        return result.placements.every(function (placement) {
+            if (placement.overflow === 'ellipsis' || placement.wrap) return false;
+            var element = placement.id.indexOf('action-') === 0 ? findAction(actions, placement.id) : findBox(boxes, placement.id);
+            if (!element) return false;
+            var current = rect(element);
+            return Math.abs(current.x - placement.rect.x) <= 0.5 && Math.abs(current.y - placement.rect.y) <= 0.5 &&
+                Math.abs(current.width - placement.rect.width) <= 0.5 && Math.abs(current.height - placement.rect.height) <= 0.5;
+        });
     }
 
     /** Apply a complete plan atomically; return a function restoring authored styles. */
@@ -903,6 +929,12 @@
         var observedRootObstacles = new Set();
         var frame = null;
         var disposed = false;
+        // Interaction and visibility changes only affect their own tiles. A full
+        // refresh replans every visible tile, which is too slow to run on every
+        // pointerover in a dense gallery.
+        var fullRefresh = false;
+        var dirtyTiles = new Set();
+        var lastInteractedTile = null;
         var rootObstacleSelector = ':scope > .swiper-button-prev, :scope > .swiper-button-next, ' +
             ':scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, ' +
             ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, :scope > .swiper-pagination, ' +
@@ -912,17 +944,19 @@
             entries.forEach(function (entry) {
                 if (entry.isIntersecting) visible.add(entry.target);
                 else visible.delete(entry.target);
+                scheduleTile(entry.target);
             });
-            schedule();
         }) : null;
         function syncTiles() {
             var current = new Set(album.querySelectorAll(selector));
             known.forEach(function (tile) {
                 if (current.has(tile)) return;
                 if (intersection) intersection.unobserve(tile);
+                restoreTile(tile);
                 known.delete(tile);
                 visible.delete(tile);
-                setDegradationState(tile, []);
+                dirtyTiles.delete(tile);
+                if (lastInteractedTile === tile) lastInteractedTile = null;
             });
             current.forEach(function (tile) {
                 if (known.has(tile)) return;
@@ -938,7 +972,11 @@
             var tile = target.closest('.jzsa-gallery-item, .swiper-slide');
             if (tile && known.has(tile)) {
                 visible.add(tile);
-                schedule();
+                if (lastInteractedTile && lastInteractedTile !== tile && known.has(lastInteractedTile)) {
+                    scheduleTile(lastInteractedTile);
+                }
+                lastInteractedTile = tile;
+                scheduleTile(tile);
             }
         }
         function clear() {
@@ -946,18 +984,32 @@
             restores.clear();
             known.forEach(function (tile) { setDegradationState(tile, []); });
         }
+        function restoreTile(tile) {
+            var restore = restores.get(tile);
+            if (restore) restore(false);
+            restores.delete(tile);
+            setDegradationState(tile, []);
+        }
         function refresh() {
             frame = null;
             if (disposed) return;
-            clear();
+            var full = fullRefresh;
+            var tiles = full ? visible : new Set(dirtyTiles);
+            fullRefresh = false;
+            dirtyTiles.clear();
+            if (full) clear();
+            else tiles.forEach(restoreTile);
             if (!album.isConnected) return;
             var viewport = { x: 0, y: 0, right: view.innerWidth, bottom: view.innerHeight };
-            visible.forEach(function (tile) {
+            tiles.forEach(function (tile) {
+                if (!visible.has(tile) || !known.has(tile)) return;
                 var r = rect(tile);
                 if (r.x >= viewport.right || r.y >= viewport.bottom || r.x + r.width <= viewport.x ||
                         r.y + r.height <= viewport.y) return;
                 var result = plan(tile, engine);
-                if (!result || result.status !== 'ok') {
+                // Most tiles already fit. Writing their unchanged geometry would
+                // force a layout per tile while scrolling a large gallery.
+                if (!result || result.status !== 'ok' || planKeepsAuthoredLayout(tile, result)) {
                     setDegradationState(tile, []);
                     return;
                 }
@@ -968,9 +1020,14 @@
             });
         }
         function schedule() {
+            fullRefresh = true;
             if (!disposed && frame === null) frame = view.requestAnimationFrame(refresh);
         }
-        var observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
+        function scheduleTile(tile) {
+            dirtyTiles.add(tile);
+            if (!disposed && frame === null) frame = view.requestAnimationFrame(refresh);
+        }
+        var observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(function () { schedule(); }) : null;
         if (observer) observer.observe(album);
         var rootObstacleObserver = typeof view.MutationObserver === 'function' ? new view.MutationObserver(schedule) : null;
         function observeRootObstacles() {
