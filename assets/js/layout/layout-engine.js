@@ -35,6 +35,8 @@
                     (item.preferredX !== undefined && !Number.isFinite(item.preferredX)) ||
                     (item.after !== undefined && (typeof item.after !== 'string' || !item.after || item.after === item.id)) ||
                     (item.allowVerticalShift !== undefined && typeof item.allowVerticalShift !== 'boolean') ||
+                    (item.ellipsisFirst !== undefined && typeof item.ellipsisFirst !== 'boolean') ||
+                    (item.ellipsisHeight !== undefined && (!Number.isFinite(item.ellipsisHeight) || item.ellipsisHeight <= 0)) ||
                     (item.alternativeY !== undefined && (!Array.isArray(item.alternativeY) ||
                         item.alternativeY.length > 8 || !item.alternativeY.every(Number.isFinite)))) {
                 return empty('invalid', 'invalid-item');
@@ -76,14 +78,23 @@
                 var previous = placements.find(function (placement) { return placement.id === box.after; });
                 minimumY = Math.max(minimumY, previous.rect.y + previous.rect.height + input.gap);
             }
+            var rowHeights = [size.height];
+            if (box.ellipsisFirst && Number.isFinite(box.ellipsisHeight) && box.ellipsisHeight < size.height) {
+                rowHeights.push(box.ellipsisHeight);
+            }
             var alternatives = (box.alternativeY || []).slice();
             if (box.allowVerticalShift) {
                 obstacles.forEach(function (obstacle) {
-                    alternatives.push(obstacle.y + obstacle.height + input.gap);
-                    alternatives.push(obstacle.y - size.height - input.gap);
+                    rowHeights.forEach(function (height) {
+                        alternatives.push(obstacle.y + obstacle.height + input.gap);
+                        alternatives.push(obstacle.y - height - input.gap);
+                    });
                 });
-                alternatives.push(stage.y, stage.y + stage.height - size.height);
-                alternatives = alternatives.filter(function (y) { return y >= stage.y && y + size.height <= stage.y + stage.height; })
+                alternatives.push(stage.y);
+                rowHeights.forEach(function (height) { alternatives.push(stage.y + stage.height - height); });
+                alternatives = alternatives.filter(function (y) {
+                    return y >= stage.y && rowHeights.some(function (height) { return y + height <= stage.y + stage.height; });
+                })
                     .sort(function (a, b) { return Math.abs(a - box.y) - Math.abs(b - box.y) || a - b; })
                     .filter(function (y, i, values) { return values.indexOf(y) === i; }).slice(0, 8);
             }
@@ -92,46 +103,54 @@
             }).map(function (y) { return Math.max(y, minimumY); }).filter(function (y, i, values) { return values.indexOf(y) === i; });
             for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
                 var y = rows[rowIndex];
-                if (y < stage.y || y + size.height > stage.y + stage.height) { failure = 'outside-stage'; continue; }
-                var intervals = geometry.freeIntervals(stage, { x: stage.x, y: y, width: stage.width, height: size.height }, obstacles, input.gap);
+                if (y < stage.y || !rowHeights.some(function (height) { return y + height <= stage.y + stage.height; })) {
+                    failure = 'outside-stage'; continue;
+                }
                 // Clipping limits available space but must not move the stage's anchor.
                 var center = input.stage.x + input.stage.width / 2;
                 var candidates = [];
-                intervals.forEach(function (range) {
-                    var capacity = range.end - range.start;
-                    if (box.anchor === 'center') {
-                        if (center < range.start || center > range.end) return;
-                        capacity = 2 * Math.min(center - range.start, range.end - center);
-                    }
-                    var width = Math.min(size.width, capacity);
-                    if (width < box.minWidth || width <= 0) return;
-                    var x;
-                    if (box.anchor === 'center') {
-                        x = center - width / 2;
-                    } else if (Number.isFinite(box.preferredX)) {
-                        x = Math.max(range.start, Math.min(box.preferredX, range.end - width));
-                    } else {
-                        x = box.anchor === 'left' ? range.start : range.end - width;
-                    }
-                    var edgeDistance = box.anchor === 'right' ? stage.x + stage.width - (x + width) : x - stage.x;
-                    var displacement = Number.isFinite(box.preferredX) ? Math.abs(x - box.preferredX) : 0;
-                    candidates.push({ x: x, y: y, width: width, height: size.height,
-                        edgeDistance: edgeDistance, displacement: displacement });
+                rowHeights.forEach(function (height) {
+                    if (y + height > stage.y + stage.height) return;
+                    var intervals = geometry.freeIntervals(stage,
+                        { x: stage.x, y: y, width: stage.width, height: height }, obstacles, input.gap);
+                    intervals.forEach(function (range) {
+                        var capacity = range.end - range.start;
+                        if (box.anchor === 'center') {
+                            if (center < range.start || center > range.end) return;
+                            capacity = 2 * Math.min(center - range.start, range.end - center);
+                        }
+                        var width = Math.min(size.width, capacity);
+                        if (width < box.minWidth || width <= 0) return;
+                        var x;
+                        if (box.anchor === 'center') {
+                            x = center - width / 2;
+                        } else if (Number.isFinite(box.preferredX)) {
+                            x = Math.max(range.start, Math.min(box.preferredX, range.end - width));
+                        } else {
+                            x = box.anchor === 'left' ? range.start : range.end - width;
+                        }
+                        var edgeDistance = box.anchor === 'right' ? stage.x + stage.width - (x + width) : x - stage.x;
+                        var displacement = Number.isFinite(box.preferredX) ? Math.abs(x - box.preferredX) : 0;
+                        candidates.push({ x: x, y: y, width: width, height: height,
+                            edgeDistance: edgeDistance, displacement: displacement });
+                    });
                 });
                 candidates.sort(function (a, b) {
-                    return a.displacement - b.displacement || b.width - a.width || a.edgeDistance - b.edgeDistance || a.x - b.x;
+                    return a.displacement - b.displacement || b.width - a.width || a.height - b.height ||
+                        a.edgeDistance - b.edgeDistance || a.x - b.x;
                 });
                 for (var candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
                     var best = candidates[candidateIndex];
-                    if (box.wrap && best.width < size.width &&
+                    if (box.wrap && !box.ellipsisFirst && best.width < size.width &&
                             (!Number.isFinite(size.measuredAtWidth) || size.measuredAtWidth !== best.width)) {
                         if (!unresolved) unresolved = [{ id: box.id, width: best.width }];
                         return null;
                     }
                     var rect = { x: best.x, y: best.y, width: best.width, height: best.height };
                     var result = search(index + 1, obstacles.concat([rect]), placements.concat([
-                        { id: box.id, rect: rect, overflow: best.width < size.width && !box.wrap ? 'ellipsis' : 'none',
-                            wrap: !!box.wrap && best.width < size.width }
+                        { id: box.id, rect: rect,
+                            overflow: best.width < size.width && (!box.wrap || box.ellipsisFirst) ? 'ellipsis' : 'none',
+                            wrap: !!box.wrap && best.width < size.width && !box.ellipsisFirst }
                     ]));
                     if (result) return result;
                     if (unresolved) return null;
@@ -159,7 +178,10 @@
             };
             if (placement.rect.y !== item.y) traceEntry.reasonCodes.push('ROW_POSITION_CHANGED');
             if (placement.overflow === 'ellipsis') traceEntry.reasonCodes.push('TEXT_WIDTH_REDUCED');
-            if (item.wrap && placement.rect.width < item.measurement.width) traceEntry.reasonCodes.push('TEXT_WRAPPED_TO_FIT');
+            if (placement.overflow === 'ellipsis' && item.ellipsisFirst && placement.rect.y === item.y) {
+                traceEntry.reasonCodes.push('TEXT_ELLIPSIZED_TO_PRESERVE_ROW');
+            }
+            if (placement.wrap) traceEntry.reasonCodes.push('TEXT_WRAPPED_TO_FIT');
             traceObstacles.push(placement.rect);
             return traceEntry;
         });

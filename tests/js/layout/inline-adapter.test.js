@@ -63,6 +63,64 @@ function fixture() {
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('inline progressive layout adapter', () => {
+    test('prefers a top-row ellipsis for long information beside a corner action', () => {
+        const { host, primary, secondary, title } = fixture();
+        secondary.remove();
+        setRect(host, { x: 0, y: 0, width: 264, height: 198 });
+        primary.style.cssText = 'position:absolute;top:4px;right:10px;width:36px;height:36px';
+        setRect(primary, { x: 218, y: 4, width: 36, height: 36 });
+        title.style.cssText = 'position:absolute;top:4px;width:200px;height:24px;white-space:nowrap';
+        setRect(title, { x: 32, y: 4, width: 200, height: 24 });
+        Object.defineProperty(title, 'scrollWidth', { configurable: true, get: () => 400 });
+        setRect(host.querySelector('.jzsa-info-stack-top'), { x: 0, y: 0, width: 264, height: 198 });
+
+        const plan = adapter.plan(host, engine);
+        const titlePlacement = plan.placements.find(({ id }) => id === 'info.title');
+
+        expect(titlePlacement).toMatchObject({ overflow: 'ellipsis', rect: { y: 4, height: 24 } });
+        const restore = adapter.apply(host, plan);
+        expect(restore).toBeTypeOf('function');
+        expect(title.style.getPropertyValue('text-overflow')).toBe('ellipsis');
+        expect(title.style.getPropertyValue('padding-left')).toBe('4px');
+        expect(title.style.getPropertyValue('padding-right')).toBe('4px');
+        expect(title.style.getPropertyValue('top')).toBe('4px');
+        restore();
+    });
+
+    test('keeps a narrow carousel tile title in its top row when ellipsis fits beside the compact action', () => {
+        const { host: album } = fixture();
+        album.replaceChildren();
+        album.setAttribute('data-mode', 'carousel');
+        const tile = document.createElement('div');
+        tile.className = 'swiper-slide';
+        const stack = document.createElement('div');
+        stack.className = 'jzsa-info-stack-top';
+        const title = document.createElement('div');
+        title.className = 'jzsa-info-box jzsa-info-top';
+        title.setAttribute('data-jzsa-layout-role', 'info.title');
+        title.textContent = 'A very long photo filename';
+        title.style.cssText = 'position:absolute;top:4px;width:100px;height:24px;font-size:12px;padding:4px 12px;white-space:nowrap';
+        const action = document.createElement('button');
+        action.className = 'jzsa-carousel-slide-overlay-btn';
+        action.style.cssText = 'position:absolute;top:4px;right:10px;width:36px;height:36px';
+        stack.append(title);
+        tile.append(stack, action);
+        album.append(tile);
+        setRect(tile, { x: 0, y: 0, width: 132, height: 300 });
+        setRect(stack, { x: 0, y: 0, width: 132, height: 300 });
+        setRect(title, { x: 16, y: 4, width: 100, height: 24 });
+        setRect(action, { x: 86, y: 4, width: 36, height: 36 });
+        Object.defineProperty(title, 'scrollWidth', { configurable: true, get: () => 400 });
+
+        const plan = adapter.plan(tile, engine);
+        const titlePlacement = plan.placements.find(({ id }) => id === 'info.title');
+        const actionPlacement = plan.placements.find(({ id }) => id === 'action-0');
+
+        expect(titlePlacement).toMatchObject({ overflow: 'ellipsis', rect: { y: 4 } });
+        expect(actionPlacement.rect.width).toBe(36);
+        expect(titlePlacement.rect.x + titlePlacement.rect.width).toBeLessThanOrEqual(actionPlacement.rect.x - 6);
+    });
+
     test('assigns unique layout IDs to pagination and photo bottom information', () => {
         const { host } = fixture();
         const bottomStack = document.createElement('div');
@@ -160,7 +218,7 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
-    test('shrinks controls and information in small zones, warns administrators and restores authored state', () => {
+    test('shrinks controls and ellipsizes information in small zones before reducing its font', () => {
         const { host, primary, secondary, title } = fixture();
         const warning = document.getElementById('jzsa-layout-warning-' + host.id);
         const before = [primary, secondary, title].map((element) => ({
@@ -169,13 +227,16 @@ describe('inline progressive layout adapter', () => {
         const plan = adapter.plan(host, engine);
         expect(plan).toMatchObject({ status: 'ok', profile: { profile: 'small' }, sizePolicy: { controlSize: 28, glyphSize: 14, fontSize: 11 } });
         expect(plan.placements.find(({ id }) => id === 'action-0').rect.width).toBe(28);
+        expect(plan.applyFontSize).toBe(false);
+        expect(plan.placements.find(({ id }) => id === 'info.title').overflow).toBe('ellipsis');
 
         const restore = adapter.apply(host, plan);
         expect(restore).toBeTypeOf('function');
         expect(warning.hidden).toBe(false);
         expect(getComputedStyle(primary).display).not.toBe('none');
         expect(primary.style.getPropertyValue('--jzsa-layout-control-glyph')).toBe('14px');
-        expect(title.style.getPropertyValue('font-size')).toBe('11px');
+        expect(title.style.getPropertyValue('text-overflow')).toBe('ellipsis');
+        expect(title.style.getPropertyValue('font-size')).toBe('');
 
         restore();
         expect(warning.hidden).toBe(true);

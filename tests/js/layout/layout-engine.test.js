@@ -153,6 +153,25 @@ describe('measured information box layout', () => {
         expect(result.placements[0].rect.width).toBe(228);
     });
 
+    test('ellipsizes wrapped information at its authored row before trying a lower row', () => {
+        const result = run({ items: [{ ...box, minWidth: 24, allowVerticalShift: true,
+            alternativeY: [60], wrap: true, ellipsisFirst: true, ellipsisHeight: 18,
+            measurement: { state: 'known', width: 380, height: 48, measuredAtWidth: 300 } }] });
+
+        expect(result).toMatchObject({ status: 'ok', placements: [{ rect: { y: 10, height: 18 },
+            overflow: 'ellipsis', wrap: false }], trace: [{ reasonCodes: ['TEXT_WIDTH_REDUCED', 'TEXT_ELLIPSIZED_TO_PRESERVE_ROW'] }] });
+    });
+
+    test('uses the alternative row only when the preferred row cannot fit even ellipsized text', () => {
+        const blocker = { x: 0, y: 0, width: 400, height: 35 };
+        const result = computeLayout({ stage, gap: 6, obstacles: [blocker], items: [{ ...box,
+            minWidth: 24, allowVerticalShift: true, alternativeY: [60], wrap: true,
+            ellipsisFirst: true, ellipsisHeight: 18,
+            measurement: { state: 'known', width: 380, height: 48, measuredAtWidth: 300 } }] });
+
+        expect(result).toMatchObject({ status: 'ok', placements: [{ rect: { y: 41, height: 18 }, overflow: 'none' }] });
+    });
+
     test('does not reserve a top control for a lower box', () => {
         const result = run({ items: [{ ...box, y: 100, measurement: { ...box.measurement, width: 380 } }] });
         expect(result.placements[0].rect).toMatchObject({ x: 10, width: 380 });

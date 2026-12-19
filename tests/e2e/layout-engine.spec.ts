@@ -741,7 +741,7 @@ test('gallery tile plans clear the real styled corner control without collision 
     }
 });
 
-test('a narrow carousel tile puts stacked text clear of its corner action', async ({ page }) => {
+test('a narrow carousel tile ellipsizes long text before moving it below its corner action', async ({ page }) => {
     await gotoFixture(page, '/?pagename=viewer-fixture');
     const root = page.locator('.jzsa-album.swiper').first();
     await expect(root).toBeVisible();
@@ -756,14 +756,16 @@ test('a narrow carousel tile puts stacked text clear of its corner action', asyn
         album.appendChild(tile);
         const w = window as any;
         const adapter = w.JZSALayoutInlineAdapter;
+        const authoredTop = (tile.querySelector('.jzsa-info-top') as HTMLElement).getBoundingClientRect().top;
         const plan = adapter.plan(tile, w.JZSALayoutEngine);
         const restore = adapter.apply(tile, plan);
         const boxes = Array.from(tile.querySelectorAll('.jzsa-info-box')).map((box) => {
             const r = box.getBoundingClientRect();
-            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width,
+                textOverflow: getComputedStyle(box).textOverflow };
         });
         const b = tile.querySelector('button')!.getBoundingClientRect();
-        const result = { status: plan?.status, applied: !!restore, boxes,
+        const result = { status: plan?.status, applied: !!restore, boxes, authoredTop,
             button: { left: b.left, right: b.right, top: b.top, bottom: b.bottom } };
         if (restore) restore();
         tile.remove();
@@ -771,11 +773,58 @@ test('a narrow carousel tile puts stacked text clear of its corner action', asyn
     });
     expect(result.status).toBe('ok');
     expect(result.applied).toBe(true);
+    expect(result.boxes[0].textOverflow).toBe('ellipsis');
+    expect(result.boxes[0].top).toBeCloseTo(result.authoredTop, 0);
     for (const box of result.boxes) {
         const separate = box.right <= result.button.left || box.left >= result.button.right ||
             box.bottom <= result.button.top || box.top >= result.button.bottom;
         expect(separate).toBe(true);
-        expect(box.width).toBeGreaterThan(45);
+        expect(box.width).toBeGreaterThanOrEqual(24);
+    }
+    expect(result.boxes[1].top).toBeGreaterThanOrEqual(result.boxes[0].bottom);
+});
+
+test('a gallery-sized tile keeps a long filename on its top row and ellipsizes it', async ({ page }) => {
+    await gotoFixture(page, '/?pagename=viewer-fixture');
+    const root = page.locator('.jzsa-album.swiper').first();
+    await expect(root).toBeVisible();
+    const result = await root.evaluate((el) => {
+        const album = el as HTMLElement;
+        album.dataset.mode = 'carousel';
+        album.dataset.jzsaControlsStyle = 'outline';
+        const tile = document.createElement('div');
+        tile.className = 'swiper-slide layout-test-tile';
+        tile.style.cssText = 'position:absolute;left:100px;top:0;width:264px;height:198px';
+        tile.innerHTML = '<div class="jzsa-info-stack jzsa-info-stack-top jzsa-carousel-tile-info-stack"><div class="jzsa-info-box jzsa-info-top">20251018_1111_HorseRiding_Kyrgyzstan.jpg</div><div class="jzsa-info-box jzsa-info-top-secondary">1655 × 1241</div></div><button class="swiper-button-fullscreen jzsa-gallery-thumb-fs-btn jzsa-carousel-slide-overlay-btn"></button>';
+        album.appendChild(tile);
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const title = tile.querySelector('.jzsa-info-top') as HTMLElement;
+        const authoredTop = title.getBoundingClientRect().top;
+        const plan = adapter.plan(tile, w.JZSALayoutEngine);
+        const restore = adapter.apply(tile, plan);
+        const boxes = Array.from(tile.querySelectorAll('.jzsa-info-box')).map((box) => {
+            const r = box.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width,
+                textOverflow: getComputedStyle(box).textOverflow };
+        });
+        const button = tile.querySelector('button')!.getBoundingClientRect();
+        const result = { status: plan?.status, applied: !!restore, authoredTop, boxes,
+            button: { left: button.left, right: button.right, top: button.top, bottom: button.bottom } };
+        if (restore) restore();
+        tile.remove();
+        return result;
+    });
+
+    expect(result.status).toBe('ok');
+    expect(result.applied).toBe(true);
+    expect(result.boxes[0].top).toBeCloseTo(result.authoredTop, 0);
+    expect(result.boxes[0].textOverflow).toBe('ellipsis');
+    for (const box of result.boxes) {
+        const separate = box.right <= result.button.left || box.left >= result.button.right ||
+            box.bottom <= result.button.top || box.top >= result.button.bottom;
+        expect(separate).toBe(true);
+        expect(box.width).toBeGreaterThanOrEqual(24);
     }
     expect(result.boxes[1].top).toBeGreaterThanOrEqual(result.boxes[0].bottom);
 });

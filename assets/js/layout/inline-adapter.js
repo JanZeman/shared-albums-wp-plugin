@@ -272,6 +272,18 @@
         }
     }
 
+    /** Keep enough room for one ellipsis glyph and compact pill padding. */
+    function minimumEllipsisWidth(box) {
+        var view = box.ownerDocument.defaultView;
+        var style = view.getComputedStyle(box);
+        var fontSize = parseFloat(style.fontSize) || 16;
+        var textWidth = fontSize * 1.5;
+        function edge(property) { return parseFloat(style.getPropertyValue(property)) || 0; }
+        var horizontal = Math.min(4, edge('padding-left')) + Math.min(4, edge('padding-right')) +
+            edge('border-left-width') + edge('border-right-width');
+        return Math.max(24, Math.ceil(textWidth + horizontal + 2));
+    }
+
     function snapshot(host, allowViewer) {
         if (!host) return null;
         var slider = isSliderControlHost(host);
@@ -334,6 +346,7 @@
             var align = style.alignSelf === 'flex-start' ? 'left' : style.alignSelf === 'flex-end' ? 'right' : 'center';
             var naturalWidth = r.width;
             var measurement = { state: 'known', width: naturalWidth, height: r.height };
+            var ellipsisMeasurement = measureWrappedText(box, Math.max(1, stage.width - 12), 'nowrap');
             if (style.whiteSpace === 'nowrap' && box.offsetWidth > 0) {
                 // scrollWidth includes clipped text and padding but not borders.
                 var scale = r.width / box.offsetWidth;
@@ -352,7 +365,8 @@
             }
             var id = boxId(box, index);
             var item = { id: id, kind: 'info', priority: infoPriority(id), anchor: align, y: r.y, order: actions.length + index,
-                minWidth: Math.min(naturalWidth, Math.max(80, r.width)), wrap: style.whiteSpace !== 'nowrap',
+                minWidth: Math.min(naturalWidth, minimumEllipsisWidth(box)), wrap: style.whiteSpace !== 'nowrap',
+                ellipsisFirst: true, ellipsisHeight: ellipsisMeasurement ? ellipsisMeasurement.height : r.height,
                 allowVerticalShift: true,
                 measurement: measurement };
             if (box.parentElement.classList.contains('jzsa-info-stack-top')) {
@@ -678,6 +692,11 @@
                 set(box, 'white-space', 'nowrap');
                 set(box, 'overflow', 'hidden');
                 set(box, 'text-overflow', 'ellipsis');
+                var boxStyle = box.ownerDocument.defaultView.getComputedStyle(box);
+                ['left', 'right'].forEach(function (side) {
+                    var padding = parseFloat(boxStyle.getPropertyValue('padding-' + side));
+                    set(box, 'padding-' + side, (Number.isFinite(padding) ? Math.min(4, padding) : 4) + 'px');
+                });
             } else if (entry.wrap) {
                 set(box, 'white-space', 'normal');
             }
