@@ -249,7 +249,8 @@ function buildModelInput(testCase, context, tileSize) {
     }
     degradationSteps.push({ id: 'image-only', changes: items.map(item => ({ kind: 'hide', item: item.id })) });
 
-    return { stage, ...(visibleRect ? { visibleRect } : {}), obstacles, items, gap: 6, degradationSteps };
+    return { stage, ...(visibleRect ? { visibleRect } : {}), obstacles, items, gap: 6,
+        controlsStyle: testCase.style, degradationSteps };
 }
 
 function gapForResult(result) {
@@ -350,8 +351,11 @@ export function evaluateCase(testCase) {
                 hidden: input.items.filter(item => !item.pinned).map(item => item.id), placements: [], reason: planned.reason }
             : planned;
         validateResult(input, result);
+        const profile = result.profile ?? engine.classifySurface(input.stage);
+        const sizeAdjustmentRequired = testCase.style !== 'classic' && Number.isFinite(profile.controlSize) && input.items.length > 0;
         return { context, stage: input.stage, profile: result.profile?.profile ?? 'unknown', status: result.status,
             degraded: result.degraded ?? [], hidden: result.hidden ?? [],
+            sizeAdjustmentRequired,
             placements: result.placements.map(({ id, rect, overflow, wrap }) => ({ id, rect, overflow, wrap })) ,
             reason: result.reason };
     });
@@ -370,7 +374,7 @@ export function evaluateCase(testCase) {
         status: fallback ? 'fallback' : 'ok',
         degraded,
         hidden,
-        warningRequired: hidden.length > 0,
+        warningRequired: hidden.length > 0 || surfaces.some(surface => surface.sizeAdjustmentRequired),
         placements,
         surfaces,
         reason: surfaces.find(surface => surface.reason)?.reason,

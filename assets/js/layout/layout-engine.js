@@ -192,14 +192,28 @@
     }
 
     /** Classify a measured photo surface by its shorter side, never by viewport size. */
-    function classifySurface(stage) {
+    function classifySurface(stage, controlsStyle) {
         if (!geometry.validRect(stage) || stage.width <= 0 || stage.height <= 0) {
             return { profile: 'unmeasured', minSide: null, maxControls: 0, allowText: false };
         }
         var minSide = Math.min(stage.width, stage.height);
-        if (minSide < 48) return { profile: 'image-only', minSide: minSide, maxControls: 0, allowText: false };
-        if (minSide < 80) return { profile: 'essential', minSide: minSide, maxControls: 1, allowText: false };
-        if (minSide < 120) return { profile: 'minimal', minSide: minSide, maxControls: 3, allowText: true };
+        // Keep the legacy Classic degradation thresholds unchanged. Modern
+        // skins opt into the smaller target and typography zones below.
+        if (controlsStyle === 'classic') {
+            if (minSide < 48) return { profile: 'image-only', minSide: minSide, maxControls: 0, allowText: false };
+            if (minSide < 80) return { profile: 'essential', minSide: minSide, maxControls: 1, allowText: false };
+            if (minSide < 120) return { profile: 'minimal', minSide: minSide, maxControls: 3, allowText: true };
+            if (minSide < 200) return { profile: 'compact', minSide: minSide, maxControls: 5, allowText: true };
+            return { profile: 'full', minSide: minSide, maxControls: Infinity, allowText: true };
+        }
+        if (minSide < 24) return { profile: 'image-only', minSide: minSide, maxControls: 0,
+            allowControls: false, allowText: false };
+        if (minSide < 40) return { profile: 'micro', minSide: minSide, maxControls: 1, allowText: false,
+            controlSize: 24, glyphSize: 12, fontSize: null };
+        if (minSide < 80) return { profile: 'small', minSide: minSide, maxControls: 3, allowText: true,
+            controlSize: 28, glyphSize: 14, fontSize: 11 };
+        if (minSide < 120) return { profile: 'compact', minSide: minSide, maxControls: 3, allowText: true,
+            controlSize: 32, glyphSize: 16, fontSize: 12 };
         if (minSide < 200) return { profile: 'compact', minSide: minSide, maxControls: 5, allowText: true };
         return { profile: 'full', minSide: minSide, maxControls: Infinity, allowText: true };
     }
@@ -228,10 +242,16 @@
         var shapeCheck = computeLayout({ stage: input.stage, visibleRect: input.visibleRect,
             obstacles: input.obstacles, items: input.items, gap: input.gap });
         if (shapeCheck.status === 'invalid') return shapeCheck;
-        var profile = classifySurface(input.stage);
+        var profile = classifySurface(input.stage, input.controlsStyle);
         var profileHidden = [];
         var eligibleItems = Array.isArray(input.items) ? input.items.slice() : [];
         if (profile.profile !== 'unmeasured') {
+            if (profile.allowControls === false) {
+                eligibleItems = eligibleItems.filter(function (item) {
+                    if (item.kind === 'control') { profileHidden.push(item.id); return false; }
+                    return true;
+                });
+            }
             if (!profile.allowText) {
                 eligibleItems = eligibleItems.filter(function (item) {
                     if (item.kind === 'info') { profileHidden.push(item.id); return false; }

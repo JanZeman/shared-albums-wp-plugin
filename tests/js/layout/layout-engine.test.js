@@ -6,15 +6,17 @@ const { computeLayout, classifySurface, computeProgressiveLayout } = require('..
 
 describe('progressive layout profiles', () => {
     test.each([
-        [47, 300, 'image-only', 0, false],
-        [48, 300, 'essential', 1, false],
-        [79, 300, 'essential', 1, false],
-        [80, 300, 'minimal', 3, true],
-        [119, 300, 'minimal', 3, true],
+        [23, 300, 'image-only', 0, false],
+        [24, 300, 'micro', 1, false],
+        [39, 300, 'micro', 1, false],
+        [40, 300, 'small', 3, true],
+        [79, 300, 'small', 3, true],
+        [80, 300, 'compact', 3, true],
+        [119, 300, 'compact', 3, true],
         [120, 300, 'compact', 5, true],
         [199, 300, 'compact', 5, true],
         [200, 300, 'full', Infinity, true],
-        [900, 119, 'minimal', 3, true],
+        [900, 119, 'compact', 3, true],
     ])('classifies %i x %i as %s', (width, height, profile, maxControls, allowText) => {
         expect(classifySurface({ x: 0, y: 0, width, height })).toMatchObject({ profile, maxControls, allowText });
     });
@@ -22,6 +24,12 @@ describe('progressive layout profiles', () => {
     test('rejects invalid and unmeasured surfaces distinctly', () => {
         expect(classifySurface({ x: 0, y: 0, width: 0, height: 100 }).profile).toBe('unmeasured');
         expect(classifySurface(null).profile).toBe('unmeasured');
+    });
+
+    test('keeps the existing Classic size zones unchanged', () => {
+        expect(classifySurface({ x: 0, y: 0, width: 47, height: 200 }, 'classic').profile).toBe('image-only');
+        expect(classifySurface({ x: 0, y: 0, width: 48, height: 200 }, 'classic').profile).toBe('essential');
+        expect(classifySurface({ x: 0, y: 0, width: 80, height: 200 }, 'classic').profile).toBe('minimal');
     });
 });
 
@@ -49,7 +57,7 @@ describe('progressive layout planning', () => {
                 { id: 'hide-info', changes: [{ kind: 'hide', item: text.id }] },
                 { id: 'remove-primary', changes: [{ kind: 'hide', item: primary.id }] },
             ] }));
-        expect(result).toMatchObject({ status: 'ok', profile: { profile: 'minimal' }, degraded: ['compact-spacing'], hidden: [] });
+        expect(result).toMatchObject({ status: 'ok', profile: { profile: 'compact' }, degraded: ['compact-spacing'], hidden: [] });
         expect(result.placements.map(({ id }) => id)).toEqual([text.id, primary.id]);
     });
 
@@ -76,25 +84,37 @@ describe('progressive layout planning', () => {
     });
 
     test('does not apply text degradation below the defined no-text profile unless supplied', () => {
-        const result = computeProgressiveLayout(input({ stage: { x: 0, y: 0, width: 70, height: 70 },
-            obstacles: [{ x: 0, y: 0, width: 70, height: 70 }] }));
-        expect(result.profile).toMatchObject({ profile: 'essential', allowText: false });
+        const result = computeProgressiveLayout(input({ stage: { x: 0, y: 0, width: 30, height: 30 },
+            obstacles: [{ x: 0, y: 0, width: 30, height: 30 }] }));
+        expect(result.profile).toMatchObject({ profile: 'micro', allowText: false });
         expect(result.status).toBe('unfit');
         expect(result.degraded).toEqual([]);
         expect(result.hidden).toEqual([text.id]);
     });
 
-    test('keeps only the highest-priority control allowed by the tile profile', () => {
+    test('keeps only the highest-priority control allowed by the micro profile', () => {
         const controls = [
-            { ...primary, id: 'action-primary', priority: 100 },
-            { ...primary, id: 'action-secondary', priority: 60 },
+            { ...primary, id: 'action-primary', priority: 100, y: 3, minWidth: 24, measurement: { state: 'known', width: 24, height: 24 } },
+            { ...primary, id: 'action-secondary', priority: 60, y: 3, minWidth: 24, measurement: { state: 'known', width: 24, height: 24 } },
         ];
-        const result = computeProgressiveLayout(input({ stage: { x: 0, y: 0, width: 70, height: 70 },
+        const result = computeProgressiveLayout(input({ stage: { x: 0, y: 0, width: 30, height: 30 },
             items: [text, ...controls] }));
-        expect(result.profile.profile).toBe('essential');
+        expect(result.profile.profile).toBe('micro');
         expect(result.hidden).toContain(text.id);
         expect(result.hidden).toContain('action-secondary');
         expect(result.placements.map(({ id }) => id)).toEqual(['action-primary']);
+    });
+
+    test('hides even pinned controls below the 24px minimum surface size', () => {
+        const pinnedClose = { ...primary, id: 'action-close', pinned: true, minWidth: 24,
+            measurement: { state: 'known', width: 24, height: 24 } };
+        const result = computeProgressiveLayout(input({ stage: { x: 0, y: 0, width: 10, height: 10 },
+            items: [pinnedClose] }));
+
+        expect(result.profile).toMatchObject({ profile: 'image-only', allowControls: false });
+        expect(result.status).toBe('ok');
+        expect(result.placements).toEqual([]);
+        expect(result.hidden).toEqual(['action-close']);
     });
 
     test('continues degradation when later steps reference items already hidden by the profile', () => {
@@ -109,7 +129,7 @@ describe('progressive layout planning', () => {
                 { id: 'image-only', changes: [text, primary, secondary].map(item => ({ kind: 'hide', item: item.id })) },
             ] }));
 
-        expect(result).toMatchObject({ status: 'ok', profile: { profile: 'essential' },
+        expect(result).toMatchObject({ status: 'ok', profile: { profile: 'small' },
             degraded: ['compact-information', 'hide-information', 'hide-secondary', 'image-only'],
             hidden: [text.id, secondary.id, primary.id], placements: [] });
     });

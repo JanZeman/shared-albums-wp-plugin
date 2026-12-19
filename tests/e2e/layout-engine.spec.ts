@@ -162,6 +162,64 @@ for (const skin of ['soft', 'circular', 'outline']) {
     });
 }
 
+test('micro profile keeps a 24px hit target and draws a 12px control glyph', async ({ page }) => {
+    await page.setContent(`<style>
+        .jzsa-album { position:relative; width:30px; height:30px; overflow:hidden }
+        .swiper-button-fullscreen { position:absolute; top:0; right:0; width:44px; height:44px; margin:0; padding:0 }
+    </style><div class="jzsa-album" id="micro-layout" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="swiper-button-fullscreen" aria-label="Open fullscreen"></button>
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box" data-jzsa-layout-role="info.title">Title</div></div>
+    </div><div id="jzsa-layout-warning-micro-layout" hidden></div>`);
+    await page.addStyleTag({ path: resolve(process.cwd(), 'assets/css/controls-tokens.css') });
+    await page.addStyleTag({ path: resolve(process.cwd(), 'assets/css/controls-styles.css') });
+    await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout/geometry.js') });
+    await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout/layout-engine.js') });
+    await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout/inline-adapter.js') });
+
+    const result = await page.locator('#micro-layout').evaluate((host) => {
+        const adapter = (window as any).JZSALayoutInlineAdapter;
+        const plan = adapter.plan(host, (window as any).JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const button = host.querySelector('button')! as HTMLElement;
+        const rect = button.getBoundingClientRect();
+        const glyph = button.style.getPropertyValue('--jzsa-layout-control-glyph');
+        const pseudo = getComputedStyle(button, ':after');
+        const maskSize = pseudo.maskSize;
+        const warningVisible = !document.querySelector('#jzsa-layout-warning-micro-layout')!.hasAttribute('hidden');
+        if (restore) restore();
+        return { width: rect.width, height: rect.height, glyph, maskSize, warningVisible };
+    });
+    expect(result).toMatchObject({ width: 24, height: 24, glyph: '12px', maskSize: '12px 12px', warningVisible: true });
+});
+
+test('a surface below 24px shows only the photo, even when the close control is pinned', async ({ page }) => {
+    await page.setContent(`<style>
+        .jzsa-album { position:relative; width:10px; height:10px; overflow:hidden }
+        .jzsa-lightbox-close { position:absolute; top:0; right:0; width:44px; height:44px }
+        .jzsa-info-stack-top { position:absolute; top:0; left:0; right:0 }
+        .jzsa-info-box { width:10px; height:10px }
+    </style><div class="jzsa-album" id="image-only-layout" data-mode="slider" data-jzsa-controls-style="outline">
+        <button class="jzsa-lightbox-close" aria-label="Close"></button>
+        <div class="jzsa-info-stack-top"><div class="jzsa-info-box" data-jzsa-layout-role="info.title">Title</div></div>
+    </div><div id="jzsa-layout-warning-image-only-layout" hidden></div>`);
+    for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+        await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+    }
+    const result = await page.locator('.jzsa-album').evaluate((host) => {
+        const w = window as any;
+        const adapter = w.JZSALayoutInlineAdapter;
+        const plan = adapter.plan(host, w.JZSALayoutEngine);
+        const restore = adapter.apply(host, plan);
+        const hidden = Array.from(host.querySelectorAll('button,.jzsa-info-box'))
+            .every((element) => getComputedStyle(element).display === 'none');
+        const warningVisible = !document.querySelector('#jzsa-layout-warning-image-only-layout')!.hasAttribute('hidden');
+        if (restore) restore();
+        return { status: plan.status, profile: plan.profile.profile, hidden: plan.hidden, allUiHidden: hidden, warningVisible };
+    });
+    expect(result).toMatchObject({ status: 'ok', profile: 'image-only', hidden: ['action-0', 'info.title'],
+        allUiHidden: true, warningVisible: true });
+});
+
 test('wrapped text can be measured at a narrower width without changing the original', async ({ page }) => {
     await page.setContent(`<style>
         .stage { transform:scale(.75); transform-origin:top left }
@@ -204,18 +262,25 @@ test('shadow planning remeasures wrapped text before returning a complete result
         const plan = adapter.plan(host, w.JZSALayoutEngine);
         const restore = adapter.apply(host, plan);
         const applied = box.getBoundingClientRect();
+        const action = host.querySelector('.swiper-button-fullscreen')!.getBoundingClientRect();
         const appliedRect = { x: applied.x, y: applied.y, width: applied.width, height: applied.height };
+        const actionRect = { x: action.x, y: action.y, width: action.width, height: action.height };
         if (restore) restore();
         const after = box.getBoundingClientRect();
-        return { plan, applied: !!restore, appliedRect,
+        return { plan, applied: !!restore, appliedRect, actionRect,
             before: { x: before.x, y: before.y, width: before.width, height: before.height },
             after: { x: after.x, y: after.y, width: after.width, height: after.height } };
     });
     const infoPlacement = result.plan.placements.find((placement: any) => placement.id === 'info-0');
     expect(infoPlacement).toBeTruthy();
     expect(result.plan.status).toBe('ok');
-    expect(infoPlacement.rect.width).toBeLessThan(320);
+    expect(infoPlacement.rect.x).toBeGreaterThanOrEqual(0);
+    expect(infoPlacement.rect.x + infoPlacement.rect.width).toBeLessThanOrEqual(408);
     expect(infoPlacement.rect.height).toBeGreaterThan(20);
+    expect(infoPlacement.rect.x + infoPlacement.rect.width <= result.actionRect.x ||
+        result.actionRect.x + result.actionRect.width <= infoPlacement.rect.x ||
+        infoPlacement.rect.y + infoPlacement.rect.height <= result.actionRect.y ||
+        result.actionRect.y + result.actionRect.height <= infoPlacement.rect.y).toBe(true);
     expect(result.applied).toBe(true);
     expect(result.appliedRect.width).toBeCloseTo(infoPlacement.rect.width, 0);
     expect(result.after).toEqual(result.before);
@@ -263,11 +328,13 @@ test('progressive degradation keeps tiny tiles photo-first and restores every au
         }, degraded };
     });
     expect(result.plan.status).toBe('ok');
-    expect(result.degraded.profile).toBe('essential');
-    expect(result.degraded.hidden).toEqual(expect.arrayContaining(['info.title', 'action-1']));
-    expect(result.degraded.titleDisplay).toBe('none');
+    expect(result.degraded.profile).toBe('small');
+    expect(result.plan.sizePolicy).toMatchObject({ controlSize: 28, glyphSize: 14, fontSize: 11 });
+    expect(result.degraded.hidden).toEqual([]);
+    expect(result.degraded.titleDisplay).not.toBe('none');
     expect(result.degraded.primaryDisplay).not.toBe('none');
-    expect(result.degraded.secondaryDisplay).toBe('none');
+    expect(result.degraded.secondaryDisplay).not.toBe('none');
+    expect(result.plan.placements.find((item: any) => item.id === 'action-0').rect).toMatchObject({ width: 28, height: 28 });
     expect(result.applied).toBe(true);
     expect(result.after).toEqual(result.before);
 });
@@ -313,7 +380,7 @@ test('colliding inline actions move to the nearest free interval and retain thei
         result.info.y >= result.buttons[0].y + result.buttons[0].height + 5).toBe(true);
 });
 
-test('colliding actions stack vertically on an 80px minimal surface', async ({ page }) => {
+test('colliding actions use 32px targets on an 80px compact surface', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
         .jzsa-album { position:relative; width:80px; height:140px }
@@ -339,12 +406,12 @@ test('colliding actions stack vertically on an 80px minimal surface', async ({ p
     expect(result.status).toBe('ok');
     expect(result.applied).toBe(true);
     expect(result.buttons).toEqual([
-        { x: 10, y: 10, width: 44, height: 44 },
-        { x: 10, y: 60, width: 44, height: 44 }
+        { x: 10, y: 10, width: 32, height: 32 },
+        { x: 48, y: 10, width: 32, height: 32 }
     ]);
 });
 
-test('essential layout keeps the primary action and warns when text and a secondary action are hidden', async ({ page }) => {
+test('small layout reduces text and controls before hiding anything else', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
         .jzsa-album { position:relative; width:70px; height:140px }
@@ -376,10 +443,11 @@ test('essential layout keeps the primary action and warns when text and a second
     });
     expect(result.status).toBe('ok');
     expect(result.applied).toBe(true);
-    expect(result.hidden).toEqual(expect.arrayContaining(['info.title', 'action-1']));
+    expect(result.hidden).toContain('info.title');
     expect(result.infoHidden).toBe(true);
     expect(result.warningVisible).toBe(true);
-    expect(result.buttons[0]).toEqual({ x: 10, y: 10, width: 44, height: 44 });
+    expect(result.buttons[0]).toMatchObject({ width: 28, height: 28 });
+    expect(result.buttons[1]).toMatchObject({ width: 28, height: 28 });
 });
 
 test('image-only fallback warns and hides overlays when no control can fit safely', async ({ page }) => {
@@ -409,9 +477,10 @@ test('image-only fallback warns and hides overlays when no control can fit safel
         return { status:plan.status, profile:plan.profile.profile, hidden, hiddenCount, warningVisible };
     });
     expect(result.status).toBe('ok');
-    expect(result.profile).toBe('image-only');
-    expect(result.hidden).toEqual(expect.arrayContaining(['info.title', 'action-0', 'action-1']));
-    expect(result.hiddenCount).toBe(3);
+    expect(result.profile).toBe('micro');
+    expect(result.hidden).toEqual(expect.arrayContaining(['info.title', 'action-1']));
+    expect(result.hidden).not.toContain('action-0');
+    expect(result.hiddenCount).toBe(2);
     expect(result.warningVisible).toBe(true);
 });
 
@@ -548,7 +617,8 @@ test('root fraction pagination is planned as bottom info rather than a fixed obs
         const pagination = host.querySelector('.swiper-pagination') as HTMLElement;
         const r = pagination.getBoundingClientRect();
         const output = { ids: input.items.map((item: any) => item.id), obstacleCount: input.obstacles.length,
-            status: plan.status, placements: plan.placements.map((item: any) => item.id), applied: !!restore,
+            status: plan.status,
+            placements: plan.placements.map((item: any) => item.id), applied: !!restore,
             pagination: { x:r.x,y:r.y,width:r.width,height:r.height } };
         if (restore) restore();
         return output;
@@ -558,8 +628,8 @@ test('root fraction pagination is planned as bottom info rather than a fixed obs
     expect(result.status).toBe('ok');
     expect(result.placements).toContain('info.bottom');
     expect(result.applied).toBe(true);
-    expect(result.pagination.width).toBe(80);
-    expect(result.pagination.height).toBe(24);
+    expect(result.pagination.width).toBeLessThanOrEqual(80);
+    expect(result.pagination.height).toBeLessThanOrEqual(24);
 });
 
 test('removing a slider disposes its controller without affecting another slider', async ({ page }) => {

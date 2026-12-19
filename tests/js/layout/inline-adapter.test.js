@@ -136,31 +136,64 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
-    test('applies the essential profile, warns administrators and restores authored state', () => {
+    test('shrinks controls and information in small zones, warns administrators and restores authored state', () => {
         const { host, primary, secondary, title } = fixture();
         const warning = document.getElementById('jzsa-layout-warning-' + host.id);
         const before = [primary, secondary, title].map((element) => ({
             style: element.getAttribute('style'), aria: element.getAttribute('aria-hidden'), tabIndex: element.getAttribute('tabindex')
         }));
         const plan = adapter.plan(host, engine);
-        expect(plan).toMatchObject({ status: 'ok', profile: { profile: 'essential' }, hidden: ['info.title', 'action-1'] });
-        expect(plan.placements.find(({ id }) => id === 'action-0').rect.width).toBe(44);
+        expect(plan).toMatchObject({ status: 'ok', profile: { profile: 'small' }, sizePolicy: { controlSize: 28, glyphSize: 14, fontSize: 11 } });
+        expect(plan.placements.find(({ id }) => id === 'action-0').rect.width).toBe(28);
 
         const restore = adapter.apply(host, plan);
         expect(restore).toBeTypeOf('function');
         expect(warning.hidden).toBe(false);
         expect(getComputedStyle(primary).display).not.toBe('none');
-        expect(getComputedStyle(secondary).display).toBe('none');
-        expect(secondary.getAttribute('aria-hidden')).toBe('true');
-        expect(secondary.getAttribute('tabindex')).toBe('-1');
-        expect(getComputedStyle(title).display).toBe('none');
-        expect(title.getAttribute('aria-hidden')).toBe('true');
+        expect(primary.style.getPropertyValue('--jzsa-layout-control-glyph')).toBe('14px');
+        expect(title.style.getPropertyValue('font-size')).toBe('11px');
 
         restore();
         expect(warning.hidden).toBe(true);
         expect([primary, secondary, title].map((element) => ({
             style: element.getAttribute('style'), aria: element.getAttribute('aria-hidden'), tabIndex: element.getAttribute('tabindex')
         }))).toEqual(before);
+    });
+
+    test('keeps a 24px hit target with a 12px glyph at the micro boundary and warns for resizing alone', () => {
+        const { host, primary, secondary, title } = fixture();
+        secondary.remove();
+        title.remove();
+        setRect(host, { x: 0, y: 0, width: 30, height: 30 });
+        setRect(primary, { x: 0, y: 0, width: 44, height: 44 });
+        const warning = document.getElementById('jzsa-layout-warning-' + host.id);
+        const plan = adapter.plan(host, engine);
+
+        expect(plan).toMatchObject({ status: 'ok', profile: { profile: 'micro' }, sizePolicy: { controlSize: 24, glyphSize: 12 } });
+        expect(plan.placements.find(({ id }) => id === 'action-0').rect).toMatchObject({ width: 24, height: 24 });
+        const restore = adapter.apply(host, plan);
+        expect(restore).toBeTypeOf('function');
+        expect(primary.style.width).toBe('24px');
+        expect(primary.style.getPropertyValue('--jzsa-layout-control-glyph')).toBe('12px');
+        expect(warning.hidden).toBe(false);
+        restore();
+        expect(primary.getAttribute('style')).toContain('width: 44px');
+        expect(warning.hidden).toBe(true);
+    });
+
+    test('uses image-only below the 24px minimum', () => {
+        const { host } = fixture();
+        setRect(host, { x: 0, y: 0, width: 20, height: 20 });
+        const plan = adapter.plan(host, engine);
+        expect(plan.profile).toMatchObject({ profile: 'image-only', maxControls: 0 });
+        expect(plan.hidden).toContain('action-0');
+    });
+
+    test('does not scale Classic controls', () => {
+        const { host } = fixture();
+        host.setAttribute('data-jzsa-controls-style', 'classic');
+        const plan = adapter.plan(host, engine);
+        expect(plan.sizePolicy).toBeUndefined();
     });
 
     test('keeps the album warning visible until every degraded carousel tile is restored', () => {
@@ -198,7 +231,7 @@ describe('inline progressive layout adapter', () => {
         expect(restore).toBeTypeOf('function');
         expect(document.activeElement).toBe(secondary);
         expect(getComputedStyle(secondary).display).not.toBe('none');
-        expect(getComputedStyle(primary).display).toBe('none');
+        expect(getComputedStyle(primary).display).not.toBe('none');
         restore();
     });
 

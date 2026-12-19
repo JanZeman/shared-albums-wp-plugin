@@ -191,7 +191,7 @@
     }
 
     /** Measure wrapped text at a requested visual width without changing the box. */
-    function measureAtWidth(box, width, preferredWidth, whiteSpace) {
+    function measureAtWidth(box, width, preferredWidth, whiteSpace, fontSize) {
         if (!box || !box.parentElement || !Number.isFinite(width) || width <= 0 || !box.offsetWidth) return null;
         var current = rect(box);
         var scale = current.width / box.offsetWidth;
@@ -212,6 +212,7 @@
         css.setProperty('width', width / scale + 'px', 'important');
         css.setProperty('max-width', 'none', 'important');
         css.setProperty('height', 'auto', 'important');
+        if (Number.isFinite(fontSize)) css.setProperty('font-size', fontSize + 'px', 'important');
         if (whiteSpace) css.setProperty('white-space', whiteSpace, 'important');
         box.parentElement.appendChild(clone);
         try {
@@ -219,6 +220,53 @@
             return measured.width > 0 && measured.height > 0 ?
                 { state: 'known', width: Number.isFinite(preferredWidth) && preferredWidth > 0 ? preferredWidth : current.width,
                     height: measured.height, measuredAtWidth: width } : null;
+        } finally {
+            clone.remove();
+        }
+    }
+
+    /** Measure intrinsic text dimensions at a smaller font without mutating the live box. */
+    function measureAtFontSize(box, fontSize) {
+        if (!box || !box.parentElement || !Number.isFinite(fontSize) || fontSize <= 0) return null;
+        var clone = box.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.setAttribute('aria-hidden', 'true');
+        clone.setAttribute('inert', '');
+        var css = clone.style;
+        css.setProperty('position', 'absolute', 'important');
+        css.setProperty('visibility', 'hidden', 'important');
+        css.setProperty('pointer-events', 'none', 'important');
+        css.setProperty('left', '-10000px', 'important');
+        css.setProperty('top', '0', 'important');
+        css.setProperty('right', 'auto', 'important');
+        css.setProperty('bottom', 'auto', 'important');
+        css.setProperty('box-sizing', 'border-box', 'important');
+        css.setProperty('width', 'max-content', 'important');
+        css.setProperty('min-width', '0', 'important');
+        css.setProperty('max-width', 'none', 'important');
+        css.setProperty('height', 'auto', 'important');
+        css.setProperty('white-space', 'nowrap', 'important');
+        css.setProperty('font-size', fontSize + 'px', 'important');
+        box.parentElement.appendChild(clone);
+        try {
+            var measured = rect(clone);
+            if (measured.width > 0 && measured.height > 0) {
+                return { state: 'known', width: measured.width, height: measured.height };
+            }
+            // Some embedded DOMs do not lay out detached clones. Preserve the
+            // box model while scaling only its text area as a conservative fallback.
+            var original = rect(box);
+            var originalFontSize = parseFloat(box.ownerDocument.defaultView.getComputedStyle(box).fontSize) || 16;
+            var ratio = Math.min(1, fontSize / originalFontSize);
+            var style = box.ownerDocument.defaultView.getComputedStyle(box);
+            function edge(property) { return parseFloat(style.getPropertyValue(property)) || 0; }
+            var horizontal = edge('padding-left') + edge('padding-right') + edge('border-left-width') + edge('border-right-width');
+            var vertical = edge('padding-top') + edge('padding-bottom') + edge('border-top-width') + edge('border-bottom-width');
+            return original.width > 0 && original.height > 0 ? {
+                state: 'known',
+                width: Math.max(horizontal, (original.width - horizontal) * ratio + horizontal),
+                height: Math.max(vertical, (original.height - vertical) * ratio + vertical)
+            } : null;
         } finally {
             clone.remove();
         }
@@ -348,18 +396,52 @@
         var controlsStyle = host.getAttribute('data-jzsa-controls-style') ||
             (album && album.getAttribute('data-jzsa-controls-style')) || 'classic';
         if (controlsStyle === 'classic' && authoredLayoutFits(input, actions, boxes)) return null;
+        var profile = typeof engine.classifySurface === 'function' ? engine.classifySurface(input.stage, controlsStyle) : null;
+        var sizePolicy = controlsStyle !== 'classic' && profile && Number.isFinite(profile.controlSize) ? {
+            controlSize: profile.controlSize,
+            glyphSize: profile.glyphSize,
+            fontSize: profile.fontSize,
+            active: true
+        } : null;
         var actionItems = input.items.filter(function (item) { return item.id.indexOf('action-') === 0; });
         var boxItems = input.items.filter(function (item) { return item.id.indexOf('action-') !== 0; });
+        var controlsResized = false;
+        if (sizePolicy) {
+            actionItems.forEach(function (item) {
+                var size = Math.min(sizePolicy.controlSize, item.measurement.width, item.measurement.height,
+                    profile.minSide);
+                var action = findAction(actions, item.id);
+                if (!action || size >= item.measurement.width && size >= item.measurement.height) return;
+                controlsResized = true;
+                if (item.anchor === 'right') item.preferredX += item.measurement.width - size;
+                item.y = Math.min(item.y, input.stage.y + input.stage.height - size);
+                item.minWidth = Math.min(item.minWidth, size);
+                item.measurement = { state: 'known', width: size, height: size };
+            });
+        }
         var gap = input.gap;
         var degradationSteps = [];
         degradationSteps.push({ id: 'reduce-spacing-1', gap: 4, changes: [] });
         degradationSteps.push({ id: 'reduce-spacing-2', gap: 2, changes: [] });
+        if (sizePolicy && Number.isFinite(sizePolicy.fontSize)) {
+            var fontChanges = boxItems.map(function (item) {
+                var box = findBox(boxes, item.id);
+                if (!box) return null;
+                var currentFontSize = parseFloat(box.ownerDocument.defaultView.getComputedStyle(box).fontSize) || 16;
+                if (currentFontSize <= sizePolicy.fontSize) return null;
+                var measured = measureAtFontSize(box, sizePolicy.fontSize);
+                return measured ? { kind: 'resize', item: item.id,
+                    minWidth: Math.min(item.measurement.width, Math.max(24, measured.width * 0.4)),
+                    measurement: measured, wrap: item.wrap } : null;
+            }).filter(Boolean);
+            if (fontChanges.length) degradationSteps.push({ id: 'reduce-font-size', changes: fontChanges });
+        }
         [0.8, 0.6].forEach(function (ratio) {
             var changes = boxItems.map(function (item) {
                 var box = findBox(boxes, item.id);
                 var width = item.measurement.width * ratio;
                 if (!box || width < 24 || width >= item.measurement.width) return null;
-                var measured = measureAtWidth(box, width, item.measurement.width, 'normal');
+                var measured = measureAtWidth(box, width, item.measurement.width, 'normal', item.fontSize);
                 return measured ? { kind: 'resize', item: item.id, minWidth: Math.min(item.measurement.width, 80), measurement: measured, wrap: true } : null;
             }).filter(Boolean);
             if (changes.length) degradationSteps.push({ id: 'compact-information-' + Math.round(ratio * 100), changes: changes });
@@ -395,7 +477,7 @@
                     var item = items.find(function (entry) { return entry.id === request.id; });
                     var box = item && findBox(boxes, request.id);
                     if (!item || !box) return result;
-                    var measured = measureAtWidth(box, request.width, item.measurement.width);
+                    var measured = measureAtWidth(box, request.width, item.measurement.width, undefined, item.fontSize);
                     if (!measured) return result;
                     item.measurement = measured;
                 }
@@ -407,7 +489,7 @@
             if (typeof engine.computeProgressiveLayout !== 'function') return null;
             var measuredRequests = new Set();
             var layoutInput = { stage: input.stage, visibleRect: input.visibleRect, obstacles: input.obstacles,
-                items: items, gap: gap, degradationSteps: steps };
+                items: items, gap: gap, controlsStyle: controlsStyle, degradationSteps: steps };
             var result = null;
             for (var pass = 0; pass < 8; pass++) {
                 result = engine.computeProgressiveLayout(layoutInput);
@@ -421,7 +503,7 @@
                     var item = items.find(function (entry) { return entry.id === request.id; });
                     var box = item && findBox(boxes, request.id);
                     if (!item || !box) return result;
-                    var measured = measureAtWidth(box, request.width, item.measurement.width);
+                    var measured = measureAtWidth(box, request.width, item.measurement.width, undefined, item.fontSize);
                     if (!measured) return result;
                     item.measurement = measured;
                     steps.forEach(function (step) {
@@ -441,7 +523,14 @@
         // before declaring the complete layout unfit.
         var progressive = fitProgressively(actionItems.concat(boxItems), degradationSteps);
         if (progressive) {
-            if (progressive.status === 'ok') return progressive;
+            if (progressive.status === 'ok') {
+                if (sizePolicy && (controlsResized || progressive.degraded.indexOf('reduce-font-size') >= 0)) {
+                    progressive.sizePolicy = sizePolicy;
+                    progressive.applyFontSize = progressive.degraded.indexOf('reduce-font-size') >= 0;
+                    progressive.degraded = (progressive.degraded || []).concat(['size-zone-adjustment']);
+                }
+                return progressive;
+            }
             // A failed bounded search or unresolved text measurement must not
             // expose the original colliding CSS. Fall back to the explicit
             // image-only PDL state, with a warning for administrators.
@@ -547,6 +636,19 @@
             set(stack, 'position', 'absolute');
             set(stack, 'display', 'block');
         });
+        if (result.sizePolicy && result.sizePolicy.active) {
+            entries.forEach(function (entry) {
+                if (entry.hidden) return;
+                if (entry.action) {
+                    set(entry.box, '--jzsa-layout-control-glyph', result.sizePolicy.glyphSize + 'px');
+                    set(entry.box, '--jzsa-layout-control-mask-size', result.sizePolicy.glyphSize + 'px ' + result.sizePolicy.glyphSize + 'px');
+                } else if (result.applyFontSize && Number.isFinite(result.sizePolicy.fontSize)) {
+                    var currentFontSize = parseFloat(entry.box.ownerDocument.defaultView.getComputedStyle(entry.box).fontSize);
+                    var fontSize = Number.isFinite(currentFontSize) ? Math.min(currentFontSize, result.sizePolicy.fontSize) : result.sizePolicy.fontSize;
+                    set(entry.box, 'font-size', fontSize + 'px');
+                }
+            });
+        }
         var metrics = new Map();
         var invalidStack = stacks.some(function (stack) {
             var bounds = rect(stack);
@@ -625,7 +727,9 @@
                 Math.abs(actual.width - entry.rect.width) > 1 || Math.abs(actual.height - entry.rect.height) > 1;
         });
         if (mismatch) { restore(); return null; }
-        setDegradationState(host, Array.isArray(result.hidden) ? result.hidden : []);
+        var warningReasons = Array.isArray(result.hidden) ? result.hidden.slice() : [];
+        if (Array.isArray(result.degraded)) warningReasons = warningReasons.concat(result.degraded);
+        setDegradationState(host, warningReasons);
         return function (preserveWarningState) {
             restore();
             if (false !== preserveWarningState) setDegradationState(host, []);
