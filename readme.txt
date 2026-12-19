@@ -165,6 +165,7 @@ Contact: support@janzeman.com
 * New: Choose from four control styles - Classic, Soft, Circular, and Outline. Set a site-wide default in Settings or override it per gallery with `controls-style`. New installations start with Outline; existing installations keep Classic unless changed.
 * Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
 * Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
+* Changed: The lightbox backdrop is darker (95% black instead of 85%), and on phones the lightbox fills the whole screen without a grey frame. Set lightbox-backdrop-color="rgba(0,0,0,0.85)" for the old color.
 * Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
 * Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.

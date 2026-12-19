@@ -949,10 +949,17 @@ body.jzsa-no-scroll {
     justify-content: center;
     box-sizing: border-box;
     padding: clamp(8px, 4vh, 48px);
-    background: rgba(0, 0, 0, 0.85);
+    background: rgba(0, 0, 0, 0.95);
     opacity: 0;
     transition: opacity 0.2s ease;
     overscroll-behavior: contain;
+}
+/* Phones: no frame around the box, so the photo gets the whole screen width
+   and the viewer reads as black instead of a box on a grey frame. */
+@media (max-width: 600px) {
+    .jzsa-lightbox-backdrop {
+        padding: 0;
+    }
 }
 .jzsa-lightbox-backdrop.jzsa-lightbox-visible {
     opacity: 1;
