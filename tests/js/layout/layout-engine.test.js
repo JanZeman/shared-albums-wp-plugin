@@ -162,6 +162,22 @@ describe('measured information box layout', () => {
             overflow: 'ellipsis', wrap: false }], trace: [{ reasonCodes: ['TEXT_WIDTH_REDUCED', 'TEXT_ELLIPSIZED_TO_PRESERVE_ROW'] }] });
     });
 
+    test.each([
+        { anchor: 'left', preferredX: 10, obstacle: { x: 80, y: 0, width: 250, height: 45 }, check: (rect) => rect.x === 0 },
+        { anchor: 'center', obstacle: { x: 245, y: 0, width: 55, height: 45 }, check: (rect) => rect.x + rect.width / 2 === 200 },
+        { anchor: 'right', preferredX: 200, obstacle: { x: 80, y: 0, width: 170, height: 45 }, check: (rect) => rect.x + rect.width === 400 }
+    ])('ellipsizes long $anchor-aligned information without shifting its row or anchor', ({ anchor, preferredX, obstacle, check }) => {
+        const result = computeLayout({ stage, gap: 6, obstacles: [obstacle], items: [{ ...box,
+            anchor, preferredX, minWidth: 24, allowVerticalShift: true, alternativeY: [60], wrap: true,
+            ellipsisFirst: true, ellipsisHeight: 18,
+            measurement: { state: 'known', width: 380, height: 48, measuredAtWidth: 300 } }] });
+
+        expect(result.status).toBe('ok');
+        expect(result.placements[0]).toMatchObject({ rect: { y: box.y, height: 18 }, overflow: 'ellipsis', wrap: false });
+        expect(check(result.placements[0].rect)).toBe(true);
+        expect(result.trace[0].reasonCodes).toContain('TEXT_ELLIPSIZED_TO_PRESERVE_ROW');
+    });
+
     test('uses the alternative row only when the preferred row cannot fit even ellipsized text', () => {
         const blocker = { x: 0, y: 0, width: 400, height: 35 };
         const result = computeLayout({ stage, gap: 6, obstacles: [blocker], items: [{ ...box,
