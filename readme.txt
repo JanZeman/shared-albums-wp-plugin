@@ -163,7 +163,7 @@ Contact: support@janzeman.com
 
 = 3.1.0 =
 * New: Choose from four control styles - Classic, Soft, Circular, and Outline. Set a site-wide default in Settings or override it per gallery with `controls-style`. New installations start with Outline; existing installations keep Classic unless changed.
-* Changed: Controls and photo information no longer overlap. When space is short they move, get smaller, or long text ends with "..."; on very small photos or tiles some are hidden, and administrators see a notice. Classic layouts change only where they overlapped before.
+* Changed: Controls and photo information no longer overlap. When space is short they move, get smaller, or long text ends with "..."; on very small photos or tiles some are hidden, and administrators see a notice. Photo information now uses the free space beside the buttons (for example the title in the row of the top buttons), also with Classic controls, so existing galleries may look slightly different.
 * Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
 * Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
 * Changed: The lightbox backdrop is darker (95% black instead of 85%), and on phones the lightbox fills the whole screen without a grey frame. Set lightbox-backdrop-color="rgba(0,0,0,0.85)" for the old color.
@@ -455,7 +455,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.1.0 =
-Set the controls style in Settings: Classic, Soft, Circular, or Outline. Existing sites keep Classic; new installations use Outline. This release improves the admin, Guide, Community, and gallery reliability.
+Set the controls style in Settings: Classic, Soft, Circular, or Outline. Existing sites keep Classic; new installations use Outline. Photo information is placed beside the buttons when there is room, so existing galleries may look slightly different. This release improves the admin, Guide, Community, and gallery reliability.
 
 = 3.0.32 =
 Comment and reaction icons stay readable on light photos with a transparent info background.
