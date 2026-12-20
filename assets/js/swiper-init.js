@@ -8169,6 +8169,14 @@
             var fullscreenMosaicThumbCount = allPhotos.length;
             $fullscreenMosaic.find('.swiper-wrapper').html(buildMosaicThumbSlidesHtml(allPhotos));
             var FULLSCREEN_MOSAIC_TARGET_THUMB_SIZE = 86;
+            // On phones the viewer mosaic uses smaller thumbnails, so its strip
+            // takes less of the screen.
+            var FULLSCREEN_MOSAIC_PHONE_THUMB_SIZE = 56;
+            var FULLSCREEN_MOSAIC_PHONE_MAX_WIDTH = 600;
+            function fullscreenMosaicTargetThumbSize() {
+                return window.innerWidth <= FULLSCREEN_MOSAIC_PHONE_MAX_WIDTH ?
+                    FULLSCREEN_MOSAIC_PHONE_THUMB_SIZE : FULLSCREEN_MOSAIC_TARGET_THUMB_SIZE;
+            }
             var fullscreenMosaicEffectiveCount = 1;
             var fullscreenMosaicThumbSize = 1;
             var fullscreenMosaicPageStart = 0;
@@ -8250,7 +8258,7 @@
 
             function computeAutoFullscreenMosaicCount() {
                 var availableLength = Math.max(1, getFullscreenMosaicRailGeometry().availableLength - (FULLSCREEN_MOSAIC_ARROW_LANE * 2));
-                var fitCount = Math.floor((availableLength + config.fullscreenMosaicGap) / (FULLSCREEN_MOSAIC_TARGET_THUMB_SIZE + config.fullscreenMosaicGap));
+                var fitCount = Math.floor((availableLength + config.fullscreenMosaicGap) / (fullscreenMosaicTargetThumbSize() + config.fullscreenMosaicGap));
                 return Math.max(1, fitCount);
             }
 
@@ -8306,6 +8314,9 @@
                 var availableLength = Math.max(1, rail.availableLength - (FULLSCREEN_MOSAIC_ARROW_LANE * 2));
                 var thumbSize = (availableLength - (config.fullscreenMosaicGap * (count - 1))) / count;
                 thumbSize = Math.max(1, Math.floor(thumbSize));
+                if (window.innerWidth <= FULLSCREEN_MOSAIC_PHONE_MAX_WIDTH) {
+                    thumbSize = Math.min(thumbSize, FULLSCREEN_MOSAIC_PHONE_THUMB_SIZE);
+                }
                 var renderedLength = (thumbSize * count) + (config.fullscreenMosaicGap * (count - 1));
                 var railLength = renderedLength + (FULLSCREEN_MOSAIC_ARROW_LANE * 2);
                 var centeredOffset = Math.max(0, Math.floor((rail.availableLength - railLength) / 2));

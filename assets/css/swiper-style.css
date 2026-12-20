@@ -3797,7 +3797,8 @@ html.jzsa-lightbox-open body {
 .jzsa-album[data-fullscreen-mosaic="true"][data-fullscreen-mosaic-layout="outer"]:not([data-fullscreen-mosaic-position]):fullscreen,
 .jzsa-album[data-fullscreen-mosaic="true"][data-fullscreen-mosaic-layout="outer"]:not([data-fullscreen-mosaic-position]):-webkit-full-screen {
     box-sizing: border-box;
-    padding-bottom: calc(var(--jzsa-fullscreen-mosaic-strip-height) + var(--jzsa-fullscreen-mosaic-outer-gap));
+    --jzsa-fs-mosaic-outer-reserve-bottom: calc(var(--jzsa-fullscreen-mosaic-strip-height) + var(--jzsa-fullscreen-mosaic-outer-gap));
+    padding-bottom: var(--jzsa-fs-mosaic-outer-reserve-bottom);
 }
 
 .jzsa-album[data-fullscreen-mosaic="true"][data-fullscreen-mosaic-position="bottom"][data-fullscreen-mosaic-layout="outer"].jzsa-is-fullscreen .jzsa-fullscreen-mosaic,
@@ -3818,7 +3819,27 @@ html.jzsa-lightbox-open body {
 .jzsa-album[data-fullscreen-mosaic="true"][data-fullscreen-mosaic-position="top"][data-fullscreen-mosaic-layout="outer"]:fullscreen,
 .jzsa-album[data-fullscreen-mosaic="true"][data-fullscreen-mosaic-position="top"][data-fullscreen-mosaic-layout="outer"]:-webkit-full-screen {
     box-sizing: border-box;
-    padding-top: calc(var(--jzsa-fullscreen-mosaic-top-clearance) + var(--jzsa-fullscreen-mosaic-strip-height) + var(--jzsa-fullscreen-mosaic-outer-gap));
+    --jzsa-fs-mosaic-outer-reserve-top: calc(var(--jzsa-fullscreen-mosaic-top-clearance) + var(--jzsa-fullscreen-mosaic-strip-height) + var(--jzsa-fullscreen-mosaic-outer-gap));
+    padding-top: var(--jzsa-fs-mosaic-outer-reserve-top);
+}
+
+/* The outer mosaic reserves a strip of the viewer, so a letterboxed photo would
+   sit centered only in the space left above (or below) the strip. Move it toward
+   the middle of the whole screen, but only as far as its own letterbox allows,
+   so it never runs under the strip. In object-position, 100% is the free space
+   (negative when the photo is cropped by cover), so max(100%, 50%) caps the move
+   at the bottom of the box for contain and keeps 50% for cover. */
+.jzsa-album[data-fullscreen-mosaic="true"][data-fullscreen-mosaic-layout="outer"] > .swiper-wrapper > .swiper-slide img {
+    object-position: 50% min(
+        calc(50% + var(--jzsa-fs-mosaic-outer-reserve-bottom, 0px) / 2),
+        max(100%, 50%)
+    );
+}
+.jzsa-album[data-fullscreen-mosaic="true"][data-fullscreen-mosaic-position="top"][data-fullscreen-mosaic-layout="outer"] > .swiper-wrapper > .swiper-slide img {
+    object-position: 50% max(
+        calc(50% - var(--jzsa-fs-mosaic-outer-reserve-top, 0px) / 2),
+        min(0%, 50%)
+    );
 }
 
 .jzsa-album[data-fullscreen-mosaic="true"][data-fullscreen-mosaic-position="top"][data-fullscreen-mosaic-layout="outer"].jzsa-is-fullscreen .jzsa-fullscreen-mosaic,
