@@ -94,13 +94,13 @@ describe('rule: centered text uses the whole free part of its row', () => {
     const right = [{ x: 346, y: 10, width: 44, height: 44 }];
 
     test('short text stays exactly centered', () => {
-        const result = computeLayout({ stage, gap: 6, obstacles: [...left, ...right], items: [text('title', 120)] });
+        const result = computeLayout({ stage, gap: 6, obstacles: [...left, ...right], items: [text('title', 120, { rowBand: { y: 10, height: 44 } })] });
         expect(place(result, 'title').rect.x).toBe(140);
         expect(place(result, 'title').overflow).toBe('none');
     });
 
     test('long text takes the space left of center too instead of being cut symmetrically', () => {
-        const result = computeLayout({ stage, gap: 6, obstacles: [...left, ...right], items: [text('title', 220)] });
+        const result = computeLayout({ stage, gap: 6, obstacles: [...left, ...right], items: [text('title', 220, { rowBand: { y: 10, height: 44 } })] });
         const rect = place(result, 'title').rect;
         expect(rect.width).toBe(220);
         expect(rect.x).toBeGreaterThanOrEqual(110);
@@ -109,7 +109,7 @@ describe('rule: centered text uses the whole free part of its row', () => {
     });
 
     test('text longer than the whole free part ends with an ellipsis that fills it', () => {
-        const result = computeLayout({ stage, gap: 6, obstacles: [...left, ...right], items: [text('title', 600)] });
+        const result = computeLayout({ stage, gap: 6, obstacles: [...left, ...right], items: [text('title', 600, { rowBand: { y: 10, height: 44 } })] });
         expect(place(result, 'title').rect).toMatchObject({ x: 110, width: 230 });
         expect(place(result, 'title').overflow).toBe('ellipsis');
     });
@@ -118,7 +118,7 @@ describe('rule: centered text uses the whole free part of its row', () => {
 describe('rule: text never touches the photo border', () => {
     test('a long line keeps the edge inset on the side without buttons', () => {
         const result = computeLayout({ stage, gap: 6, obstacles: [{ x: 346, y: 10, width: 44, height: 44 }],
-            items: [text('title', 600, { edgeInset: 10 })] });
+            items: [text('title', 600, { edgeInset: 10, rowBand: { y: 10, height: 44 } })] });
         expect(place(result, 'title').rect).toMatchObject({ x: 10, width: 330 });
     });
 });
@@ -215,5 +215,45 @@ describe('rule: text the author lets wrap is shown whole', () => {
         const result = computeLayout({ stage, gap: 6, obstacles: [{ x: 10, y: 10, width: 44, height: 44 }, { x: 346, y: 10, width: 44, height: 44 }],
             items: [text('title', 500, { wrap: true, ellipsisFirst: false, measurement: known(280, 48, { measuredAtWidth: 280 }) })] });
         expect(place(result, 'title')).toMatchObject({ overflow: 'none', rect: { x: 60, width: 280, height: 48 } });
+    });
+});
+
+describe('rule: centered text leaves the center only beside the top buttons', () => {
+    test('a centered line that cannot stay centered is hidden instead of shifted beside an arrow', () => {
+        const flat = { x: 0, y: 0, width: 300, height: 85 };
+        const result = computeProgressiveLayout({ stage: flat, gap: 6, controlsStyle: 'outline',
+            degradationSteps: [{ id: 'hide-information', changes: [{ kind: 'hide', item: 'date' }] }],
+            obstacles: [{ x: 120, y: 0, width: 60, height: 85 }],
+            items: [text('date', 120, { y: 30, priority: 40 })] });
+        expect(result.status).toBe('ok');
+        expect(result.hidden).toEqual(['date']);
+    });
+
+    test('a centered line below the buttons is shortened symmetrically, not moved aside', () => {
+        const result = computeLayout({ stage, gap: 6, obstacles: [{ x: 0, y: 100, width: 150, height: 44 }],
+            items: [text('date', 300, { y: 100 })] });
+        const date = place(result, 'date');
+        expect(date.rect.x + date.rect.width / 2).toBe(200);
+        expect(date.overflow).toBe('ellipsis');
+    });
+
+    test('in its own row a centered line may still use the free rest of the row', () => {
+        const result = computeLayout({ stage, gap: 6, obstacles: [{ x: 10, y: 10, width: 44, height: 44 },
+            { x: 60, y: 10, width: 44, height: 44 }, { x: 346, y: 10, width: 44, height: 44 }],
+            items: [text('title', 230, { y: 10, rowBand: { y: 10, height: 44 } })] });
+        const title = place(result, 'title');
+        expect(title.overflow).toBe('none');
+        expect(title.rect.x).toBe(110);
+    });
+});
+
+describe('rule: one line beside frameless (Small Set) buttons is centered on their glyphs', () => {
+    test('a line taller than the glyph row is still centered on it, two lines start at its top', () => {
+        const band = { y: 21, height: 22 };
+        const one = computeLayout({ stage, gap: 6, obstacles: [], items: [text('title', 100, { y: 60, rowBand: band })] });
+        expect(place(one, 'title').rect.y).toBe(20);
+        const two = computeLayout({ stage, gap: 6, obstacles: [],
+            items: [text('title', 100, { y: 60, rowBand: band, measurement: known(100, 48) })] });
+        expect(place(two, 'title').rect.y).toBe(21);
     });
 });

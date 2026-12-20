@@ -130,37 +130,6 @@
         return fallback ? actions[Number(fallback[1])] || null : null;
     }
 
-    /** Keep authored Classic geometry untouched unless its current boxes collide or leave the surface. */
-    function authoredLayoutFits(input, actions, boxes) {
-        var rects = [];
-        for (var i = 0; i < input.items.length; i++) {
-            var item = input.items[i];
-            var element = item.id.indexOf('action-') === 0 ? findAction(actions, item.id) : findBox(boxes, item.id);
-            if (!element) return false;
-            var bounds = rect(element);
-            if (bounds.width <= 0 || bounds.height <= 0 || bounds.x < input.stage.x || bounds.y < input.stage.y ||
-                    bounds.x + bounds.width > input.stage.x + input.stage.width ||
-                    bounds.y + bounds.height > input.stage.y + input.stage.height) return false;
-            if (input.visibleRect && (bounds.x < input.visibleRect.x || bounds.y < input.visibleRect.y ||
-                    bounds.x + bounds.width > input.visibleRect.x + input.visibleRect.width ||
-                    bounds.y + bounds.height > input.visibleRect.y + input.visibleRect.height)) return false;
-            rects.push(bounds);
-        }
-        function overlaps(a, b) {
-            return a.x < b.x + b.width && a.x + a.width > b.x &&
-                a.y < b.y + b.height && a.y + a.height > b.y;
-        }
-        for (var first = 0; first < rects.length; first++) {
-            for (var obstacle = 0; obstacle < input.obstacles.length; obstacle++) {
-                if (overlaps(rects[first], input.obstacles[obstacle])) return false;
-            }
-            for (var second = first + 1; second < rects.length; second++) {
-                if (overlaps(rects[first], rects[second])) return false;
-            }
-        }
-        return true;
-    }
-
     function infoBoxSelector(host) {
         var selector = ':scope > .jzsa-info-stack-top > .jzsa-info-box, :scope > .jzsa-info-stack-bottom > .jzsa-info-box';
         if (host.classList.contains('swiper-slide')) return selector + ', :scope > .jzsa-carousel-tile-info-box.jzsa-info-bottom';
@@ -358,10 +327,15 @@
         actions.forEach(function (action, index) {
             var r = rect(action);
             var center = r.x + r.width / 2;
+            // A control larger than a tiny photo overflows on the side away
+            // from its authored corner; it still belongs to that corner.
+            var leftInset = r.x - stage.x, rightInset = stage.x + stage.width - (r.x + r.width);
+            var side = leftInset < 0 && rightInset >= 0 ? 'right' : rightInset < 0 && leftInset >= 0 ? 'left' :
+                center < stage.x + stage.width / 2 ? 'left' : 'right';
             var arrow = action.classList.contains('swiper-button-prev') || action.classList.contains('swiper-button-next');
             items.push({ id: 'action-' + index, kind: 'control', priority: actionPriority(action), role: arrow ? 'arrow' : 'button',
                 pinned: action === host.ownerDocument.activeElement || action.classList.contains('jzsa-lightbox-close'),
-                anchor: center < stage.x + stage.width / 2 ? 'left' : 'right',
+                anchor: side,
                 preferredX: r.x, y: r.y, order: index, minWidth: r.width, wrap: false, allowVerticalShift: true,
                 measurement: { state: 'known', width: r.width, height: r.height } });
         });
@@ -396,7 +370,8 @@
             var cornerMaxWidth = null;
             if (align !== 'center' && naturalWidth > r.width && r.width > 0) {
                 if (style.whiteSpace === 'nowrap') {
-                    cornerMaxWidth = r.width;
+                    // Single-line corner text may use the whole free rest of its
+                    // row, like centered text; only the free space limits it.
                 } else if (r.height <= stage.height) {
                     naturalWidth = r.width;
                     measurement = { state: 'known', width: r.width, height: r.height, measuredAtWidth: r.width };
@@ -454,7 +429,6 @@
         var album = host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album');
         var controlsStyle = host.getAttribute('data-jzsa-controls-style') ||
             (album && album.getAttribute('data-jzsa-controls-style')) || 'classic';
-        if (controlsStyle === 'classic' && authoredLayoutFits(input, actions, boxes)) return null;
         var profile = typeof engine.classifySurface === 'function' ? engine.classifySurface(input.stage, controlsStyle) : null;
         var sizePolicy = controlsStyle !== 'classic' && profile && Number.isFinite(profile.controlSize) ? {
             controlSize: profile.controlSize,
@@ -472,8 +446,26 @@
                 var action = findAction(actions, item.id);
                 if (!action || size >= item.measurement.width && size >= item.measurement.height) return;
                 controlsResized = true;
-                if (item.anchor === 'right') item.preferredX += item.measurement.width - size;
-                item.y = Math.min(item.y, input.stage.y + input.stage.height - size);
+                // A smaller control keeps its corner: its inset from the photo
+                // edges shrinks with the photo so it never drifts to the middle.
+                var maxInset = Math.floor((Math.min(input.stage.width, input.stage.height) - size) / 4);
+                var stageRight = input.stage.x + input.stage.width;
+                var stageBottom = input.stage.y + input.stage.height;
+                var leftInset = item.preferredX - input.stage.x;
+                var rightInset = stageRight - (item.preferredX + item.measurement.width);
+                var topInset = item.y - input.stage.y;
+                var bottomInset = stageBottom - (item.y + item.measurement.height);
+                if (item.anchor === 'right') {
+                    item.preferredX = stageRight - size - Math.max(0, Math.min(rightInset, maxInset));
+                } else if (item.anchor === 'left') {
+                    item.preferredX = input.stage.x + Math.max(0, Math.min(leftInset, maxInset));
+                }
+                if (item.role !== 'arrow') {
+                    var onTop = topInset >= 0 && (bottomInset < 0 || topInset <= bottomInset) || topInset < 0 && bottomInset < 0 && topInset >= bottomInset;
+                    item.y = onTop ? input.stage.y + Math.max(0, Math.min(topInset, maxInset)) :
+                        stageBottom - size - Math.max(0, Math.min(bottomInset, maxInset));
+                }
+                item.y = Math.min(item.y, stageBottom - size);
                 item.minWidth = Math.min(item.minWidth, size);
                 item.measurement = { state: 'known', width: size, height: size };
             });
@@ -499,8 +491,23 @@
             return box && box.parentElement.classList.contains('jzsa-info-stack-top');
         });
         if (topButtons.length && topStack.length) {
-            var bandTop = Math.min.apply(null, topButtons.map(function (item) { return item.y; }));
-            var bandBottom = Math.max.apply(null, topButtons.map(function (item) { return item.y + item.measurement.height; }));
+            // Frameless Classic buttons show only their glyph, so the row is
+            // as tall as the glyphs; framed buttons count with their frame.
+            var visual = topButtons.map(function (item) {
+                var top = item.y, height = item.measurement.height;
+                var action = controlsStyle === 'classic' ? findAction(actions, item.id) : null;
+                var glyph = NaN;
+                if (action && typeof window !== 'undefined' && window.getComputedStyle) {
+                    try { glyph = parseFloat(window.getComputedStyle(action, '::after').height); } catch (error) { glyph = NaN; }
+                    if (Number.isFinite(glyph) && glyph > 0 && glyph < height) {
+                        top += (height - glyph) / 2;
+                        height = glyph;
+                    }
+                }
+                return { top: top, bottom: top + height };
+            });
+            var bandTop = Math.min.apply(null, visual.map(function (row) { return row.top; }));
+            var bandBottom = Math.max.apply(null, visual.map(function (row) { return row.bottom; }));
             // The first top line belongs in the row of the top buttons, even
             // where the authored CSS pushed the whole stack below them.
             topStack[0].rowBand = { y: bandTop, height: bandBottom - bandTop };

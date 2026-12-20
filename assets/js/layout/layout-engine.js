@@ -93,7 +93,7 @@
                 minimumY = Math.max(box.y, below);
             } else if (box.rowBand) {
                 // The first line may move up into the row of the buttons.
-                minimumY = Math.min(box.y, box.rowBand.y);
+                minimumY = Math.min(box.y, box.rowBand.y + Math.min(0, (box.rowBand.height - size.height) / 2));
             }
             var rowHeights = [size.height];
             if (box.ellipsisFirst && Number.isFinite(box.ellipsisHeight) && box.ellipsisHeight < size.height) {
@@ -127,7 +127,8 @@
             if (band && groupY === null && !box.fixed) {
                 // A single line sits vertically centered beside the controls of
                 // its row; a box of two lines that fits fills the row's height.
-                rows.unshift(size.height <= band.height ? (multiline ? band.y : band.y + (band.height - size.height) / 2) : band.y);
+                // Taller text starts at the top of the row.
+                rows.unshift(multiline ? band.y : Math.max(stage.y, band.y + (band.height - size.height) / 2));
             }
             if (box.fixed) rows = [box.y];
             if (groupY !== null) rows = [groupY];
@@ -137,6 +138,10 @@
             if ((box.fixed || groupY !== null) && rows.some(function (y) { return y !== (groupY !== null ? groupY : box.y); })) rows = [];
             // Clipping limits available space but must not move the stage's anchor.
             var center = input.stage.x + input.stage.width / 2;
+            function homeRow(y) {
+                // The row of the top buttons.
+                return !!band && y >= band.y - 0.5 && y <= band.y + band.height + 0.5;
+            }
             function candidatesAt(y) {
                 var candidates = [];
                 if (y < stage.y || !rowHeights.some(function (height) { return y + height <= stage.y + stage.height; })) return candidates;
@@ -160,7 +165,9 @@
                             return;
                         }
                         var capacity = range.end - range.start;
-                        if (box.anchor === 'center' && !box.flexCenter) {
+                        if (box.anchor === 'center' && (!box.flexCenter || !homeRow(y))) {
+                            // Only beside the top buttons may centered text leave the
+                            // center; elsewhere it stays centered or is not shown.
                             if (center < range.start || center > range.end) return;
                             capacity = 2 * Math.min(center - range.start, range.end - center);
                         }

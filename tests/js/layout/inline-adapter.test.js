@@ -345,7 +345,7 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
-    test('applies PDL to Classic only when its authored layout does not fit', () => {
+    test('applies PDL to Classic when its layout does not fit', () => {
         const { host, primary, secondary } = fixture();
         host.setAttribute('data-jzsa-controls-style', 'classic');
 
@@ -359,17 +359,17 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
-    test('leaves a fitting authored Classic layout untouched', () => {
+    test('plans a fitting Classic layout by the same rules as the other styles', () => {
         const { host, primary, secondary, title } = fixture();
         host.setAttribute('data-jzsa-controls-style', 'classic');
         setRect(host, { x: 0, y: 0, width: 320, height: 180 });
         setRect(primary, { x: 10, y: 10, width: 44, height: 44 });
         setRect(secondary, { x: 64, y: 10, width: 44, height: 44 });
         setRect(title, { x: 10, y: 100, width: 150, height: 24 });
-        const before = [primary, secondary, title].map((element) => element.getAttribute('style'));
 
-        expect(adapter.plan(host, engine)).toBeNull();
-        expect([primary, secondary, title].map((element) => element.getAttribute('style'))).toEqual(before);
+        const plan = adapter.plan(host, engine);
+        expect(plan).toMatchObject({ status: 'ok', hidden: [] });
+        expect(plan.placements.find(({ id }) => id === 'info.title')).toBeDefined();
     });
 
     test('pins the lightbox close control so degradation never removes the exit action', () => {

@@ -25,7 +25,8 @@ test('the gated inline controller keeps managing the active viewer surface', asy
         el.setAttribute('data-jzsa-controls-style', 'classic');
         (window as any).jQuery(el).trigger('jzsa:fullscreen-state');
     });
-    await expect.poll(() => box.evaluate((el: HTMLElement) => el.style.position)).toBe('');
+    // Classic follows the same placement rules as the other styles.
+    await expect.poll(() => box.evaluate((el: HTMLElement) => el.style.position)).toBe('absolute');
 });
 
 test('progressive degradation warns the authorized admin and sends no warning to visitors', async ({ page }) => {
