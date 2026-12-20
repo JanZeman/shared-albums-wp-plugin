@@ -37,6 +37,14 @@
                     (item.maxWidth !== undefined && (!Number.isFinite(item.maxWidth) || item.maxWidth <= 0)) ||
                     (item.after !== undefined && (typeof item.after !== 'string' || !item.after || item.after === item.id)) ||
                     (item.allowVerticalShift !== undefined && typeof item.allowVerticalShift !== 'boolean') ||
+                    (item.fixed !== undefined && typeof item.fixed !== 'boolean') ||
+                    (item.lockX !== undefined && typeof item.lockX !== 'boolean') ||
+                    (item.flexCenter !== undefined && typeof item.flexCenter !== 'boolean') ||
+                    (item.followAfter !== undefined && typeof item.followAfter !== 'boolean') ||
+                    (item.edgeInset !== undefined && (!Number.isFinite(item.edgeInset) || item.edgeInset < 0)) ||
+                    (item.group !== undefined && (typeof item.group !== 'string' || !item.group)) ||
+                    (item.fullWidthShift !== undefined && (!Number.isFinite(item.fullWidthShift) || item.fullWidthShift < 0)) ||
+                    (item.rowBand !== undefined && !geometry.validRect(Object.assign({ x: 0, width: 0 }, item.rowBand))) ||
                     (item.ellipsisFirst !== undefined && typeof item.ellipsisFirst !== 'boolean') ||
                     (item.ellipsisHeight !== undefined && (!Number.isFinite(item.ellipsisHeight) || item.ellipsisHeight <= 0)) ||
                     (item.alternativeY !== undefined && (!Array.isArray(item.alternativeY) ||
@@ -78,7 +86,14 @@
             var minimumY = box.y;
             if (box.after !== undefined) {
                 var previous = placements.find(function (placement) { return placement.id === box.after; });
-                minimumY = Math.max(minimumY, previous.rect.y + previous.rect.height + input.gap);
+                var below = previous.rect.y + previous.rect.height + input.gap;
+                // A following line belongs directly below its predecessor, even
+                // when that one moved up into the row of the buttons.
+                if (box.followAfter) box = Object.assign({}, box, { y: below });
+                minimumY = Math.max(box.y, below);
+            } else if (box.rowBand) {
+                // The first line may move up into the row of the buttons.
+                minimumY = Math.min(box.y, box.rowBand.y);
             }
             var rowHeights = [size.height];
             if (box.ellipsisFirst && Number.isFinite(box.ellipsisHeight) && box.ellipsisHeight < size.height) {
@@ -100,24 +115,52 @@
                     .sort(function (a, b) { return Math.abs(a - box.y) - Math.abs(b - box.y) || a - b; })
                     .filter(function (y, i, values) { return values.indexOf(y) === i; }).slice(0, 8);
             }
-            var rows = [box.y].concat(alternatives).filter(function (y, i, values) {
+            var rows = [box.y].concat(alternatives);
+            var groupY = null;
+            if (box.group !== undefined) {
+                var member = placements.find(function (placement) { return placement.group === box.group; });
+                if (member) groupY = member.rect.y;
+            }
+            var lineHeight = Number.isFinite(box.ellipsisHeight) ? Math.min(box.ellipsisHeight, size.height) : size.height;
+            var multiline = lineHeight < size.height * 0.7;
+            var band = box.rowBand;
+            if (band && groupY === null && !box.fixed) {
+                // A single line sits vertically centered beside the controls of
+                // its row; a box of two lines that fits fills the row's height.
+                rows.unshift(size.height <= band.height ? (multiline ? band.y : band.y + (band.height - size.height) / 2) : band.y);
+            }
+            if (box.fixed) rows = [box.y];
+            if (groupY !== null) rows = [groupY];
+            rows = rows.filter(function (y, i, values) {
                 return values.indexOf(y) === i;
             }).map(function (y) { return Math.max(y, minimumY); }).filter(function (y, i, values) { return values.indexOf(y) === i; });
-            for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-                var y = rows[rowIndex];
-                if (y < stage.y || !rowHeights.some(function (height) { return y + height <= stage.y + stage.height; })) {
-                    failure = 'outside-stage'; continue;
-                }
-                // Clipping limits available space but must not move the stage's anchor.
-                var center = input.stage.x + input.stage.width / 2;
+            if ((box.fixed || groupY !== null) && rows.some(function (y) { return y !== (groupY !== null ? groupY : box.y); })) rows = [];
+            // Clipping limits available space but must not move the stage's anchor.
+            var center = input.stage.x + input.stage.width / 2;
+            function candidatesAt(y) {
                 var candidates = [];
-                rowHeights.forEach(function (height) {
+                if (y < stage.y || !rowHeights.some(function (height) { return y + height <= stage.y + stage.height; })) return candidates;
+                var heights = rowHeights.slice();
+                if (band && multiline && y === band.y && size.height <= band.height && box.ellipsisFirst !== true) heights = [band.height];
+                heights.forEach(function (height) {
                     if (y + height > stage.y + stage.height) return;
-                    var intervals = geometry.freeIntervals(stage,
-                        { x: stage.x, y: y, width: stage.width, height: height }, obstacles, input.gap);
+                    // Controls only need to stay clear of each other; text keeps the gap.
+                    // Text keeps its edge inset from the photo border, as buttons do.
+                    var inset = Number.isFinite(box.edgeInset) ? Math.min(box.edgeInset, stage.width / 4) : 0;
+                    var bounds = inset ? { x: stage.x + inset, y: stage.y, width: stage.width - 2 * inset, height: stage.height } : stage;
+                    var intervals = geometry.freeIntervals(bounds,
+                        { x: bounds.x, y: y, width: bounds.width, height: height }, obstacles, box.lockX ? 0 : input.gap);
                     intervals.forEach(function (range) {
+                        if (box.lockX) {
+                            var lockedX = Number.isFinite(box.preferredX) ? box.preferredX :
+                                Number.isFinite(box.preferredRight) ? box.preferredRight - size.width : null;
+                            if (lockedX === null || lockedX < range.start || lockedX + size.width > range.end) return;
+                            candidates.push({ x: lockedX, y: y, width: size.width, height: height, edgeDistance: 0,
+                                displacement: 0, fill: height !== size.height && height === (band && band.height) });
+                            return;
+                        }
                         var capacity = range.end - range.start;
-                        if (box.anchor === 'center') {
+                        if (box.anchor === 'center' && !box.flexCenter) {
                             if (center < range.start || center > range.end) return;
                             capacity = 2 * Math.min(center - range.start, range.end - center);
                         }
@@ -134,7 +177,11 @@
                         }
                         if (width < box.minWidth || width <= 0) return;
                         var x;
-                        if (box.anchor === 'center') {
+                        if (box.anchor === 'center' && box.flexCenter) {
+                            // Centered text uses the whole free part of its row and
+                            // stays as close to the center as that width allows.
+                            x = Math.max(range.start, Math.min(center - width / 2, range.end - width));
+                        } else if (box.anchor === 'center') {
                             x = center - width / 2;
                         } else if (Number.isFinite(box.preferredX)) {
                             x = Math.max(range.start, Math.min(box.preferredX, range.end - width));
@@ -145,16 +192,59 @@
                             x = box.anchor === 'left' ? range.start : range.end - width;
                         }
                         var edgeDistance = box.anchor === 'right' ? stage.x + stage.width - (x + width) : x - stage.x;
-                        var displacement = Number.isFinite(box.preferredX) ? Math.abs(x - box.preferredX) :
+                        var displacement = box.anchor === 'center' && box.flexCenter ? Math.abs(x + width / 2 - center) :
+                            Number.isFinite(box.preferredX) ? Math.abs(x - box.preferredX) :
                             box.anchor === 'right' && Number.isFinite(box.preferredRight) ? Math.abs(x + width - box.preferredRight) : 0;
-                        candidates.push({ x: x, y: y, width: width, height: height,
-                            edgeDistance: edgeDistance, displacement: displacement });
+                        // A button may slide along its row to make room: next to its
+                        // neighbour, or further as long as it stays on its own side.
+                        if (box.fixed && displacement > size.width + input.gap &&
+                                (box.anchor === 'left' ? x + width / 2 > center :
+                                    box.anchor === 'right' ? x + width / 2 < center : false)) return;
+                        candidates.push({ x: x, y: y, width: width, height: height, edgeDistance: edgeDistance,
+                            displacement: displacement, fill: height !== size.height && height === (band && band.height) });
                     });
                 });
                 candidates.sort(function (a, b) {
+                    if (box.flexCenter && box.anchor === 'center') {
+                        return b.width - a.width || a.displacement - b.displacement || a.height - b.height || a.x - b.x;
+                    }
                     return a.displacement - b.displacement || b.width - a.width || a.height - b.height ||
                         a.edgeDistance - b.edgeDistance || a.x - b.x;
                 });
+                return candidates;
+            }
+            var rowCandidates = rows.map(function (y) { return { y: y, candidates: candidatesAt(y) }; });
+            if (Number.isFinite(box.fullWidthShift) && rowCandidates.length && rowCandidates[0].candidates.length) {
+                // Moving a following line down a little beats cutting its text,
+                // and centered text also moves down rather than leave the center.
+                var firstY = rowCandidates[0].y;
+                var fullWidth = function (candidate) { return candidate.width >= size.width; };
+                var centered = function (candidate) {
+                    return fullWidth(candidate) && (!box.flexCenter || box.anchor !== 'center' || candidate.displacement <= 1);
+                };
+                var findRow = function (accept) {
+                    var found = rowCandidates.filter(function (row) {
+                        return row.y > firstY && row.y - firstY <= box.fullWidthShift && row.candidates.some(accept);
+                    }).sort(function (a, b) { return a.y - b.y; })[0];
+                    if (found) return found;
+                    // Rows directly below the obstacles that cut this line.
+                    var below = obstacles.map(function (obstacle) { return obstacle.y + obstacle.height + input.gap; })
+                        .filter(function (y) { return y > firstY && y - firstY <= box.fullWidthShift; })
+                        .sort(function (a, b) { return a - b; });
+                    for (var b = 0; b < below.length; b++) {
+                        var candidatesBelow = candidatesAt(below[b]);
+                        if (candidatesBelow.some(accept)) return { y: below[b], candidates: candidatesBelow };
+                    }
+                    return null;
+                };
+                var first = rowCandidates[0].candidates[0];
+                var full = centered(first) ? null : findRow(centered) || (fullWidth(first) ? null : findRow(fullWidth));
+                if (full) rowCandidates = [full].concat(rowCandidates.filter(function (row) { return row.y !== full.y; }));
+            }
+            if (!rowCandidates.length) failure = 'outside-stage';
+            for (var rowIndex = 0; rowIndex < rowCandidates.length; rowIndex++) {
+                var candidates = rowCandidates[rowIndex].candidates;
+                if (!candidates.length) { failure = failure === 'search-limit' ? failure : 'no-readable-interval'; }
                 for (var candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
                     var best = candidates[candidateIndex];
                     if (box.wrap && !box.ellipsisFirst && best.width < size.width &&
@@ -163,11 +253,12 @@
                         return null;
                     }
                     var rect = { x: best.x, y: best.y, width: best.width, height: best.height };
-                    var result = search(index + 1, obstacles.concat([rect]), placements.concat([
-                        { id: box.id, rect: rect,
-                            overflow: best.width < size.width && (!box.wrap || box.ellipsisFirst) ? 'ellipsis' : 'none',
-                            wrap: !!box.wrap && best.width < size.width && !box.ellipsisFirst }
-                    ]));
+                    var placement = { id: box.id, rect: rect,
+                        overflow: best.width < size.width && (!box.wrap || box.ellipsisFirst) ? 'ellipsis' : 'none',
+                        wrap: !!box.wrap && best.width < size.width && !box.ellipsisFirst };
+                    if (box.group !== undefined) placement.group = box.group;
+                    if (best.fill) placement.fill = true;
+                    var result = search(index + 1, obstacles.concat([rect]), placements.concat([placement]));
                     if (result) return result;
                     if (unresolved) return null;
                 }
@@ -305,6 +396,30 @@
                     if (item.kind === 'control' && !retained.has(item.id) && !item.pinned) { profileHidden.push(item.id); return false; }
                     return true;
                 });
+            }
+        }
+        if (profile.profile !== 'unmeasured') {
+            // Controls never leave their authored place. When they cannot all
+            // stay without touching each other, drop the least important ones
+            // (a group such as both arrows together) before touching any text.
+            var controlCheck = function () {
+                return computeLayout({ stage: input.stage, visibleRect: input.visibleRect, obstacles: input.obstacles,
+                    items: eligibleItems.filter(function (item) { return item.kind === 'control'; })
+                        .map(function (item) { var copy = Object.assign({}, item); delete copy.after; return copy; }),
+                    gap: input.gap });
+            };
+            var controlResult = controlCheck();
+            while (controlResult.status === 'unfit') {
+                var removable = eligibleItems.filter(function (item) { return item.kind === 'control' && !item.pinned; })
+                    .sort(function (a, b) { return (a.priority || 0) - (b.priority || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+                if (!removable.length) break;
+                var victim = removable[0];
+                eligibleItems = eligibleItems.filter(function (item) {
+                    var drop = item.id === victim.id || (victim.group !== undefined && item.group === victim.group && !item.pinned);
+                    if (drop) profileHidden.push(item.id);
+                    return !drop;
+                });
+                controlResult = controlCheck();
             }
         }
         var eligibleIds = new Set(eligibleItems.map(function (item) { return item.id; }));

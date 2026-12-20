@@ -61,7 +61,7 @@ describe('progressive layout planning', () => {
         expect(result.placements.map(({ id }) => id)).toEqual([text.id, primary.id]);
     });
 
-    test('reports hidden elements in deterministic step order and never mutates requested input', () => {
+    test('reports hidden elements in deterministic order and never mutates requested input', () => {
         const requested = input({ obstacles: [{ x: 0, y: 0, width: 70, height: 70 }],
             degradationSteps: [
                 { id: 'hide-info', changes: [{ kind: 'hide', item: text.id }] },
@@ -69,7 +69,8 @@ describe('progressive layout planning', () => {
             ] });
         const original = JSON.parse(JSON.stringify(requested));
         const result = computeProgressiveLayout(requested);
-        expect(result).toMatchObject({ status: 'ok', degraded: ['hide-info', 'hide-open'], hidden: [text.id, primary.id] });
+        // A control that cannot stay in place is dropped before any text step runs.
+        expect(result).toMatchObject({ status: 'ok', degraded: ['hide-info'], hidden: [primary.id, text.id] });
         expect(result.placements).toEqual([]);
         expect(requested).toEqual(original);
     });
@@ -87,9 +88,9 @@ describe('progressive layout planning', () => {
         const result = computeProgressiveLayout(input({ stage: { x: 0, y: 0, width: 30, height: 30 },
             obstacles: [{ x: 0, y: 0, width: 30, height: 30 }] }));
         expect(result.profile).toMatchObject({ profile: 'micro', allowText: false });
-        expect(result.status).toBe('unfit');
+        expect(result.status).toBe('ok');
         expect(result.degraded).toEqual([]);
-        expect(result.hidden).toEqual([text.id]);
+        expect(result.hidden).toEqual([text.id, primary.id]);
     });
 
     test('keeps only the highest-priority control allowed by the micro profile', () => {
@@ -130,8 +131,8 @@ describe('progressive layout planning', () => {
             ] }));
 
         expect(result).toMatchObject({ status: 'ok', profile: { profile: 'small' },
-            degraded: ['compact-information', 'hide-information', 'hide-secondary', 'image-only'],
-            hidden: [text.id, secondary.id, primary.id], placements: [] });
+            degraded: ['compact-information', 'hide-information'],
+            hidden: [secondary.id, primary.id, text.id], placements: [] });
     });
 });
 

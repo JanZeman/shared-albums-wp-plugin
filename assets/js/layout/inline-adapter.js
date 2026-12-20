@@ -193,9 +193,15 @@
         css.setProperty('white-space', 'nowrap', 'important');
         box.parentElement.appendChild(clone);
         try {
-            var width = rect(clone).width;
+            var natural = rect(clone);
+            var width = natural.width;
             if (!Number.isFinite(width) || width <= 0) return null;
             var measuredAtWidth = Math.min(width, maxWidth);
+            // Text that fits on one line keeps its one-line height: setting the
+            // fractional natural width back can wrap its last word.
+            if (width <= maxWidth && natural.height > 0) {
+                return { width: width, height: natural.height, measuredAtWidth: measuredAtWidth };
+            }
             css.setProperty('white-space', whiteSpace, 'important');
             css.setProperty('width', measuredAtWidth / scale + 'px', 'important');
             var wrapped = rect(clone);
@@ -296,7 +302,8 @@
         var view = box.ownerDocument.defaultView;
         var style = view.getComputedStyle(box);
         var fontSize = parseFloat(style.fontSize) || 16;
-        var textWidth = fontSize * 1.5;
+        // About four characters and the ellipsis; fewer tells the visitor nothing.
+        var textWidth = fontSize * 3;
         function edge(property) { return parseFloat(style.getPropertyValue(property)) || 0; }
         var horizontal = Math.min(4, edge('padding-left')) + Math.min(4, edge('padding-right')) +
             edge('border-left-width') + edge('border-right-width');
@@ -351,7 +358,8 @@
         actions.forEach(function (action, index) {
             var r = rect(action);
             var center = r.x + r.width / 2;
-            items.push({ id: 'action-' + index, kind: 'control', priority: actionPriority(action),
+            var arrow = action.classList.contains('swiper-button-prev') || action.classList.contains('swiper-button-next');
+            items.push({ id: 'action-' + index, kind: 'control', priority: actionPriority(action), role: arrow ? 'arrow' : 'button',
                 pinned: action === host.ownerDocument.activeElement || action.classList.contains('jzsa-lightbox-close'),
                 anchor: center < stage.x + stage.width / 2 ? 'left' : 'right',
                 preferredX: r.x, y: r.y, order: index, minWidth: r.width, wrap: false, allowVerticalShift: true,
@@ -397,10 +405,12 @@
             var id = boxId(box, index);
             var item = { id: id, kind: 'info', priority: infoPriority(id), anchor: align, y: r.y, order: actions.length + index,
                 minWidth: Math.min(naturalWidth, minimumEllipsisWidth(box)), wrap: style.whiteSpace !== 'nowrap',
-                ellipsisFirst: true, ellipsisHeight: ellipsisMeasurement ? ellipsisMeasurement.height : r.height,
+                // Text the author lets wrap is shown whole; other text ends with "...".
+                ellipsisFirst: style.whiteSpace === 'nowrap', ellipsisHeight: ellipsisMeasurement ? ellipsisMeasurement.height : r.height,
                 allowVerticalShift: true,
                 measurement: measurement };
             if (cornerMaxWidth !== null) item.maxWidth = cornerMaxWidth;
+            if (ellipsisMeasurement) item.ellipsisWidth = ellipsisMeasurement.width;
             // Corner-aligned text keeps its authored inset from the surface edge.
             if (align === 'left') item.preferredX = r.x;
             else if (align === 'right') item.preferredRight = r.x + r.width;
@@ -468,6 +478,48 @@
                 item.measurement = { state: 'known', width: size, height: size };
             });
         }
+        // Buttons never leave their authored row (a top button stays on top);
+        // within it they only slide apart from their corner. The two arrows
+        // keep their side and one shared height and may only move down together.
+        actionItems.forEach(function (item) {
+            if (item.role === 'arrow') {
+                item.lockX = true;
+                item.group = 'arrows';
+                // Place the arrows after the buttons so they can step down below them.
+                item.order = actionItems.length - 0.5 + item.order * 0.001;
+            } else {
+                item.fixed = true;
+            }
+        });
+        var topButtons = actionItems.filter(function (item) {
+            return item.role !== 'arrow' && item.y < input.stage.y + input.stage.height / 2;
+        });
+        var topStack = boxItems.filter(function (item) {
+            var box = findBox(boxes, item.id);
+            return box && box.parentElement.classList.contains('jzsa-info-stack-top');
+        });
+        if (topButtons.length && topStack.length) {
+            var bandTop = Math.min.apply(null, topButtons.map(function (item) { return item.y; }));
+            var bandBottom = Math.max.apply(null, topButtons.map(function (item) { return item.y + item.measurement.height; }));
+            // The first top line belongs in the row of the top buttons, even
+            // where the authored CSS pushed the whole stack below them.
+            topStack[0].rowBand = { y: bandTop, height: bandBottom - bandTop };
+            topStack.slice(1).forEach(function (item) { item.followAfter = true; });
+        }
+        // Text keeps the same distance from the photo border as the buttons
+        // (10px when there are none), never flush against the edge.
+        var edgeInset = actionItems.length ? Math.min.apply(null, actionItems.map(function (item) {
+            var x = Number.isFinite(item.preferredX) ? item.preferredX : input.stage.x;
+            return Math.max(0, Math.min(x - input.stage.x, input.stage.x + input.stage.width - (x + item.measurement.width)));
+        })) : 10;
+        edgeInset = Math.min(Math.max(edgeInset, 4), 10);
+        boxItems.forEach(function (item) {
+            item.edgeInset = Number.isFinite(item.preferredX) ? Math.min(edgeInset, Math.max(0, item.preferredX - input.stage.x)) :
+                Number.isFinite(item.preferredRight) ? Math.min(edgeInset, Math.max(0, input.stage.x + input.stage.width - item.preferredRight)) :
+                edgeInset;
+            if (item.anchor === 'center') item.flexCenter = true;
+            if (item.after !== undefined && Number.isFinite(item.ellipsisHeight)) item.fullWidthShift = item.ellipsisHeight;
+        });
         var gap = input.gap;
         // Degradation steps measure text clones, which forces layout. Build
         // them only when the authored sizes do not fit (most surfaces fit).
@@ -498,16 +550,34 @@
                 }).filter(Boolean);
                 if (changes.length) degradationSteps.push({ id: 'compact-information-' + Math.round(ratio * 100), changes: changes });
             });
+            // Text that may wrap but cannot be shown whole keeps one line with
+            // "..." before any information is hidden.
+            var singleLine = boxItems.filter(function (item) {
+                return item.wrap && Number.isFinite(item.ellipsisWidth) && Number.isFinite(item.ellipsisHeight);
+            }).map(function (item) {
+                return { kind: 'resize', item: item.id, minWidth: item.minWidth, wrap: false,
+                    measurement: { state: 'known', width: item.ellipsisWidth, height: item.ellipsisHeight } };
+            });
+            if (singleLine.length) degradationSteps.push({ id: 'single-line-information', changes: singleLine });
             boxItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
                 .forEach(function (item) { degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] }); });
             // Keep only the most useful actions when all other reversible options fail.
+            var groupedSteps = {};
             actionItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
                 .slice(0, Math.max(0, actionItems.length - 1))
                 .forEach(function (item) {
                     var element = findAction(actions, item.id);
-                    if (element && !item.pinned) {
-                        degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] });
+                    if (!element || item.pinned) return;
+                    if (item.group !== undefined) {
+                        // Both arrows go together; one lonely arrow helps nobody.
+                        if (groupedSteps[item.group]) return;
+                        groupedSteps[item.group] = true;
+                        degradationSteps.push({ id: 'hide-' + item.group, changes: actionItems.filter(function (other) {
+                            return other.group === item.group && !other.pinned;
+                        }).map(function (other) { return { kind: 'hide', item: other.id }; }) });
+                        return;
                     }
+                    degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] });
                 });
             degradationSteps.push({ id: 'image-only', changes: input.items.filter(function (item) {
                 return !item.pinned;
@@ -651,7 +721,7 @@
             var box = action ? findAction(actions, placement.id) : findBox(boxes, placement.id);
             if (!box || !placement.rect || ![placement.rect.x, placement.rect.y, placement.rect.width, placement.rect.height].every(Number.isFinite) ||
                     placement.rect.width <= 0 || placement.rect.height <= 0) return null;
-            entries.push({ box: box, rect: placement.rect, action: action, overflow: placement.overflow, wrap: placement.wrap,
+            entries.push({ box: box, rect: placement.rect, action: action, overflow: placement.overflow, wrap: placement.wrap, fill: placement.fill,
                 standalone: !action && box.parentElement === host });
         }
         (Array.isArray(result.hidden) ? result.hidden : []).forEach(function (id) {
@@ -760,6 +830,12 @@
                 });
             } else if (entry.wrap) {
                 set(box, 'white-space', 'normal');
+            }
+            if (entry.fill) {
+                // Two lines fill the height of the controls beside them.
+                set(box, 'display', 'flex');
+                set(box, 'flex-direction', 'column');
+                set(box, 'justify-content', 'center');
             }
             ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'].forEach(function (property) {
                 set(box, property, '0px');

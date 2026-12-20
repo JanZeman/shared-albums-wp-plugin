@@ -241,7 +241,7 @@ test('wrapped text can be measured at a narrower width without changing the orig
     expect(result.afterCount).toBe(result.parentCount);
 });
 
-test('wrapping text beside a control is ellipsized on its authored row before returning a complete result', async ({ page }) => {
+test('wrapping text beside a control is shown whole on its row before returning a complete result', async ({ page }) => {
     await page.setContent(`<style>
         .jzsa-album { position:relative; width:400px; height:100px }
         .swiper-button-fullscreen { position:absolute; right:10px; top:10px; width:70px; height:80px }
@@ -276,11 +276,10 @@ test('wrapping text beside a control is ellipsized on its authored row before re
     expect(result.plan.status).toBe('ok');
     expect(infoPlacement.rect.x).toBeGreaterThanOrEqual(0);
     expect(infoPlacement.rect.x + infoPlacement.rect.width).toBeLessThanOrEqual(408);
-    // Long labels keep one row and end with an ellipsis instead of growing
-    // into extra lines beside the control (1c0b307).
-    expect(infoPlacement.overflow).toBe('ellipsis');
-    expect(infoPlacement.rect.y).toBeCloseTo(result.before.y, 0);
-    expect(infoPlacement.rect.height).toBeLessThan(result.before.height);
+    // Text the author lets wrap is shown whole in extra lines beside the
+    // control; it fills the height of the control when that is enough.
+    expect(infoPlacement.overflow).toBe('none');
+    expect(infoPlacement.rect.y).toBeCloseTo(result.actionRect.y, 0);
     expect(infoPlacement.rect.x + infoPlacement.rect.width <= result.actionRect.x ||
         result.actionRect.x + result.actionRect.width <= infoPlacement.rect.x ||
         infoPlacement.rect.y + infoPlacement.rect.height <= result.actionRect.y ||
@@ -334,10 +333,12 @@ test('progressive degradation keeps tiny tiles photo-first and restores every au
     expect(result.plan.status).toBe('ok');
     expect(result.degraded.profile).toBe('small');
     expect(result.plan.sizePolicy).toMatchObject({ controlSize: 28, glyphSize: 14, fontSize: 11 });
-    expect(result.degraded.hidden).toEqual([]);
+    // Both buttons share one corner of a 70px tile: the less important one is
+    // hidden instead of being moved out of the top row.
+    expect(result.degraded.hidden).toEqual(['action-1']);
     expect(result.degraded.titleDisplay).not.toBe('none');
     expect(result.degraded.primaryDisplay).not.toBe('none');
-    expect(result.degraded.secondaryDisplay).not.toBe('none');
+    expect(result.degraded.secondaryDisplay).toBe('none');
     expect(result.plan.placements.find((item: any) => item.id === 'action-0').rect).toMatchObject({ width: 28, height: 28 });
     expect(result.applied).toBe(true);
     expect(result.after).toEqual(result.before);
@@ -347,11 +348,11 @@ test('colliding inline actions move to the nearest free interval and retain thei
     await page.setContent(`<style>
         body { margin:0 }
         .jzsa-album { position:relative; width:200px; height:150px }
-        .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
+        .swiper-button-external-link, .swiper-button-download { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
         .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; justify-content:center }
         .jzsa-info-box { width:150px; height:24px; white-space:nowrap; background:#fff }
     </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
-        <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
+        <button class="swiper-button-external-link"></button><button class="swiper-button-download"></button>
         <div class="jzsa-info-stack-top"><div class="jzsa-info-box">Information</div></div>
     </div>`);
     for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
@@ -388,9 +389,9 @@ test('colliding actions use 32px targets on an 80px compact surface', async ({ p
     await page.setContent(`<style>
         body { margin:0 }
         .jzsa-album { position:relative; width:80px; height:140px }
-        .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
+        .swiper-button-external-link, .swiper-button-download { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
     </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
-        <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
+        <button class="swiper-button-external-link"></button><button class="swiper-button-download"></button>
     </div>`);
     for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
         await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
@@ -415,15 +416,15 @@ test('colliding actions use 32px targets on an 80px compact surface', async ({ p
     ]);
 });
 
-test('small layout reduces controls and ellipsizes text before hiding anything else', async ({ page }) => {
+test('small layout reduces controls, drops the button that cannot stay in its row, and keeps one line of wrapped text', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
         .jzsa-album { position:relative; width:70px; height:140px }
-        .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
+        .swiper-button-external-link, .swiper-button-download { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
         .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; justify-content:center }
         .jzsa-info-box { width:64px; height:200px; white-space:normal }
     </style><div class="jzsa-album" id="tiny-essential" data-mode="slider" data-jzsa-controls-style="outline">
-        <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
+        <button class="swiper-button-external-link"></button><button class="swiper-button-download"></button>
         <div class="jzsa-info-stack-top"><div class="jzsa-info-box" data-jzsa-layout-role="info.title">Long text that cannot fit in this short stage.</div></div>
     </div><div id="jzsa-layout-warning-tiny-essential" hidden>Layout warning</div>`);
     for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
@@ -451,8 +452,9 @@ test('small layout reduces controls and ellipsizes text before hiding anything e
     });
     expect(result.status).toBe('ok');
     expect(result.applied).toBe(true);
-    // One ellipsized line still fits, so the title stays visible (1c0b307).
-    expect(result.hidden).toEqual([]);
+    // The second button has no room in its row, so it is hidden rather than
+    // moved; wrapped text that cannot be shown whole keeps one line with "...".
+    expect(result.hidden).toEqual(['action-1']);
     expect(result.infoHidden).toBe(false);
     expect(result.overflow).toBe('ellipsis');
     expect(result.infoBox.y + result.infoBox.height).toBeLessThanOrEqual(140);
@@ -463,18 +465,17 @@ test('small layout reduces controls and ellipsizes text before hiding anything e
     // Smaller controls are reported to administrators as well.
     expect(result.warningVisible).toBe(true);
     expect(result.buttons[0]).toMatchObject({ width: 28, height: 28 });
-    expect(result.buttons[1]).toMatchObject({ width: 28, height: 28 });
 });
 
 test('image-only fallback warns and hides overlays when no control can fit safely', async ({ page }) => {
     await page.setContent(`<style>
         body { margin:0 }
         .jzsa-album { position:relative; width:30px; height:30px }
-        .swiper-button-prev, .swiper-button-next { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
+        .swiper-button-external-link, .swiper-button-download { position:absolute; left:10px; top:10px; width:44px; height:44px; margin:0 }
         .jzsa-info-stack-top { position:absolute; left:0; right:0; top:10px; display:flex; justify-content:center }
         .jzsa-info-box { width:64px; height:200px; white-space:normal }
     </style><div class="jzsa-album" id="tiny-image-only" data-mode="slider" data-jzsa-controls-style="outline">
-        <button class="swiper-button-prev"></button><button class="swiper-button-next"></button>
+        <button class="swiper-button-external-link"></button><button class="swiper-button-download"></button>
         <div class="jzsa-info-stack-top"><div class="jzsa-info-box" data-jzsa-layout-role="info.title">Long text that cannot fit in this short stage.</div></div>
     </div><div id="jzsa-layout-warning-tiny-image-only" hidden>Layout warning</div>`);
     for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
@@ -742,8 +743,10 @@ test('gallery tile plans clear the real styled corner control without collision 
                 const hovered = tile.querySelector('.jzsa-info-box')!.getBoundingClientRect();
                 const separated = button.bottom + 5 <= box.top || box.bottom + 5 <= button.top ||
                     button.right + 5 <= box.left || box.right + 5 <= button.left;
+                const mid = (bounds.left + bounds.right) / 2;
                 const result = { status: plan?.status, applied: !!restore, separated,
                     centered: (box.left + box.right - bounds.left - bounds.right) / 2,
+                    symmetric: 2 * Math.min(mid - bounds.left, button.left - 6 - mid), width: box.width,
                     widthBefore: box.width, widthAfter: hovered.width };
                 if (restore) restore();
                 return result;
@@ -751,7 +754,8 @@ test('gallery tile plans clear the real styled corner control without collision 
             expect(result.status, `${style} ${width}`).toBe('ok');
             expect(result.applied, `${style} ${width}`).toBe(true);
             expect(result.separated, `${style} ${width}`).toBe(true);
-            expect(Math.abs(result.centered), `${style} ${width}`).toBeLessThan(1);
+            // Centered text may leave the center only to use more of its row.
+            expect(Math.abs(result.centered) < 1 || result.width > result.symmetric - 1, `${style} ${width}`).toBe(true);
             expect(result.widthAfter).toBeCloseTo(result.widthBefore, 2);
         }
     }
@@ -790,7 +794,8 @@ test('a narrow carousel tile ellipsizes long text before moving it below its cor
     expect(result.status).toBe('ok');
     expect(result.applied).toBe(true);
     expect(result.boxes[0].textOverflow).toBe('ellipsis');
-    expect(result.boxes[0].top).toBeCloseTo(result.authoredTop, 0);
+    // One line sits vertically centered with the corner action of its row.
+    expect((result.boxes[0].top + result.boxes[0].bottom) / 2).toBeCloseTo((result.button.top + result.button.bottom) / 2, 0);
     for (const box of result.boxes) {
         const separate = box.right <= result.button.left || box.left >= result.button.right ||
             box.bottom <= result.button.top || box.top >= result.button.bottom;
@@ -834,7 +839,8 @@ test('a gallery-sized tile keeps a long filename on its top row and ellipsizes i
 
     expect(result.status).toBe('ok');
     expect(result.applied).toBe(true);
-    expect(result.boxes[0].top).toBeCloseTo(result.authoredTop, 0);
+    // One line sits vertically centered with the corner action of its row.
+    expect((result.boxes[0].top + result.boxes[0].bottom) / 2).toBeCloseTo((result.button.top + result.button.bottom) / 2, 0);
     expect(result.boxes[0].textOverflow).toBe('ellipsis');
     for (const box of result.boxes) {
         const separate = box.right <= result.button.left || box.left >= result.button.right ||
@@ -951,7 +957,7 @@ test('carousel tiles reflow when a shared control becomes visible after initiali
     await page.evaluate(() => (window as any).controller.dispose());
 });
 
-test('viewer shadow plan respects the scaled info stack and retains the center anchor', async ({ page }) => {
+test('viewer shadow plan respects the scaled info stack and shows a short title whole', async ({ page }) => {
     await gotoFixture(page, '/?pagename=viewer-fixture');
     const album = page.locator('.jzsa-album.swiper').first();
     await expect(album).toBeVisible();
@@ -972,7 +978,8 @@ test('viewer shadow plan respects the scaled info stack and retains the center a
         const restore = adapter.apply(host, plan);
         const box = stack.querySelector('.jzsa-info-box')!.getBoundingClientRect();
         const stage = host.getBoundingClientRect();
-        const value = { baseline, status: plan?.status, applied: !!restore,
+        const placement = plan.placements.find((item: any) => item.id.indexOf('info') === 0);
+        const value = { baseline, status: plan?.status, applied: !!restore, overflow: placement && placement.overflow,
             centerError: (box.left + box.right - stage.left - stage.right) / 2 };
         if (restore) restore();
         return value;
@@ -980,7 +987,10 @@ test('viewer shadow plan respects the scaled info stack and retains the center a
     expect(result.baseline).toBeNull();
     expect(result.status).toBe('ok');
     expect(result.applied).toBe(true);
-    expect(Math.abs(result.centerError)).toBeLessThan(1);
+    // The short title is shown whole; it moves off center only as far as the
+    // buttons of its row require.
+    expect(result.overflow).toBe('none');
+    expect(Math.abs(result.centerError)).toBeLessThan(40);
 });
 
 test('fullscreen planning is the same when entered directly or through lightbox', async ({ page }) => {
@@ -1087,7 +1097,14 @@ test('modern info plans clear controls for all alignments in inline and fullscre
                     const info = stack.firstElementChild!.getBoundingClientRect();
                     const stage = host.getBoundingClientRect();
                     const overlap = input.obstacles.some((r: any) => info.left < r.x + r.width && info.right > r.x && info.top < r.y + r.height && info.bottom > r.y);
+                    // Width that strict centering would have allowed in this row.
+                    const mid = (stage.left + stage.right) / 2;
+                    const row = input.obstacles.concat(plan.placements.filter((item: any) => item.id.indexOf('action-') === 0)
+                        .map((item: any) => item.rect)).filter((r: any) => r.y < info.bottom && r.y + r.height > info.top);
+                    const leftLimit = Math.max(stage.left, ...row.filter((r: any) => r.x + r.width <= mid).map((r: any) => r.x + r.width + 6));
+                    const rightLimit = Math.min(stage.right, ...row.filter((r: any) => r.x >= mid).map((r: any) => r.x - 6));
                     const result = { status: plan?.status, applied: !!restore, overlap, width: info.width,
+                        symmetric: 2 * Math.min(mid - leftLimit, rightLimit - mid),
                         centerError: (info.left + info.right - stage.left - stage.right) / 2 };
                     if (restore) restore();
                     return result;
@@ -1097,7 +1114,9 @@ test('modern info plans clear controls for all alignments in inline and fullscre
                 expect(result.applied, context).toBe(true);
                 expect(result.overlap, context).toBe(false);
                 expect(result.width, context).toBeGreaterThan(80);
-                if (align === 'center') expect(Math.abs(result.centerError), context).toBeLessThan(1);
+                // Centered text stays centered unless it uses more of its row
+                // than strict centering would allow.
+                if (align === 'center') expect(Math.abs(result.centerError) < 1 || result.width > result.symmetric - 1, context).toBe(true);
             }
         }
     }

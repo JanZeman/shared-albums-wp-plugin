@@ -36,20 +36,31 @@ test('modern info stacks clear navigation in inline and fullscreen layouts', asy
                     const next = element.querySelector('.swiper-button-next')!.getBoundingClientRect();
                     const a = element.getBoundingClientRect();
                     const engineActive = element.querySelector('.jzsa-info-stack-top')!.hasAttribute('data-jzsa-layout-active');
-                    return { engineActive, width: box.width, left: box.left - a.left, right: a.right - box.right,
+                    const buttons = Array.from(element.querySelectorAll(':scope > [class*=swiper-button]'))
+                        .map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+                    const overlap = buttons.some((r) => box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top);
+                    const mid = (a.left + a.right) / 2;
+                    const row = buttons.filter((r) => r.top < box.bottom && r.bottom > box.top);
+                    const leftLimit = Math.max(a.left, ...row.filter((r) => r.right <= mid).map((r) => r.right + 6));
+                    const rightLimit = Math.min(a.right, ...row.filter((r) => r.left >= mid).map((r) => r.left - 6));
+                    return { overlap, symmetric: 2 * Math.min(mid - leftLimit, rightLimit - mid), engineActive, width: box.width, left: box.left - a.left, right: a.right - box.right,
                         prevEdge: prev.right - a.left, nextEdge: a.right - next.left,
                         stackCenter: (element.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().left + element.querySelector('.jzsa-info-stack-top')!.getBoundingClientRect().right) / 2 - (a.left + a.right) / 2 };
                 }, { style, fullscreen, align });
                 expect(result.width, `${style} ${fullscreen} ${align}: readable width`).toBeGreaterThan(100);
-                expect(result.left, `${style} ${fullscreen} ${align}: left clearance`).toBeGreaterThanOrEqual(result.prevEdge - 1);
-                expect(result.right, `${style} ${fullscreen} ${align}: right clearance`).toBeGreaterThanOrEqual(result.nextEdge - 1);
+                // Text never touches a button and keeps an inset from the photo border.
+                expect(result.overlap, `${style} ${fullscreen} ${align}: no overlap`).toBe(false);
+                expect(result.left, `${style} ${fullscreen} ${align}: left inset`).toBeGreaterThanOrEqual(4);
+                expect(result.right, `${style} ${fullscreen} ${align}: right inset`).toBeGreaterThanOrEqual(4);
                 // With the layout engine active the stack is only a coordinate frame;
                 // the box itself is placed and checked below.
                 if (!result.engineActive) {
                     expect(Math.abs(result.stackCenter), `${style} ${fullscreen} ${align}: centered stack`).toBeLessThan(1);
                 }
+                // Centered text leaves the center only to use more of its row.
                 if (align === 'center') {
-                    expect(Math.abs(result.left - result.right), `${style} ${fullscreen}: centered box`).toBeLessThan(2);
+                    expect(Math.abs(result.left - result.right) < 2 || result.width > result.symmetric - 1,
+                        `${style} ${fullscreen}: centered box`).toBe(true);
                 }
             }
         }

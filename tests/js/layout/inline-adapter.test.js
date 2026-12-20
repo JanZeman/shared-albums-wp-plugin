@@ -100,13 +100,14 @@ describe('inline progressive layout adapter', () => {
         const plan = adapter.plan(host, engine);
         const titlePlacement = plan.placements.find(({ id }) => id === 'info.title');
 
-        expect(titlePlacement).toMatchObject({ overflow: 'ellipsis', rect: { y: 4, height: 24 } });
+        // One line is vertically centered with the 36px action beside it.
+        expect(titlePlacement).toMatchObject({ overflow: 'ellipsis', rect: { y: 10, height: 24 } });
         const restore = adapter.apply(host, plan);
         expect(restore).toBeTypeOf('function');
         expect(title.style.getPropertyValue('text-overflow')).toBe('ellipsis');
         expect(title.style.getPropertyValue('padding-left')).toBe('4px');
         expect(title.style.getPropertyValue('padding-right')).toBe('4px');
-        expect(title.style.getPropertyValue('top')).toBe('4px');
+        expect(title.style.getPropertyValue('top')).toBe('10px');
         restore();
     });
 
@@ -139,7 +140,8 @@ describe('inline progressive layout adapter', () => {
         const titlePlacement = plan.placements.find(({ id }) => id === 'info.title');
         const actionPlacement = plan.placements.find(({ id }) => id === 'action-0');
 
-        expect(titlePlacement).toMatchObject({ overflow: 'ellipsis', rect: { y: 4 } });
+        // One line is vertically centered with the 36px action beside it.
+        expect(titlePlacement).toMatchObject({ overflow: 'ellipsis', rect: { y: 10 } });
         expect(actionPlacement.rect.width).toBe(36);
         expect(titlePlacement.rect.x + titlePlacement.rect.width).toBeLessThanOrEqual(actionPlacement.rect.x - 6);
     });
@@ -329,7 +331,7 @@ describe('inline progressive layout adapter', () => {
         expect(warning.hidden).toBe(true);
     });
 
-    test('keeps a focused secondary control available rather than hiding it', () => {
+    test('keeps a focused control and hides the other one rather than moving it out of its row', () => {
         const { host, primary, secondary } = fixture();
         secondary.focus();
         const plan = adapter.plan(host, engine);
@@ -339,7 +341,7 @@ describe('inline progressive layout adapter', () => {
         expect(restore).toBeTypeOf('function');
         expect(document.activeElement).toBe(secondary);
         expect(getComputedStyle(secondary).display).not.toBe('none');
-        expect(getComputedStyle(primary).display).not.toBe('none');
+        expect(getComputedStyle(primary).display).toBe('none');
         restore();
     });
 

@@ -155,7 +155,7 @@ async function run() {
           await capture(page,root,'inline-revealed',row);
           if(c.mode!=='slider'){
             const tiles=root.locator(c.mode==='gallery'?'.jzsa-gallery-item':'.swiper-slide');
-            const visible=await tiles.evaluateAll(nodes=>nodes.map((n,i)=>({i,r:n.getBoundingClientRect()})).filter(({r})=>r.width>0&&r.height>0&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight).map(v=>v.i));
+            const visible=await tiles.evaluateAll(nodes=>nodes.map((n,i)=>({i,r:n.getBoundingClientRect(),a:(n.closest('.jzsa-album')||n).getBoundingClientRect()})).filter(({r,a})=>r.width>0&&r.height>0&&r.right>Math.max(0,a.left)&&r.left<Math.min(innerWidth,a.right)&&r.bottom>Math.max(0,a.top)&&r.top<Math.min(innerHeight,a.bottom)).map(v=>v.i));
             for(const i of [...new Set([visible[0],visible[Math.floor(visible.length/2)],visible.at(-1)].filter(x=>x!==undefined))]){
               if(!await reveal(page,tiles.nth(i),touch))row.issues.push({phase:`tile-${i}-revealed`,rule:'REVEAL-POINT-MISSING'});
               await capture(page,root,`tile-${i}-revealed`,row);
@@ -240,13 +240,19 @@ async function run() {
 async function settle(page){await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});await page.waitForTimeout(180);}
 async function reveal(page,locator,touch=false){
   await locator.scrollIntoViewIfNeeded({timeout:5000});
+  // Scrolling a partly visible slide into view also scrolls the overflow-hidden album, which a
+  // visitor cannot do; Swiper resets it the same way when keyboard focus reaches such a slide.
+  await locator.evaluate(el=>{const album=el.closest('.jzsa-album');if(album){album.scrollLeft=0;album.scrollTop=0;}});
   if(touch&&await locator.evaluate(el=>el.matches('.jzsa-album.jzsa-gallery-album')))return true;
   const point=await locator.evaluate(el=>{
     const media=[...el.querySelectorAll('img.jzsa-gallery-thumb,img.jzsa-progressive-image,video')].find(node=>{
       const bounds=node.getBoundingClientRect(),style=getComputedStyle(node);
       return bounds.width>1&&bounds.height>1&&style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)>.05;
     });
-    const host=el.getBoundingClientRect(),bounds=(media||el).getBoundingClientRect();
+    const own=el.getBoundingClientRect(),album=el.closest('.jzsa-album'),frame=album&&album!==el?album.getBoundingClientRect():own;
+    const host={left:Math.max(own.left,frame.left),top:Math.max(own.top,frame.top),right:Math.min(own.right,frame.right),bottom:Math.min(own.bottom,frame.bottom)};
+    host.width=host.right-host.left;host.height=host.bottom-host.top;
+    const bounds=(media||el).getBoundingClientRect();
     const clipped={left:Math.max(host.left,bounds.left),top:Math.max(host.top,bounds.top),right:Math.min(host.right,bounds.right),bottom:Math.min(host.bottom,bounds.bottom)};
     clipped.width=clipped.right-clipped.left;clipped.height=clipped.bottom-clipped.top;
     const r=clipped.right-clipped.left>1&&clipped.bottom-clipped.top>1?clipped:host;
