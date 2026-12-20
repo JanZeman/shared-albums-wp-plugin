@@ -153,8 +153,12 @@
                     // Text keeps its edge inset from the photo border, as buttons do.
                     var inset = Number.isFinite(box.edgeInset) ? Math.min(box.edgeInset, stage.width / 4) : 0;
                     var bounds = inset ? { x: stage.x + inset, y: stage.y, width: stage.width - 2 * inset, height: stage.height } : stage;
+                    // Arrows keep the gap from a button above or below them; beside
+                    // them they only need to stay clear.
+                    var verticalGap = box.lockX ? input.gap : 0;
                     var intervals = geometry.freeIntervals(bounds,
-                        { x: bounds.x, y: y, width: bounds.width, height: height }, obstacles, box.lockX ? 0 : input.gap);
+                        { x: bounds.x, y: y - verticalGap, width: bounds.width, height: height + 2 * verticalGap },
+                        obstacles, box.lockX ? 0 : input.gap);
                     intervals.forEach(function (range) {
                         if (box.lockX) {
                             var lockedX = Number.isFinite(box.preferredX) ? box.preferredX :

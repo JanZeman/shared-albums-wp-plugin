@@ -1229,7 +1229,7 @@ test('carousel tile and viewer controllers share a host without replacing one an
     await page.evaluate(() => { (window as any).viewerController.dispose(); (window as any).tileController.dispose(); });
 });
 
-test('corner-aligned information keeps its side and authored inset in every browser serialization', async ({ page }) => {
+test('corner-aligned information keeps its side and starts at the edge inset when no button is on that side', async ({ page }) => {
     // Chromium 158 serializes align-self: flex-start as "flow-start".
     await page.setContent(`<style>
         body { margin:0 }
@@ -1261,7 +1261,9 @@ test('corner-aligned information keeps its side and authored inset in every brow
         return out;
     });
     expect(result.applied).toBe(true);
-    expect(result.leftX).toBeCloseTo(30, 0);
+    // No button is on the left of the row, so the left text starts at the 10px edge inset;
+    // the centered button counts as the right side, so the right text keeps its 30px inset.
+    expect(result.leftX).toBeCloseTo(10, 0);
     expect(result.leftRight).toBeLessThanOrEqual(result.actionX - 6 + 0.5);
     expect(result.rightRight).toBeCloseTo(370, 0);
 });

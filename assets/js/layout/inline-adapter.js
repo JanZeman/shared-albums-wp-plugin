@@ -470,6 +470,24 @@
                 item.measurement = { state: 'known', width: size, height: size };
             });
         }
+        // Frameless Classic buttons are hit areas around a small glyph, and their
+        // authored areas overlap. Narrow them around the glyph so neighbours keep
+        // their authored spacing instead of being pushed apart.
+        if (controlsStyle === 'classic') {
+            actionItems.forEach(function (item) {
+                if (item.role === 'arrow') return;
+                var action = findAction(actions, item.id);
+                var glyph = NaN;
+                if (action && typeof window !== 'undefined' && window.getComputedStyle) {
+                    try { glyph = parseFloat(window.getComputedStyle(action, '::after').width); } catch (error) { glyph = NaN; }
+                }
+                var width = Number.isFinite(glyph) && glyph > 0 ? Math.ceil(glyph + 12) : NaN;
+                if (!Number.isFinite(width) || width >= item.measurement.width) return;
+                item.preferredX += (item.measurement.width - width) / 2;
+                item.minWidth = Math.min(item.minWidth, width);
+                item.measurement = { state: 'known', width: width, height: item.measurement.height };
+            });
+        }
         // Buttons never leave their authored row (a top button stays on top);
         // within it they only slide apart from their corner. The two arrows
         // keep their side and one shared height and may only move down together.
@@ -520,6 +538,24 @@
             return Math.max(0, Math.min(x - input.stage.x, input.stage.x + input.stage.width - (x + item.measurement.width)));
         })) : 10;
         edgeInset = Math.min(Math.max(edgeInset, 4), 10);
+        // Corner text keeps the authored inset only where a button on its side
+        // shares its row; with no button there it starts at the edge inset.
+        var stageRightEdge = input.stage.x + input.stage.width;
+        boxItems.forEach(function (item) {
+            if (item.anchor !== 'left' && item.anchor !== 'right') return;
+            var rowTop = item.rowBand ? Math.min(item.rowBand.y, item.y) : item.y;
+            var rowBottom = Math.max(item.rowBand ? item.rowBand.y + item.rowBand.height : 0, item.y + item.measurement.height);
+            var sideButton = actionItems.some(function (action) {
+                return action.role !== 'arrow' && action.anchor === item.anchor &&
+                    action.y < rowBottom && action.y + action.measurement.height > rowTop;
+            });
+            if (sideButton) return;
+            if (item.anchor === 'left' && Number.isFinite(item.preferredX)) {
+                item.preferredX = Math.min(item.preferredX, input.stage.x + edgeInset);
+            } else if (item.anchor === 'right' && Number.isFinite(item.preferredRight)) {
+                item.preferredRight = Math.max(item.preferredRight, stageRightEdge - edgeInset);
+            }
+        });
         boxItems.forEach(function (item) {
             item.edgeInset = Number.isFinite(item.preferredX) ? Math.min(edgeInset, Math.max(0, item.preferredX - input.stage.x)) :
                 Number.isFinite(item.preferredRight) ? Math.min(edgeInset, Math.max(0, input.stage.x + input.stage.width - item.preferredRight)) :

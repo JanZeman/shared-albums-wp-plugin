@@ -257,3 +257,16 @@ describe('rule: one line beside frameless (Small Set) buttons is centered on the
         expect(place(two, 'title').rect.y).toBe(21);
     });
 });
+
+describe('rule: arrows keep the gap from a button above them', () => {
+    test('the arrow row steps down to leave the gap below a button on its side', () => {
+        const small = { x: 0, y: 0, width: 110, height: 100 };
+        const result = computeLayout({ stage: small, gap: 6, obstacles: [], items: [
+            button('lightbox', 68, 10, 32, { anchor: 'right' }),
+            arrow('prev', 10, 44, { measurement: known(32, 32), minWidth: 32, order: 1 }),
+            arrow('next', 68, 44, { anchor: 'right', measurement: known(32, 32), minWidth: 32, order: 2 })] });
+        expect(result.status).toBe('ok');
+        expect(place(result, 'next').rect.y).toBe(48);
+        expect(place(result, 'prev').rect.y).toBe(48);
+    });
+});
