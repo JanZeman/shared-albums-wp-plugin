@@ -526,7 +526,7 @@ background-color: var(--gallery-bg-color, #FFFFFF);
 
 /* In fullscreen mode, position it below the raised pagination */
 .jzsa-album.jzsa-is-fullscreen .swiper-slideshow-progress {
-    bottom: calc(11px + var(--jzsa-fs-mosaic-bottom-offset));
+    bottom: calc(11px + var(--jzsa-fs-mosaic-bottom-offset) + var(--jzsa-fs-photo-lift, 0px));
 }
 
 .jzsa-album .swiper-slideshow-progress-bar {
@@ -605,7 +605,7 @@ background-color: var(--gallery-bg-color, #FFFFFF);
     bottom: calc(
         var(--jzsa-fs-play-visual-bottom) +
         var(--jzsa-safe-stack-gap) +
-        var(--jzsa-fs-mosaic-bottom-offset)
+        var(--jzsa-fs-mosaic-bottom-offset) + var(--jzsa-fs-photo-lift, 0px)
     );
 }
 
@@ -619,7 +619,7 @@ background-color: var(--gallery-bg-color, #FFFFFF);
     bottom: calc(
         var(--jzsa-fs-play-visual-bottom) +
         var(--jzsa-safe-stack-gap) +
-        var(--jzsa-fs-mosaic-bottom-offset)
+        var(--jzsa-fs-mosaic-bottom-offset) + var(--jzsa-fs-photo-lift, 0px)
     );
 }
 
@@ -1225,7 +1225,7 @@ html.jzsa-lightbox-open body {
 
 /* Move pagination up in fullscreen to make room for progress bar below */
 .jzsa-album.jzsa-is-fullscreen .swiper-pagination {
-    bottom: calc(var(--jzsa-info-bottom-fs-offset) + var(--jzsa-fs-mosaic-bottom-offset));
+    bottom: calc(var(--jzsa-info-bottom-fs-offset) + var(--jzsa-fs-mosaic-bottom-offset) + var(--jzsa-fs-photo-lift, 0px));
 }
 
 /* Loading state */
@@ -2102,7 +2102,7 @@ html.jzsa-lightbox-open body {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: calc(var(--jzsa-info-bottom-fs-offset) + var(--jzsa-fs-mosaic-bottom-offset));
+    bottom: calc(var(--jzsa-info-bottom-fs-offset) + var(--jzsa-fs-mosaic-bottom-offset) + var(--jzsa-fs-photo-lift, 0px));
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2122,7 +2122,7 @@ html.jzsa-lightbox-open body {
         var(--jzsa-fs-play-visual-bottom) - 10px +
         var(--jzsa-controls-circle-size-fs) +
         var(--jzsa-safe-stack-gap) +
-        var(--jzsa-fs-mosaic-bottom-offset)
+        var(--jzsa-fs-mosaic-bottom-offset) + var(--jzsa-fs-photo-lift, 0px)
     );
 }
 .jzsa-album.jzsa-is-fullscreen[data-fullscreen-slideshow="auto"][data-has-active-bottom-center="false"] .jzsa-info-stack-bottom:where(:not([data-jzsa-layout-active])),
@@ -2133,7 +2133,7 @@ html.jzsa-lightbox-open body {
         2px +
         var(--jzsa-controls-circle-size-fs) +
         var(--jzsa-safe-stack-gap) +
-        var(--jzsa-fs-mosaic-bottom-offset)
+        var(--jzsa-fs-mosaic-bottom-offset) + var(--jzsa-fs-photo-lift, 0px)
     );
 }
 

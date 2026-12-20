@@ -1068,6 +1068,103 @@
         return nativeFsEl !== element && !$(element).hasClass('jzsa-pseudo-fullscreen');
     }
 
+    // In the viewer, the bottom controls and text (counter, play button,
+    // bottom information) sit right under a letterboxed photo instead of at
+    // the bottom of the screen. They move up as one group by the variable
+    // --jzsa-fs-photo-lift, and only as far as the black space allows.
+    var VIEWER_PHOTO_LIFT_GAP = 8;
+    function isViewerOpen(element) {
+        var nativeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        return nativeFsEl === element || $(element).hasClass('jzsa-is-fullscreen') ||
+            $(element).hasClass('jzsa-pseudo-fullscreen') || $(element).hasClass('jzsa-lightbox-active');
+    }
+    function viewerPhotoBottom(album, img) {
+        var style = window.getComputedStyle(img);
+        if (style.objectFit !== 'contain' || !img.naturalWidth || !img.naturalHeight) return null;
+        var box = img.getBoundingClientRect();
+        if (!box.width || !box.height) return null;
+        var scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+        var height = img.naturalHeight * scale;
+        var free = box.height - height;
+        var offset = free / 2;
+        // Mirror the object-position rule for an outer viewer mosaic.
+        if (album.getAttribute('data-fullscreen-mosaic') === 'true' &&
+                album.getAttribute('data-fullscreen-mosaic-layout') === 'outer') {
+            var albumStyle = window.getComputedStyle(album);
+            if (album.getAttribute('data-fullscreen-mosaic-position') === 'top') {
+                offset = Math.max(free / 2 - (parseFloat(albumStyle.paddingTop) || 0) / 2, 0);
+            } else {
+                offset = Math.min(free / 2 + (parseFloat(albumStyle.paddingBottom) || 0) / 2, free);
+            }
+        }
+        return box.top + offset + height;
+    }
+    function setupViewerPhotoLift($container, swiper, layoutController) {
+        var album = $container[0];
+        var lift = 0;
+        var frame = null;
+        var groupSelector = '.swiper-pagination, .swiper-button-play-pause, .jzsa-activity-container';
+        function setLift(value) {
+            value = Math.max(0, Math.round(value));
+            if (value === lift) return false;
+            lift = value;
+            if (lift) album.style.setProperty('--jzsa-fs-photo-lift', lift + 'px');
+            else album.style.removeProperty('--jzsa-fs-photo-lift');
+            return true;
+        }
+        function bottomGroupTop(photoBottom) {
+            var elements = $container.children(groupSelector).get()
+                .concat($container.find('> .jzsa-info-stack-bottom > .jzsa-info-box').get());
+            var top = Infinity;
+            elements.forEach(function(element) {
+                var style = window.getComputedStyle(element);
+                if (style.display === 'none' || style.visibility === 'hidden') return;
+                var rect = element.getBoundingClientRect();
+                if (!rect.width || !rect.height || rect.bottom <= photoBottom - 1) return;
+                top = Math.min(top, rect.top);
+            });
+            return top;
+        }
+        function measure() {
+            frame = null;
+            if (!isViewerOpen(album)) {
+                if (setLift(0)) layoutController.schedule();
+                return;
+            }
+            var slide = swiper.slides && swiper.slides[swiper.activeIndex];
+            var img = slide && !slide.querySelector('video') ? slide.querySelector('img') : null;
+            var photoBottom = img ? viewerPhotoBottom(album, img) : null;
+            var target = 0;
+            if (photoBottom !== null) {
+                var top = bottomGroupTop(photoBottom);
+                if (top !== Infinity) target = lift + (top - (photoBottom + VIEWER_PHOTO_LIFT_GAP));
+            }
+            if (setLift(target)) {
+                layoutController.schedule();
+                schedule();
+            }
+        }
+        function schedule() {
+            if (frame !== null) return;
+            // Two frames: the layout controller places the group first.
+            frame = window.requestAnimationFrame(function() {
+                frame = window.requestAnimationFrame(measure);
+            });
+        }
+        swiper.on('slideChangeTransitionEnd', schedule);
+        swiper.on('resize', schedule);
+        album.addEventListener('load', schedule, true);
+        window.addEventListener('resize', schedule);
+        if (typeof MutationObserver === 'function') {
+            new MutationObserver(schedule).observe(album, { attributes: true, attributeFilter: ['class'] });
+        }
+        swiper.on('destroy', function() {
+            window.removeEventListener('resize', schedule);
+            setLift(0);
+        });
+        schedule();
+    }
+
     function ensureLightboxCloseButton($el) {
         var $btn = $el.children('.jzsa-lightbox-close');
         if (!$btn.length) {
@@ -8173,6 +8270,7 @@
             // takes less of the screen.
             var FULLSCREEN_MOSAIC_PHONE_THUMB_SIZE = 56;
             var FULLSCREEN_MOSAIC_PHONE_MAX_WIDTH = 600;
+            var VIEWER_MOSAIC_MIN_CROSS_SIZE = 140;
             function fullscreenMosaicTargetThumbSize() {
                 return window.innerWidth <= FULLSCREEN_MOSAIC_PHONE_MAX_WIDTH ?
                     FULLSCREEN_MOSAIC_PHONE_THUMB_SIZE : FULLSCREEN_MOSAIC_TARGET_THUMB_SIZE;
@@ -8304,8 +8402,12 @@
                 var vertical = rail.vertical;
                 var viewerOpen = isFullscreen($container[0]) || $container.hasClass('jzsa-is-fullscreen') ||
                     $container.hasClass('jzsa-pseudo-fullscreen') || $container.hasClass('jzsa-lightbox-active');
+                // A viewer under VIEWER_MOSAIC_MIN_CROSS_SIZE across the strip has
+                // no room for the strip beside the photo and its arrows.
+                var crossSize = vertical ? $container[0].clientWidth : $container[0].clientHeight;
                 var pdlHidden = viewerMosaicEnabled && viewerOpen &&
-                    rail.availableLength < (FULLSCREEN_MOSAIC_ARROW_LANE * 2 + 44);
+                    (rail.availableLength < (FULLSCREEN_MOSAIC_ARROW_LANE * 2 + 44) ||
+                        (crossSize > 0 && crossSize < VIEWER_MOSAIC_MIN_CROSS_SIZE));
                 $fullscreenMosaic.toggleClass('jzsa-mosaic-pdl-hidden', pdlHidden);
                 if (window.JZSALayoutInlineAdapter && window.JZSALayoutInlineAdapter.setExternalDegradation) {
                     window.JZSALayoutInlineAdapter.setExternalDegradation($container[0], $fullscreenMosaic[0], pdlHidden);
@@ -8695,6 +8797,9 @@
                 swiper.on('slideChangeTransitionEnd', inlineLayoutController.schedule);
                 swiper.on('resize', inlineLayoutController.schedule);
                 swiper.on('destroy', function() { inlineLayoutController.dispose(); });
+            }
+            if (inlineLayoutController) {
+                setupViewerPhotoLift($container, swiper, inlineLayoutController);
             }
 
             function updateAllInfoBoxes() {

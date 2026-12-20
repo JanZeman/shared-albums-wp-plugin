@@ -63,6 +63,28 @@ function fixture() {
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('inline progressive layout adapter', () => {
+    test('hides the slideshow progress bar only while it runs into a button', () => {
+        const host = document.createElement('div');
+        host.className = 'jzsa-album';
+        const close = document.createElement('button');
+        close.className = 'jzsa-lightbox-close';
+        const progress = document.createElement('div');
+        progress.className = 'swiper-slideshow-progress';
+        host.append(close, progress);
+        document.body.append(host);
+        setRect(close, { x: 94, y: 0, width: 55, height: 55 });
+        setRect(progress, { x: 90, y: 20, width: 39, height: 3 });
+
+        const restore = adapter.hideCollidingProgress(host);
+        expect(progress.style.getPropertyValue('visibility')).toBe('hidden');
+        restore();
+        expect(progress.style.getPropertyValue('visibility')).toBe('');
+
+        setRect(progress, { x: 40, y: 140, width: 39, height: 3 });
+        expect(adapter.hideCollidingProgress(host)).toBeNull();
+        expect(progress.style.getPropertyValue('visibility')).toBe('');
+    });
+
     test('shares the gallery warning with its viewer without either clearing the other', () => {
         const gallery = document.createElement('div');
         gallery.className = 'jzsa-album';

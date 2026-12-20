@@ -75,6 +75,57 @@ test('a fullscreen mosaic that cannot fit is hidden and warned to administrators
     await expect(page.locator(`#jzsa-layout-warning-${albumId}`)).toBeVisible();
 });
 
+for (const [width, hidden] of [[120, true], [200, false]] as const) {
+    test(`a side viewer mosaic is ${hidden ? 'hidden' : 'kept'} in a viewer ${width} px wide with room along the strip`, async ({ page }) => {
+        await loginAsAdmin(page);
+        await gotoFixture(page, '/?pagename=random-fixture');
+
+        const album = page.locator('.jzsa-album').nth(5);
+        await album.scrollIntoViewIfNeeded();
+        await expect(album).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+        expect(await album.getAttribute('data-fullscreen-mosaic-position')).toMatch(/^(left|right)$/);
+        await album.evaluate((element, w) => {
+            element.style.setProperty('width', w + 'px', 'important');
+            element.style.setProperty('height', '384px', 'important');
+        }, width);
+
+        await album.locator('.swiper-button-lightbox:not(.jzsa-gallery-thumb-fs-btn)')
+            .evaluate((button: HTMLElement) => button.click());
+
+        const viewer = page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
+        await expect(viewer).toBeVisible();
+        const size = await viewer.evaluate((element) => element.clientWidth);
+        expect(size).toBeLessThan(260);
+        const mosaic = viewer.locator('.jzsa-fullscreen-mosaic');
+        if (hidden) await expect(mosaic).toHaveClass(/jzsa-mosaic-pdl-hidden/);
+        else await expect(mosaic).not.toHaveClass(/jzsa-mosaic-pdl-hidden/);
+    });
+}
+
+test('the viewer bottom group sits right under a letterboxed photo on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 });
+    await gotoFixture(page, '/?pagename=random-fixture');
+    const album = page.locator('.jzsa-album').nth(5);
+    await album.scrollIntoViewIfNeeded();
+    await expect(album).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+    await album.locator('.swiper-button-lightbox:not(.jzsa-gallery-thumb-fs-btn)')
+        .evaluate((button: HTMLElement) => button.click());
+    const viewer = page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
+    await expect(viewer).toBeVisible();
+    await expect.poll(async () => viewer.evaluate((element) => {
+        const img = element.querySelector('.swiper-slide-active img') as HTMLImageElement | null;
+        const counter = element.querySelector(':scope > .swiper-pagination');
+        if (!img || !img.naturalWidth || !counter || getComputedStyle(counter).display === 'none') return 'not ready';
+        const box = img.getBoundingClientRect();
+        const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+        const height = img.naturalHeight * scale;
+        if (height > box.height - 60) return 'no letterbox';
+        const lift = parseFloat(element.style.getPropertyValue('--jzsa-fs-photo-lift')) || 0;
+        const counterTop = counter.getBoundingClientRect().top;
+        return lift > 0 && counterTop > box.top + height ? 'under photo' : `lift ${lift}, counter ${counterTop}`;
+    }), { timeout: 10_000 }).toBe('under photo');
+});
+
 test('the production engine accepts measured geometry from a real album', async ({ page }) => {
     await gotoFixture(page, '/?pagename=info-fixture');
     const album = page.locator('.jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)').nth(1);

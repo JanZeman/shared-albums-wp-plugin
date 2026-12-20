@@ -971,6 +971,32 @@
     }
 
     /** One controller per host; callers invalidate it when text or mode changes. */
+    /**
+     * The slideshow progress bar is a small extra under the counter. Where a
+     * small surface pushes it into a button (for example the lightbox close
+     * button), hide it; the play button still shows the slideshow state.
+     * Returns a function restoring it, or null when nothing was hidden.
+     */
+    function hideCollidingProgress(host) {
+        var progress = host.querySelector(':scope > .swiper-slideshow-progress');
+        if (!progress || !measurable(progress)) return null;
+        var bar = rect(progress);
+        var collides = Array.prototype.some.call(host.querySelectorAll(SLIDER_ACTION_SELECTOR), function (control) {
+            if (!measurable(control)) return false;
+            var other = rect(control);
+            return bar.x < other.x + other.width && other.x < bar.x + bar.width &&
+                bar.y < other.y + other.height && other.y < bar.y + bar.height;
+        });
+        if (!collides) return null;
+        var value = progress.style.getPropertyValue('visibility');
+        var priority = progress.style.getPropertyPriority('visibility');
+        progress.style.setProperty('visibility', 'hidden', 'important');
+        return function () {
+            if (value) progress.style.setProperty('visibility', value, priority);
+            else progress.style.removeProperty('visibility');
+        };
+    }
+
     function createController(host, engine, allowViewer) {
         var view = host.ownerDocument.defaultView;
         var restore = null;
@@ -1009,6 +1035,14 @@
                 if (!restore) setDegradationState(host, []);
             } else {
                 setDegradationState(host, []);
+            }
+            var restoreProgress = hideCollidingProgress(host);
+            if (restoreProgress) {
+                var restorePlan = restore;
+                restore = function (preserveWarningState) {
+                    restoreProgress();
+                    if (restorePlan) restorePlan(preserveWarningState);
+                };
             }
         }
         function schedule() {
@@ -1275,6 +1309,6 @@
     }
 
     return Object.freeze({ snapshot: snapshot, measureAtWidth: measureAtWidth, plan: plan, apply: apply,
-        setExternalDegradation: setExternalDegradation,
+        setExternalDegradation: setExternalDegradation, hideCollidingProgress: hideCollidingProgress,
         createController: createController, createTileController: createTileController });
 }));
