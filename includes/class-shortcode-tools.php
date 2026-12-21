@@ -1188,6 +1188,7 @@ class JZSA_Shortcode_Tools {
 			'order',
 			'start-at',
 			'show-videos',
+			'video-quality',
 
 			// Inline frame and source quality.
 			'width',

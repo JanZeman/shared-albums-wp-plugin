@@ -359,6 +359,11 @@ class OrchestratorConfigTest extends TestCase {
             )
         );
 
+        $this->assertSame( 'auto', $config['video-quality'] );
+        $this->assertSame( '1080p', $this->config( array( 'video-quality' => ' 1080P ' ) )['video-quality'] );
+        $this->assertSame( 'original', $this->config( array( 'video-quality' => 'original' ) )['video-quality'] );
+        $this->assertSame( 'auto', $this->config( array( 'video-quality' => '4k' ) )['video-quality'] );
+        $this->assertSame( array(), $this->config( array( 'video-quality' => '720p' ) )['unknown-attributes'] );
         $this->assertTrue( $config['gallery-video-inline'] );
         $this->assertFalse( $this->config( array( 'gallery-video-inline' => 'false' ) )['gallery-video-inline'] );
         $this->assertFalse( $config['viewer-video-autoplay'] );

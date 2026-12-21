@@ -1213,6 +1213,7 @@ class JZSA_Shared_Albums {
 
 			// Video support
 			'show-videos'            => $this->parse_bool( $atts, 'show-videos', true ),
+			'video-quality'          => $this->parse_video_quality( $atts ),
 
 			// Gallery mode (thumbnail layout)
 			'gallery-layout'         => $this->parse_gallery_layout( $atts ),
@@ -2246,6 +2247,24 @@ class JZSA_Shared_Albums {
 
 		// Default.
 		return '1';
+	}
+
+	/**
+	 * Parse the quality Google Photos videos play in.
+	 *
+	 * Parameter: video-quality="auto" (default: 720p, upgraded to 1080p while
+	 * playing when the connection keeps up), "720p", "1080p" or "original".
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string "auto", "720p", "1080p" or "original"
+	 */
+	private function parse_video_quality( $atts ) {
+		$quality = isset( $atts['video-quality'] ) ? strtolower( trim( (string) $atts['video-quality'] ) ) : '';
+		if ( in_array( $quality, array( '720p', '1080p', 'original' ), true ) ) {
+			return $quality;
+		}
+
+		return 'auto';
 	}
 
 	/**
