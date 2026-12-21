@@ -1089,6 +1089,11 @@ html.jzsa-lightbox-open body {
 .jzsa-album.jzsa-lightbox-active:not([data-lightbox-fullscreen="button"]) > .jzsa-lightbox-close {
     right: 0;
 }
+/* Carousel tile actions keep a container-level Fullscreen button in the Lightbox
+   so it can be exited. Move Close left for this carousel-only button pair. */
+.jzsa-album.jzsa-lightbox-active.jzsa-carousel-tile-fs-enabled > .jzsa-lightbox-close {
+    right: calc(var(--jzsa-controls-circle-size-fs, 55px) + 6px);
+}
 /* Hide the lightbox close button in native fullscreen. Esc (or the fullscreen
    button) exits back to the lightbox; no need for a separate close affordance. */
 .jzsa-album.jzsa-lightbox-active:fullscreen > .jzsa-lightbox-close,

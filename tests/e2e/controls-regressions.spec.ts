@@ -224,3 +224,24 @@ test('Classic remains outside the new focus, border and narrow-slider layout rul
     const download = await rect(album.locator('.swiper-button-download'));
     expect(top.top).toBeLessThan(download.bottom);
 });
+
+test('carousel Lightbox keeps Close beside its persistent Fullscreen control', async ({ page }) => {
+    for (const skin of ['classic', ...STYLES] as const) {
+        const album = await mountControls(page, skin, { viewer: 'lightbox' });
+        await album.evaluate((el) => {
+            el.dataset.mode = 'carousel';
+            el.classList.add('jzsa-carousel-tile-fs-enabled');
+            el.removeAttribute('data-lightbox-fullscreen');
+        });
+
+        const fullscreen = album.locator(':scope > .swiper-button-fullscreen');
+        const close = album.locator(':scope > .jzsa-lightbox-close');
+        await expect(fullscreen).toHaveCSS('display', 'flex');
+        const fullscreenRect = await rect(fullscreen);
+        const closeRect = await rect(close);
+        expect(
+            fullscreenRect.left - closeRect.right,
+            `${skin}: Close must sit left of the persistent carousel Fullscreen control`
+        ).toBeGreaterThanOrEqual(5);
+    }
+});
