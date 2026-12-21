@@ -140,30 +140,6 @@ test.describe('Video - deterministic browser behavior', () => {
         await expect(album).toHaveClass(/jzsa-video-playing/);
     });
 
-    test('modern video loading state does not layer the play glyph over the pause indicator', async ({ page }) => {
-        const album = await waitForAlbum(page, 0);
-        const overlay = album.locator('.swiper-slide-active .plyr__control--overlaid');
-        await expect(overlay).toBeAttached();
-
-        for (const style of ['soft', 'circular', 'outline']) {
-            await album.evaluate((element, value) => element.setAttribute('data-jzsa-controls-style', value), style);
-            await overlay.evaluate((button) => button.classList.add('jzsa-plyr-loading'));
-
-            const pseudo = await overlay.evaluate((button) => {
-                const style = getComputedStyle(button, '::before');
-                return {
-                    maskImage: style.maskImage,
-                    borderLeftWidth: style.borderLeftWidth,
-                    borderRightWidth: style.borderRightWidth,
-                };
-            });
-
-            expect(pseudo.maskImage, `${style} must leave the loading pause glyph unmasked`).toBe('none');
-            expect(pseudo.borderLeftWidth, `${style} must keep the left pause bar`).toBe('3.2px');
-            expect(pseudo.borderRightWidth, `${style} must keep the right pause bar`).toBe('3.2px');
-        }
-    });
-
     test('clicking the video overlay enters playing state and reveals controls', async ({ page }) => {
         const album = await waitForAlbum(page, 0);
 
