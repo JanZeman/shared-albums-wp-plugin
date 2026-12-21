@@ -5,7 +5,7 @@
 [![PHP Version](https://img.shields.io/badge/php-7.0%2B-blue.svg)](https://wordpress.org/plugins/janzeman-shared-albums-for-google-photos/)
 [![License](https://img.shields.io/badge/license-GPL--2.0%2B-blue.svg)](LICENSE)
 
-![Shared Albums banner](screenshots/banner-1544x500.jpg)
+![Shared Albums banner](screenshots/wp-org-banner-1544x500.jpg)
 
 Embed shared Google Photos and Apple iCloud albums in WordPress. Update your album, not your website.
 
