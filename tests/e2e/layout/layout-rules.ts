@@ -13,6 +13,7 @@ import { execFileSync } from 'child_process';
  * - ARROWS-GAP: an arrow keeps at least 6 px from a button above or below it.
  * - CENTER: centered text is centered, except in the row of the top buttons.
  * - ONE-LINE: text is one line high when its one line fits its box.
+ * - HIDDEN-WITH-ROOM (video tests): text the layout hid must not leave a free spot of its size.
  * - MIN-WIDTH: visible text is at least about three characters wide.
  * - COMPACT: the open and download buttons stay side by side as the
  *   authored CSS places them (Classic glyphs at most 46 px apart center to
@@ -51,8 +52,8 @@ const ITEM_SELECTOR = [
 ].join(', ');
 
 /** Check every layout rule on one surface; returns the broken rules. */
-export async function layoutViolations(surface: Locator, options: { viewer?: boolean } = {}): Promise<LayoutViolation[]> {
-    return surface.evaluate((root, { selector, viewer }) => {
+export async function layoutViolations(surface: Locator, options: { viewer?: boolean; hiddenNeedsNoRoom?: boolean } = {}): Promise<LayoutViolation[]> {
+    return surface.evaluate((root, { selector, viewer, hiddenNeedsNoRoom }) => {
         const violations: { rule: string; detail: string }[] = [];
         const rootRect = root.getBoundingClientRect();
         if (rootRect.width < 1 || rootRect.height < 1) return violations;
@@ -67,7 +68,12 @@ export async function layoutViolations(surface: Locator, options: { viewer?: boo
         root.querySelectorAll(selector).forEach((node) => {
             const el = node as HTMLElement;
             const style = getComputedStyle(el);
-            if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) < 0.05) return;
+            if (style.display === 'none' || style.visibility === 'hidden') return;
+            // Controls that only appear on hover still count. The counter and play button
+            // that fade out while a video plays are gone, not merely waiting for the pointer.
+            if (parseFloat(style.opacity) < 0.05 && (el.classList.contains('plyr__control--overlaid') ||
+                (root.classList.contains('jzsa-video-playing') &&
+                    (el.classList.contains('swiper-pagination') || el.classList.contains('swiper-button-play-pause'))))) return;
             const r = el.getBoundingClientRect();
             if (r.width < 0.5 || r.height < 0.5) return;
             const cls = Array.from(el.classList);
@@ -189,8 +195,31 @@ export async function layoutViolations(surface: Locator, options: { viewer?: boo
                 violations.push({ rule: 'MIN-WIDTH', detail: `${item.name} is only ${Math.round(item.r.width)} px wide` });
             }
         }
+        // Small surfaces hide their least important items by size (progressive degradation), so only larger ones are held to this.
+        if (hiddenNeedsNoRoom && rootRect.width >= 200 && rootRect.height >= 200) {
+            // HIDDEN-WITH-ROOM: text the layout hid must not leave a free spot of
+            // its size anywhere in the surface (hiding is for lack of room only).
+            root.querySelectorAll('.jzsa-info-box, .swiper-pagination').forEach((node) => {
+                const el = node as HTMLElement;
+                if (el.style.display !== 'none' || el.style.getPropertyPriority('display') !== 'important') return;
+                const slide = el.closest('.swiper-slide');
+                if (slide && slide !== root) return;
+                const width = 60, height = 28;
+                const cx = rootRect.left + rootRect.width / 2;
+                for (let y = rootRect.top; y + height <= rootRect.bottom + 0.5; y += 4) {
+                    const spot = { left: cx - width / 2, right: cx + width / 2, top: y, bottom: y + height };
+                    if (spot.left < rootRect.left || spot.right > rootRect.right) break;
+                    const blocked = items.some((other) => other.r.left < spot.right && spot.left < other.r.right &&
+                        other.r.top < spot.bottom + 4 && spot.top < other.r.bottom + 4);
+                    if (!blocked) {
+                        violations.push({ rule: 'HIDDEN-WITH-ROOM', detail: `${(el.textContent || '').trim().slice(0, 20) || 'text'} was hidden although ${width}x${height} px is free at ${Math.round(y - rootRect.top)} px from the top` });
+                        break;
+                    }
+                }
+            });
+        }
         return violations;
-    }, { selector: ITEM_SELECTOR, viewer: !!options.viewer });
+    }, { selector: ITEM_SELECTOR, viewer: !!options.viewer, hiddenNeedsNoRoom: !!options.hiddenNeedsNoRoom });
 }
 
 /** Wait until an album has loaded its first photo and its layout settled. */

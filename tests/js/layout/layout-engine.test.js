@@ -390,3 +390,21 @@ describe('measured information box layout', () => {
         }
     });
 });
+
+describe('rule: bottom text moves up above an obstacle, top text only moves down', () => {
+    const stage = { x: 0, y: 0, width: 233, height: 580 };
+    const bar = { x: 0, y: 503, width: 233, height: 78 };
+    const text = { id: 'box-0', kind: 'info', priority: 1, anchor: 'center', y: 545, order: 0, minWidth: 20, wrap: false,
+        allowVerticalShift: true, measurement: { state: 'known', width: 55, height: 26 } };
+
+    test('a counter at the bottom is placed above the control bar of a video', () => {
+        const result = computeLayout({ stage, visibleRect: stage, obstacles: [bar], items: [Object.assign({ shiftUp: true }, text)], gap: 6 });
+        expect(result.status).toBe('ok');
+        expect(result.placements[0].rect.y).toBe(471);
+    });
+
+    test('text that may only move down is not shown when the bar blocks its row', () => {
+        const result = computeLayout({ stage, visibleRect: stage, obstacles: [bar], items: [text], gap: 6 });
+        expect(result.status).not.toBe('ok');
+    });
+});

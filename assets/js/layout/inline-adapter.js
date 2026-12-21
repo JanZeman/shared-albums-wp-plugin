@@ -24,7 +24,7 @@
         ':scope > .jzsa-gallery-thumb-download-btn, :scope > .jzsa-carousel-slide-overlay-btn';
 
     /** Keep one admin-only warning in sync with all currently degraded surfaces. */
-    function setDegradationState(host, hidden, surface) {
+    function setDegradationState(host, hidden, surface, labels) {
         if (!host) return;
         var album = host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album');
         if (!album || !album.id) return;
@@ -38,20 +38,105 @@
 
         var surfaces = degradedSurfaces.get(notice);
         if (!surfaces) {
-            surfaces = new Set();
+            surfaces = new Map();
             degradedSurfaces.set(notice, surfaces);
         }
         var key = surface || host;
-        if (hidden && hidden.length) surfaces.add(key);
+        if (hidden && hidden.length) surfaces.set(key, { where: surfaceName(key), labels: labels || [] });
         else surfaces.delete(key);
 
         notice.hidden = surfaces.size === 0;
+        writeDegradationDetails(notice, surfaces);
+    }
+
+    /** Where a surface is: its photo number, the viewer, or nowhere in particular. */
+    function surfaceName(element) {
+        if (!element || !element.closest) return '';
+        var slide = element.closest('.swiper-slide');
+        if (slide && slide.parentElement) {
+            var attribute = slide.getAttribute('data-swiper-slide-index');
+            var index = attribute !== null ? parseInt(attribute, 10) : Array.prototype.indexOf.call(slide.parentElement.children, slide);
+            return Number.isFinite(index) && index >= 0 ? 'photo ' + (index + 1) : '';
+        }
+        var tile = element.closest('.jzsa-gallery-item');
+        if (tile && tile.parentElement) return 'tile ' + (Array.prototype.indexOf.call(tile.parentElement.children, tile) + 1);
+        if (element.classList && (element.classList.contains('jzsa-lightbox-active') || /-slideshow$/.test(element.id || ''))) return 'viewer';
+        return '';
+    }
+
+    /** Say exactly what is hidden or reduced, and where, in the admin warning. */
+    function writeDegradationDetails(notice, surfaces) {
+        var paragraph = notice.querySelector('p');
+        if (!paragraph) return;
+        var details = notice.querySelector('.jzsa-layout-warning-details');
+        if (!details) {
+            details = notice.ownerDocument.createElement('span');
+            details.className = 'jzsa-layout-warning-details';
+            details.style.display = 'block';
+            details.style.marginTop = '6px';
+            paragraph.appendChild(details);
+        }
+        var byLabel = {};
+        var order = [];
+        surfaces.forEach(function (entry) {
+            entry.labels.forEach(function (label) {
+                if (!byLabel[label]) { byLabel[label] = []; order.push(label); }
+                if (entry.where && byLabel[label].indexOf(entry.where) < 0) byLabel[label].push(entry.where);
+            });
+        });
+        var lines = order.map(function (label) {
+            var places = byLabel[label];
+            var shown = places.slice(0, 3).join(', ') + (places.length > 3 ? ' and ' + (places.length - 3) + ' more' : '');
+            return label + (places.length ? ' (' + shown + ')' : '');
+        });
+        details.textContent = lines.length ? 'Affected: ' + lines.join('; ') + '.' : '';
+    }
+
+    var ACTION_NAMES = {
+        'swiper-button-prev': 'previous arrow', 'swiper-button-next': 'next arrow', 'swiper-button-fullscreen': 'fullscreen button',
+        'swiper-button-lightbox': 'viewer button', 'swiper-button-external-link': 'open button',
+        'swiper-button-download': 'download button', 'swiper-button-play-pause': 'play/pause button',
+        'jzsa-lightbox-close': 'close button', 'jzsa-gallery-thumb-fs-btn': 'viewer button',
+        'jzsa-gallery-thumb-link-btn': 'open button', 'jzsa-gallery-thumb-download-btn': 'download button',
+        'jzsa-carousel-slide-overlay-btn': 'viewer button'
+    };
+    var STEP_NAMES = {
+        'reduce-spacing': 'spacing', 'reduce-font-size': 'text size',
+        'compact-information': 'information spacing', 'single-line-information': 'text shortened to one line',
+        'image-only': 'everything except the photo is hidden'
+    };
+
+    /** Name a hidden control or text box for the warning. */
+    function describeElement(element) {
+        if (!element) return null;
+        for (var name in ACTION_NAMES) {
+            if (element.classList.contains(name)) return 'Hidden: ' + ACTION_NAMES[name];
+        }
+        if (element.classList.contains('swiper-pagination')) return 'Hidden: counter';
+        var text = (element.textContent || '').replace(/\s+/g, ' ').trim();
+        if (text.length > 28) text = text.slice(0, 27) + '...';
+        return 'Hidden: text' + (text ? ' "' + text + '"' : '');
+    }
+
+    /** Warning labels for a plan: hidden items by name, reductions in words. */
+    function describeDegradation(hiddenElements, steps) {
+        var labels = [];
+        hiddenElements.forEach(function (element) {
+            var label = describeElement(element);
+            if (label && labels.indexOf(label) < 0) labels.push(label);
+        });
+        (steps || []).forEach(function (step) {
+            var key = String(step).replace(/-\d+$/, '');
+            var text = STEP_NAMES[key];
+            if (text && labels.indexOf('Reduced: ' + text) < 0) labels.push('Reduced: ' + text);
+        });
+        return labels;
     }
 
     /** Track a non-control layout degradation (for example, a mosaic hidden to preserve the album). */
     function setExternalDegradation(album, surface, active) {
         if (!album || !surface) return;
-        setDegradationState(album, active ? ['layout'] : [], surface);
+        setDegradationState(album, active ? ['layout'] : [], surface, active ? ['Hidden: mosaic thumbnails'] : []);
     }
 
     function rect(element) {
@@ -397,6 +482,9 @@
                 item.alternativeY = obstacles.map(function (obstacle) { return obstacle.y + obstacle.height + 6; })
                     .filter(function (y) { return y > r.y && y + r.height <= stage.y + stage.height; })
                     .sort(function (a, b) { return a - b; }).slice(0, 8);
+            } else {
+                // Bottom text may move up above an obstacle, such as the control bar of a playing video.
+                item.shiftUp = true;
             }
             items.push(item);
         });
@@ -929,7 +1017,8 @@
         if (mismatch) { restore(); return null; }
         var warningReasons = Array.isArray(result.hidden) ? result.hidden.slice() : [];
         if (Array.isArray(result.degraded)) warningReasons = warningReasons.concat(result.degraded);
-        setDegradationState(host, warningReasons);
+        var hiddenElements = entries.filter(function (entry) { return entry.hidden; }).map(function (entry) { return entry.box; });
+        setDegradationState(host, warningReasons, undefined, describeDegradation(hiddenElements, result.degraded));
         return function (preserveWarningState) {
             restore();
             if (false !== preserveWarningState) setDegradationState(host, []);

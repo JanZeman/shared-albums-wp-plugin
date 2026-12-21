@@ -307,7 +307,7 @@ foreach ( array( 'classic', 'outline', 'circular' ) as $jzsa_layout_style ) {
 			)
 		);
 	}
-	foreach ( array( array( 360, 160 ), array( 760, 220 ) ) as $jzsa_layout_size ) {
+	foreach ( array( array( 360, 160 ), array( 760, 220 ), array( 740, 580 ) ) as $jzsa_layout_size ) {
 		$jzsa_layout_video_tiles[] = jzsa_layout_case(
 			'carousel-' . $jzsa_layout_style . '-' . $jzsa_layout_size[0] . 'x' . $jzsa_layout_size[1],
 			jzsa_layout_shortcode(

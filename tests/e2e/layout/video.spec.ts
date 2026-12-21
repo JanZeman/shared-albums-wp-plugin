@@ -42,19 +42,19 @@ async function checkVideoStates(page: Page, album: Locator, caseId: string, wher
     }
     const slide = album.locator('.swiper-slide-active.jzsa-slide-video');
     await reveal(page, album);
-    problems.push(...describe(caseId, `${where} video at rest`, await layoutViolations(album, { viewer })));
+    problems.push(...describe(caseId, `${where} video at rest`, await layoutViolations(album, { viewer, hiddenNeedsNoRoom: true })));
 
     await slide.locator('.plyr__control--overlaid').evaluate((element: HTMLElement) => element.click());
     await expect(album).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
     await reveal(page, album);
     await album.evaluate(() => new Promise((resolve) => setTimeout(resolve, 500)));
-    problems.push(...describe(caseId, `${where} video playing`, await layoutViolations(album, { viewer })));
+    problems.push(...describe(caseId, `${where} video playing`, await layoutViolations(album, { viewer, hiddenNeedsNoRoom: true })));
 
     // The control bar's own play button pauses the video again.
     await slide.locator('.plyr__controls [data-plyr="play"]').first().evaluate((element: HTMLElement) => element.click());
     await album.evaluate(() => new Promise((resolve) => setTimeout(resolve, 700)));
     await reveal(page, album);
-    problems.push(...describe(caseId, `${where} video paused`, await layoutViolations(album, { viewer })));
+    problems.push(...describe(caseId, `${where} video paused`, await layoutViolations(album, { viewer, hiddenNeedsNoRoom: true })));
 }
 
 async function closeViewer(page: Page): Promise<void> {
@@ -129,20 +129,25 @@ test('video tiles and carousel slides keep the layout rules', async ({ page }) =
         const mode = await album.getAttribute('data-mode');
         const surfaces = mode === 'gallery'
             ? album.locator('.jzsa-gallery-item-video')
-            : album.locator('.swiper-slide-visible.jzsa-slide-video');
-        const count = Math.min(await surfaces.count(), 3);
-        for (let n = 0; n < count; n++) {
+            : album.locator('.swiper-slide.jzsa-slide-video');
+        const albumBox = await album.boundingBox();
+        let played = 0;
+        for (let n = 0; n < await surfaces.count() && played < 3; n++) {
             const surface = surfaces.nth(n);
+            // Only the slides that can be seen in the carousel.
+            const box = await surface.boundingBox();
+            if (mode !== 'gallery' && (!box || !albumBox || box.x + box.width <= albumBox.x + 1 || box.x >= albumBox.x + albumBox.width - 1)) continue;
+            played++;
             await surface.scrollIntoViewIfNeeded();
             await surface.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
             await reveal(page, surface);
-            problems.push(...describe(caseId, `video ${n + 1} at rest`, await layoutViolations(surface)));
+            problems.push(...describe(caseId, `video ${n + 1} at rest`, await layoutViolations(surface, { hiddenNeedsNoRoom: true })));
             const overlay = surface.locator('.plyr__control--overlaid').first();
             if (!(await overlay.count())) continue;
             await overlay.evaluate((element: HTMLElement) => element.click());
             await surface.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1200)));
             await reveal(page, surface);
-            problems.push(...describe(caseId, `video ${n + 1} playing`, await layoutViolations(surface)));
+            problems.push(...describe(caseId, `video ${n + 1} playing`, await layoutViolations(surface, { hiddenNeedsNoRoom: true })));
             videosChecked++;
             await page.keyboard.press('Escape');
         }

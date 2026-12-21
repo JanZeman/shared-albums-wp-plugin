@@ -87,6 +87,9 @@
             var box = ordered[index];
             var size = box.measurement;
             var minimumY = box.y;
+            // Text at the bottom moves up away from the bottom edge when
+            // something blocks its row; top text only moves down.
+            if (box.shiftUp) minimumY = stage.y;
             if (box.after !== undefined) {
                 var previous = placements.find(function (placement) { return placement.id === box.after; });
                 var below = previous.rect.y + previous.rect.height + input.gap;
