@@ -1,24 +1,34 @@
 import { describe, test, expect } from 'vitest';
 import { loadHelpers } from '../helpers/loadFromSwiperInit.js';
 
-// Google videos play from Google's web renditions (720p, then 1080p, then 360p) and
-// fall back to the original "=dv" file only when none of them loads.
+// Google videos play from Google's web renditions (video-quality picks the first one)
+// and fall back along GOOGLE_VIDEO_ORDER when a rendition does not load.
 const BASE = 'https://lh3.googleusercontent.com/pw/AP1GczABC_def-123';
-const GOOGLE_VIDEO_RENDITIONS = ['m22', 'm37', 'm18', 'dv'];
+const GOOGLE_VIDEO_ORDER = {
+    'auto': ['m22', 'm37', 'm18', 'dv'],
+    '720p': ['m22', 'm37', 'm18', 'dv'],
+    '1080p': ['m37', 'm22', 'm18', 'dv'],
+    'original': ['dv']
+};
 const GOOGLE_VIDEO_URL_PATTERN = /^(https:\/\/lh\d*\.googleusercontent\.com\/[^=?#]+)=(m\d+|dv)$/;
 
 function urlHelpers() {
     return loadHelpers(
-        ['parseGoogleVideoUrl', 'videoPlaybackUrl', 'nextVideoPlaybackUrl', 'originalVideoUrl'],
-        { GOOGLE_VIDEO_RENDITIONS, GOOGLE_VIDEO_URL_PATTERN }
+        ['parseGoogleVideoUrl', 'googleVideoOrder', 'videoPlaybackUrl', 'nextVideoPlaybackUrl', 'originalVideoUrl'],
+        { GOOGLE_VIDEO_ORDER, GOOGLE_VIDEO_URL_PATTERN }
     );
 }
 
 describe('Google video renditions', () => {
-    test('plays the 720p rendition instead of the original', () => {
+    test('plays the first rendition of video-quality instead of the original', () => {
         const { videoPlaybackUrl } = urlHelpers();
 
         expect(videoPlaybackUrl(BASE + '=dv')).toBe(BASE + '=m22');
+        expect(videoPlaybackUrl(BASE + '=dv', 'auto')).toBe(BASE + '=m22');
+        expect(videoPlaybackUrl(BASE + '=dv', '720p')).toBe(BASE + '=m22');
+        expect(videoPlaybackUrl(BASE + '=dv', '1080p')).toBe(BASE + '=m37');
+        expect(videoPlaybackUrl(BASE + '=dv', 'original')).toBe(BASE + '=dv');
+        expect(videoPlaybackUrl(BASE + '=dv', 'nonsense')).toBe(BASE + '=m22');
     });
 
     test('leaves iCloud and other video URLs alone', () => {
@@ -27,19 +37,27 @@ describe('Google video renditions', () => {
         const stable = 'https://example.com/?jzsa_media=1&r=VidMed';
 
         for (const url of [icloud, stable, '']) {
-            expect(videoPlaybackUrl(url)).toBe(url);
-            expect(nextVideoPlaybackUrl(url)).toBe('');
+            expect(videoPlaybackUrl(url, '1080p')).toBe(url);
+            expect(nextVideoPlaybackUrl(url, 'auto')).toBe('');
             expect(originalVideoUrl(url)).toBe(url);
         }
     });
 
-    test('tries 1080p, then 360p, then the original after a failure', () => {
+    test('auto tries 1080p, then 360p, then the original after a failure', () => {
         const { nextVideoPlaybackUrl } = urlHelpers();
 
-        expect(nextVideoPlaybackUrl(BASE + '=m22')).toBe(BASE + '=m37');
-        expect(nextVideoPlaybackUrl(BASE + '=m37')).toBe(BASE + '=m18');
-        expect(nextVideoPlaybackUrl(BASE + '=m18')).toBe(BASE + '=dv');
-        expect(nextVideoPlaybackUrl(BASE + '=dv')).toBe('');
+        expect(nextVideoPlaybackUrl(BASE + '=m22', 'auto')).toBe(BASE + '=m37');
+        expect(nextVideoPlaybackUrl(BASE + '=m37', 'auto')).toBe(BASE + '=m18');
+        expect(nextVideoPlaybackUrl(BASE + '=m18', 'auto')).toBe(BASE + '=dv');
+        expect(nextVideoPlaybackUrl(BASE + '=dv', 'auto')).toBe('');
+    });
+
+    test('1080p falls back to 720p first; the original has no fallback', () => {
+        const { nextVideoPlaybackUrl } = urlHelpers();
+
+        expect(nextVideoPlaybackUrl(BASE + '=m37', '1080p')).toBe(BASE + '=m22');
+        expect(nextVideoPlaybackUrl(BASE + '=m22', '1080p')).toBe(BASE + '=m18');
+        expect(nextVideoPlaybackUrl(BASE + '=dv', 'original')).toBe('');
     });
 
     test('downloads the original whichever rendition plays', () => {
@@ -65,84 +83,106 @@ describe('referrer-free rendition loading', () => {
             createElement: () => ({}),
         };
         const timers = [];
-        const setTimeout = (fn) => timers.push(fn);
         const scope = {
-            GOOGLE_VIDEO_RENDITIONS,
-            GOOGLE_VIDEO_URL_PATTERN,
-            referrerFreeLoads: 0,
+            referrerFreeHolds: 0,
             referrerMeta: null,
             pageReferrerPolicy: '',
             document,
-            setTimeout,
+            setTimeout: (fn) => { timers.push(fn); return timers.length; },
+            clearTimeout: () => {},
         };
-        const helpers = loadHelpers(['parseGoogleVideoUrl', 'setReferrerFree', 'loadVideoWithoutReferrer'], scope);
+        const helpers = loadHelpers(['setReferrerFree', 'holdReferrerFree'], scope);
         return { ...helpers, head, timers };
     }
 
-    function video(src, readyState = 0) {
+    function video() {
         const listeners = {};
         return {
-            readyState,
-            getAttribute: () => src,
-            addEventListener(type, fn) { listeners[type] = fn; },
-            removeEventListener(type) { delete listeners[type]; },
-            fire(type) { if (listeners[type]) { listeners[type](); } },
+            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+            removeEventListener(type, fn) { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); },
+            fire(type) { (listeners[type] || []).slice().forEach((fn) => fn()); },
         };
     }
 
-    test('sends no Referer while a rendition starts, then restores the browser default', () => {
-        const { loadVideoWithoutReferrer, head } = setup('');
-        const el = video(BASE + '=m22');
+    const policy = (head) => head.children[0] && head.children[0].content;
 
-        loadVideoWithoutReferrer(el, false);
+    test('sends no cross-site Referer while a rendition plays, then restores the browser default', () => {
+        const { holdReferrerFree, head } = setup('');
+        const el = video();
+
+        holdReferrerFree(el, ['pause', 'ended', 'error'], 0);
         expect(head.children).toHaveLength(1);
         expect(head.children[0].name).toBe('referrer');
-        expect(head.children[0].content).toBe('no-referrer');
+        expect(policy(head)).toBe('same-origin');
 
-        el.fire('loadedmetadata');
-        expect(head.children[0].content).toBe('strict-origin-when-cross-origin');
+        el.fire('pause');
+        expect(policy(head)).toBe('strict-origin-when-cross-origin');
     });
 
-    test('restores the page policy of its own referrer meta tag', () => {
-        const { loadVideoWithoutReferrer, head } = setup('same-origin');
-        const el = video(BASE + '=m37');
+    test('restores the policy the page set in its own referrer meta tag', () => {
+        const { holdReferrerFree, head } = setup('no-referrer-when-downgrade');
+        const el = video();
 
-        loadVideoWithoutReferrer(el, true);
+        holdReferrerFree(el, ['seeked', 'error'], 10000);
         el.fire('error');
 
-        expect(head.children[0].content).toBe('same-origin');
+        expect(policy(head)).toBe('no-referrer-when-downgrade');
     });
 
-    test('keeps no-referrer until the last starting rendition has loaded', () => {
-        const { loadVideoWithoutReferrer, head } = setup('');
-        const first = video(BASE + '=m22');
-        const second = video(BASE + '=m22');
+    test('keeps the policy until the last hold is released', () => {
+        const { holdReferrerFree, head } = setup('');
+        const playing = video();
+        const seeking = video();
 
-        loadVideoWithoutReferrer(first, false);
-        loadVideoWithoutReferrer(second, false);
-        first.fire('loadedmetadata');
-        expect(head.children[0].content).toBe('no-referrer');
+        holdReferrerFree(playing, ['pause'], 0);
+        holdReferrerFree(seeking, ['seeked'], 10000);
+        seeking.fire('seeked');
+        expect(policy(head)).toBe('same-origin');
 
-        second.fire('loadedmetadata');
-        expect(head.children[0].content).toBe('strict-origin-when-cross-origin');
+        playing.fire('pause');
+        expect(policy(head)).toBe('strict-origin-when-cross-origin');
     });
 
-    test('restores after a timeout when the video never reports back', () => {
-        const { loadVideoWithoutReferrer, head, timers } = setup('');
+    test('releases a hold only once, and after its timeout', () => {
+        const { holdReferrerFree, head, timers } = setup('');
+        const el = video();
 
-        loadVideoWithoutReferrer(video(BASE + '=m22'), false);
+        const release = holdReferrerFree(el, ['loadedmetadata'], 10000);
         timers.forEach((fn) => fn());
+        expect(policy(head)).toBe('strict-origin-when-cross-origin');
 
-        expect(head.children[0].content).toBe('strict-origin-when-cross-origin');
+        holdReferrerFree(video(), ['pause'], 0);
+        release();
+        el.fire('loadedmetadata');
+        expect(policy(head)).toBe('same-origin');
+    });
+});
+
+describe('quality upgrade measurements', () => {
+    const { bufferedAhead, videoUpscale } = loadHelpers(['bufferedAhead', 'videoUpscale']);
+
+    function ranges(list) {
+        return { length: list.length, start: (i) => list[i][0], end: (i) => list[i][1] };
+    }
+
+    test('counts only the loaded range that holds the current position', () => {
+        expect(bufferedAhead({ currentTime: 5, buffered: ranges([[0, 12], [20, 30]]) })).toBe(7);
+        expect(bufferedAhead({ currentTime: 15, buffered: ranges([[0, 12], [20, 30]]) })).toBe(0);
+        expect(bufferedAhead({ currentTime: 0, buffered: ranges([]) })).toBe(0);
     });
 
-    test('does nothing for the original, for other sources and for a loaded video', () => {
-        const { loadVideoWithoutReferrer, head } = setup('');
+    test('measures how much 720p is enlarged on screen', () => {
+        const landscape = { videoWidth: 1280, videoHeight: 720, clientWidth: 1000, clientHeight: 560 };
 
-        loadVideoWithoutReferrer(video(BASE + '=dv'), false);
-        loadVideoWithoutReferrer(video('https://cvws.icloud-content.com/v.mp4'), true);
-        loadVideoWithoutReferrer(video(BASE + '=m22', 1), false);
+        expect(videoUpscale(landscape, 'contain', 1)).toBeCloseTo(0.778, 2);
+        expect(videoUpscale(landscape, 'contain', 2)).toBeCloseTo(1.556, 2);
 
-        expect(head.children).toHaveLength(0);
+        const portraitInWideBox = { videoWidth: 720, videoHeight: 1280, clientWidth: 1000, clientHeight: 560 };
+        expect(videoUpscale(portraitInWideBox, 'contain', 1)).toBeCloseTo(0.4375, 3);
+        expect(videoUpscale(portraitInWideBox, 'cover', 1)).toBeCloseTo(1.389, 2);
+    });
+
+    test('reports nothing before the video size is known', () => {
+        expect(videoUpscale({ videoWidth: 0, videoHeight: 0, clientWidth: 100, clientHeight: 100 }, 'contain', 2)).toBe(0);
     });
 });

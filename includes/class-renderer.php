@@ -1390,6 +1390,10 @@ class JZSA_Renderer {
 			$attrs[] = sprintf( 'data-order="%s"', esc_attr( $config['order'] ) );
 		}
 
+		if ( isset( $config['video-quality'] ) && in_array( $config['video-quality'], array( '720p', '1080p', 'original' ), true ) ) {
+			$attrs[] = sprintf( 'data-video-quality="%s"', esc_attr( $config['video-quality'] ) );
+		}
+
 		if ( isset( $config['fullscreen-slideshow-delay'] ) ) {
 			$attrs[] = sprintf( 'data-fullscreen-slideshow-delay="%s"', esc_attr( $config['fullscreen-slideshow-delay'] ) );
 		}
@@ -1600,6 +1604,10 @@ class JZSA_Renderer {
 
 		if ( isset( $config['order'] ) && in_array( $config['order'], array( 'shuffle', 'oldest', 'newest' ), true ) ) {
 			$attrs[] = sprintf( 'data-order="%s"', esc_attr( $config['order'] ) );
+		}
+
+		if ( isset( $config['video-quality'] ) && in_array( $config['video-quality'], array( '720p', '1080p', 'original' ), true ) ) {
+			$attrs[] = sprintf( 'data-video-quality="%s"', esc_attr( $config['video-quality'] ) );
 		}
 
 		if ( ! empty( $config['album-url'] ) ) {

@@ -610,7 +610,7 @@ var JZSA_KNOWN_PARAMS = [
 	'show-download-button', 'show-link-button', 'show-navigation', 'show-videos',
 	'slideshow', 'slideshow-autoresume', 'slideshow-delay', 'source-height',
 	'source-width', 'start-at', 'video-controls-autohide', 'video-controls-color',
-	'width'
+	'video-quality', 'width'
 ];
 
 /**
@@ -883,6 +883,7 @@ var JZSA_VALUE_RULES = ( function () {
 	add( [ 'mode' ], { type: 'enum', values: [ 'gallery', 'slider', 'carousel' ] } );
 	add( [ 'controls-style' ], { type: 'enum', values: [ 'classic', 'soft', 'circular', 'outline' ] } );
 	add( [ 'order' ], { type: 'enum', values: [ 'album', 'shuffle', 'oldest', 'newest' ], accept: [ 'shuffled' ] } );
+	add( [ 'video-quality' ], { type: 'enum', values: [ 'auto', '720p', '1080p', 'original' ] } );
 	add( [ 'image-fit', 'fullscreen-image-fit', 'lightbox-image-fit', 'viewer-image-fit' ],
 		{ type: 'enum', values: [ 'cover', 'contain' ] } );
 	add( [ 'gallery-layout' ], { type: 'enum', values: [ 'grid', 'justified' ] } );

@@ -493,6 +493,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<td>true</td>
 							</tr>
 							<tr>
+								<td><code>video-quality</code></td>
+								<td><?php esc_html_e( 'Quality Google Photos videos play in. "auto" starts in 720p, so a video starts quickly on any connection, and switches to 1080p while playing when the connection keeps up and the player is big enough. "720p" and "1080p" stay at that quality. "original" plays the uploaded file, which can be very large and must load completely before it starts; some browsers cannot play every original (8K or HEVC, for example). Videos missing a quality play in the next available one. Downloads always give the original. iCloud videos are not affected.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td><code>auto</code>, <code>720p</code>, <code>1080p</code>, <code>original</code></td>
+								<td>auto</td>
+							</tr>
+							<tr>
 								<td><code>video-controls-autohide</code></td>
 									<td><?php esc_html_e( 'Auto-hide the video control bar after a few seconds of inactivity in inline mode: "true" or "false". When enabled, controls reappear on hover or tap. Use viewer-video-controls-autohide for Lightbox and Fullscreen, then use mode-specific overrides only when one viewer mode needs different behavior.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 								<td><code>true</code>, <code>false</code></td>

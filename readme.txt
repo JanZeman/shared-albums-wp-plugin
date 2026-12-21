@@ -162,12 +162,14 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.1.0 =
+* New: `video-quality` for Google Photos videos. "auto" (default) starts in 720p and switches to 1080p while playing when the connection and player size allow it; "720p", "1080p" and "original" stay at that quality.
 * New: Choose from four control styles - Classic, Soft, Circular, and Outline. Set a site-wide default in Settings or override it per gallery with `controls-style`. New installations start with Outline; existing installations keep Classic unless changed.
 * Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
 * Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
 * Changed: The lightbox backdrop is darker (95% black instead of 85%), and on phones the lightbox keeps a narrow black margin instead of a grey frame. Set lightbox-backdrop-color="rgba(0,0,0,0.85)" for the old color.
 * Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
-* Fixed: Google Photos videos start on the first click: they now play in 720p (or 1080p, 360p, or the original when 720p is missing) instead of the original file, which can be hundreds of MB. Downloads still give the original.
+* Fixed: Google Photos videos start on the first click: they play from Google's web versions instead of the original file, which can be hundreds of MB, and the next video starts loading while one plays. Downloads still give the original.
+* Fixed: A large video no longer starts its download over every few seconds while it is still loading.
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
 * Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.
 * Fixed: After clicking through photos in the lightbox or fullscreen, the slideshow countdown ring no longer stays on screen while the slideshow is running.
