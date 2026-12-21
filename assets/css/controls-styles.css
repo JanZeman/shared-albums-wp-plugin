@@ -432,7 +432,7 @@
 	background: var(--jzsa-new-control-video-accent);
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__control--overlaid svg { display: none; }
-[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__control--overlaid:before {
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__control--overlaid:not(.jzsa-plyr-loading):before {
 	content: "";
 	display: block;
 	width: var(--jzsa-new-control-video-glyph);
