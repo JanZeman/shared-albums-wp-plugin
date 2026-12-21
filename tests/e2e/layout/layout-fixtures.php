@@ -272,8 +272,9 @@ foreach ( array( 'classic', 'outline', 'circular' ) as $jzsa_layout_style ) {
 					'width'                => $jzsa_layout_size[0],
 					'height'               => $jzsa_layout_size[1],
 					'limit'                => 8,
-					'viewer'               => 'lightbox',
+					'viewer'               => 'both',
 					'viewer-trigger'       => 'button',
+					'lightbox-fullscreen'  => 'button',
 					'video-controls-color' => '#00B2FF',
 					'info-top'             => 'Video title',
 					'info-bottom'          => '{item} / {items}',
@@ -289,6 +290,39 @@ foreach ( array( 'classic', 'outline', 'circular' ) as $jzsa_layout_style ) {
 $pages['layout-situation-video'] = array(
 	'title'   => 'Layout situation: video',
 	'content' => implode( "\n", $jzsa_layout_video_cases ),
+);
+
+// Videos inside a gallery and a carousel: tiles that play in place.
+$jzsa_layout_video_tiles = array();
+foreach ( array( 'classic', 'outline', 'circular' ) as $jzsa_layout_style ) {
+	foreach ( array( 360, 760 ) as $jzsa_layout_width ) {
+		$jzsa_layout_video_tiles[] = jzsa_layout_case(
+			'gallery-' . $jzsa_layout_style . '-' . $jzsa_layout_width,
+			jzsa_layout_shortcode(
+				array(
+					'link' => $jzsa_layout_video_link, 'mode' => 'gallery', 'controls-style' => $jzsa_layout_style,
+					'width' => $jzsa_layout_width, 'gallery-columns' => 3, 'limit' => 9, 'gallery-video-inline' => 'true',
+					'gallery-info-bottom' => '{date}', 'download' => 'this', 'open' => 'this', 'video-controls-color' => '#00B2FF',
+				)
+			)
+		);
+	}
+	foreach ( array( array( 360, 160 ), array( 760, 220 ) ) as $jzsa_layout_size ) {
+		$jzsa_layout_video_tiles[] = jzsa_layout_case(
+			'carousel-' . $jzsa_layout_style . '-' . $jzsa_layout_size[0] . 'x' . $jzsa_layout_size[1],
+			jzsa_layout_shortcode(
+				array(
+					'link' => $jzsa_layout_video_link, 'mode' => 'carousel', 'controls-style' => $jzsa_layout_style,
+					'width' => $jzsa_layout_size[0], 'height' => $jzsa_layout_size[1], 'limit' => 9, 'show-navigation' => 'true',
+					'info-bottom' => '{item} / {items}', 'video-controls-color' => '#00B2FF',
+				)
+			)
+		);
+	}
+}
+$pages['layout-situation-video-tiles'] = array(
+	'title'   => 'Layout situation: video tiles',
+	'content' => implode( "\n", $jzsa_layout_video_tiles ),
 );
 
 foreach ( $jzsa_layout_situations as $jzsa_layout_name => $jzsa_layout_situation ) {

@@ -46,6 +46,8 @@ const ITEM_SELECTOR = [
     // The controls of a video that is shown in the active slide.
     '.swiper-slide-active .plyr__controls',
     '.swiper-slide-active .plyr__control--overlaid',
+    '.jzsa-gallery-item-video .plyr__controls',
+    '.jzsa-gallery-item-video .plyr__control--overlaid',
 ].join(', ');
 
 /** Check every layout rule on one surface; returns the broken rules. */

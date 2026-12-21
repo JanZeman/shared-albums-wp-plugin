@@ -96,9 +96,57 @@ for (const device of ['phone', 'desktop'] as const) {
                 await expect(viewer).toBeVisible({ timeout: 10_000 });
                 await viewer.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
                 await checkVideoStates(page, viewer, caseId, 'lightbox', true, problems);
+                // Fullscreen entered from the lightbox keeps the same rules.
+                const fullscreen = viewer.locator(':scope > .swiper-button-fullscreen');
+                if (await fullscreen.isVisible().catch(() => false)) {
+                    await fullscreen.evaluate((element: HTMLElement) => element.click());
+                    await viewer.evaluate(() => new Promise((resolve) => setTimeout(resolve, 500)));
+                    await checkVideoStates(page, viewer, caseId, 'lightbox fullscreen', true, problems);
+                }
                 await closeViewer(page);
             }
         }
         expect(problems, problems.join('\n')).toEqual([]);
     });
 }
+
+test('video tiles and carousel slides keep the layout rules', async ({ page }) => {
+    test.setTimeout(240_000);
+    await useAssetsRevision(page);
+    await serveLocalVideo(page);
+    await gotoFixture(page, '/?pagename=layout-situation-video-tiles');
+    const cases = page.locator('.jzsa-layout-case');
+    const total = await cases.count();
+    expect(total).toBeGreaterThan(0);
+    const problems: string[] = [];
+    let videosChecked = 0;
+    for (let i = 0; i < total; i++) {
+        const container = cases.nth(i);
+        const caseId = `video-tiles/${await container.getAttribute('data-case')}`;
+        const album = container.locator('.jzsa-album:not(.jzsa-gallery-slideshow)').first();
+        await album.scrollIntoViewIfNeeded();
+        await waitForAlbum(album);
+        const mode = await album.getAttribute('data-mode');
+        const surfaces = mode === 'gallery'
+            ? album.locator('.jzsa-gallery-item-video')
+            : album.locator('.swiper-slide-visible.jzsa-slide-video');
+        const count = Math.min(await surfaces.count(), 3);
+        for (let n = 0; n < count; n++) {
+            const surface = surfaces.nth(n);
+            await surface.scrollIntoViewIfNeeded();
+            await surface.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            await reveal(page, surface);
+            problems.push(...describe(caseId, `video ${n + 1} at rest`, await layoutViolations(surface)));
+            const overlay = surface.locator('.plyr__control--overlaid').first();
+            if (!(await overlay.count())) continue;
+            await overlay.evaluate((element: HTMLElement) => element.click());
+            await surface.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1200)));
+            await reveal(page, surface);
+            problems.push(...describe(caseId, `video ${n + 1} playing`, await layoutViolations(surface)));
+            videosChecked++;
+            await page.keyboard.press('Escape');
+        }
+    }
+    expect(videosChecked, 'videos that were played').toBeGreaterThan(0);
+    expect(problems, problems.join('\n')).toEqual([]);
+});
