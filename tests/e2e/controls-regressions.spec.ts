@@ -225,7 +225,7 @@ test('Classic remains outside the new focus, border and narrow-slider layout rul
     expect(top.top).toBeLessThan(download.bottom);
 });
 
-test('carousel Lightbox keeps Close beside its persistent Fullscreen control', async ({ page }) => {
+test('carousel Lightbox only shows Fullscreen when lightbox-fullscreen enables it', async ({ page }) => {
     for (const skin of ['classic', ...STYLES] as const) {
         const album = await mountControls(page, skin, { viewer: 'lightbox' });
         await album.evaluate((el) => {
@@ -236,6 +236,9 @@ test('carousel Lightbox keeps Close beside its persistent Fullscreen control', a
 
         const fullscreen = album.locator(':scope > .swiper-button-fullscreen');
         const close = album.locator(':scope > .jzsa-lightbox-close');
+        await expect(fullscreen).toHaveCSS('display', 'none');
+
+        await album.evaluate((el) => { el.dataset.lightboxFullscreen = 'button'; });
         await expect(fullscreen).toHaveCSS('display', 'flex');
         const fullscreenRect = await rect(fullscreen);
         const closeRect = await rect(close);
