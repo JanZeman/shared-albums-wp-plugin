@@ -254,6 +254,43 @@ $pages['layout-situation-regressions'] = array(
 	'content' => implode( "\n", $jzsa_layout_regression_cases ),
 );
 
+/*
+ * Video situation: a slider whose slides are videos, in every style and in
+ * small sizes. The test serves a small local video for Google's video URLs.
+ */
+$jzsa_layout_video_link  = 'https://photos.google.com/share/AF1QipM-v19vtjd5NEiD6w40U7XqZoqwMUX4FyPr6p9U-9Ixjw2jy7oYFs7m7vgvvpm3PA?key=ZjhXZDNkc1ZrNmFvZ2tIOW16QXlGal94Y2g2cGJB';
+$jzsa_layout_video_cases = array();
+foreach ( array( 'classic', 'outline', 'circular' ) as $jzsa_layout_style ) {
+	foreach ( array( array( 240, 510 ), array( 360, 300 ), array( 220, 180 ), array( 400, 300 ), array( 150, 200 ) ) as $jzsa_layout_size ) {
+		$jzsa_layout_video_cases[] = jzsa_layout_case(
+			$jzsa_layout_style . '-' . $jzsa_layout_size[0] . 'x' . $jzsa_layout_size[1],
+			jzsa_layout_shortcode(
+				array(
+					'link'                 => $jzsa_layout_video_link,
+					'mode'                 => 'slider',
+					'controls-style'       => $jzsa_layout_style,
+					'width'                => $jzsa_layout_size[0],
+					'height'               => $jzsa_layout_size[1],
+					'limit'                => 8,
+					'viewer'               => 'lightbox',
+					'viewer-trigger'       => 'button',
+					'video-controls-color' => '#00B2FF',
+					'info-top'             => 'Video title',
+					'info-bottom'          => '{item} / {items}',
+					'download'             => 'this',
+					'open'                 => 'this',
+					'viewer-max-width'     => $jzsa_layout_size[0],
+					'viewer-max-height'    => $jzsa_layout_size[1],
+				)
+			)
+		);
+	}
+}
+$pages['layout-situation-video'] = array(
+	'title'   => 'Layout situation: video',
+	'content' => implode( "\n", $jzsa_layout_video_cases ),
+);
+
 foreach ( $jzsa_layout_situations as $jzsa_layout_name => $jzsa_layout_situation ) {
 	$jzsa_layout_cases = array();
 	foreach ( $jzsa_layout_situation['styles'] as $jzsa_layout_style ) {

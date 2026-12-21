@@ -43,6 +43,9 @@ const ITEM_SELECTOR = [
     ':scope > .jzsa-gallery-thumb-fs-btn',
     ':scope > .jzsa-gallery-thumb-link-btn',
     ':scope > .jzsa-gallery-thumb-download-btn',
+    // The controls of a video that is shown in the active slide.
+    '.swiper-slide-active .plyr__controls',
+    '.swiper-slide-active .plyr__control--overlaid',
 ].join(', ');
 
 /** Check every layout rule on one surface; returns the broken rules. */
@@ -62,14 +65,15 @@ export async function layoutViolations(surface: Locator, options: { viewer?: boo
         root.querySelectorAll(selector).forEach((node) => {
             const el = node as HTMLElement;
             const style = getComputedStyle(el);
-            if (style.display === 'none' || style.visibility === 'hidden') return;
+            if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) < 0.05) return;
             const r = el.getBoundingClientRect();
             if (r.width < 0.5 || r.height < 0.5) return;
             const cls = Array.from(el.classList);
             const text = el.classList.contains('jzsa-info-box') || el.classList.contains('swiper-pagination');
-            const name = (cls.find((c) => /^(swiper-button-|jzsa-info-(top|bottom)|jzsa-lightbox-close|jzsa-gallery-thumb|swiper-pagination$|swiper-slideshow-progress$|jzsa-activity)/.test(c)) ?? cls[0] ?? el.tagName)
+            const name = (cls.find((c) => /^(plyr__control|swiper-button-|jzsa-info-(top|bottom)|jzsa-lightbox-close|jzsa-gallery-thumb|swiper-pagination$|swiper-slideshow-progress$|jzsa-activity)/.test(c)) ?? cls[0] ?? el.tagName)
                 .replace(/^swiper-button-/, '');
-            const button = !text && !el.classList.contains('swiper-slideshow-progress') && !el.classList.contains('jzsa-activity-container');
+            const video = el.classList.contains('plyr__controls') || el.classList.contains('plyr__control--overlaid');
+            const button = !text && !video && !el.classList.contains('swiper-slideshow-progress') && !el.classList.contains('jzsa-activity-container');
             items.push({ el, name, r, text, button });
         });
         const fmt = (r: DOMRect) => `${Math.round(r.left - rootRect.left)},${Math.round(r.top - rootRect.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
