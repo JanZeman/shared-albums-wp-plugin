@@ -2144,7 +2144,10 @@
     var UPGRADE_READY_TIMEOUT_MS = 12000;
     var UPGRADE_MAX_HIDDEN_MS = 6000;
     var UPGRADE_MAX_MISSES = 2;
-    var UPGRADE_MIN_SCALE = 1.2;
+    // Only a tiny thumbnail (a quarter of a device pixel per video pixel or less, about
+    // 90x160 CSS pixels on a Retina screen for a 720x1280 video) stays on 720p. 720p from
+    // Google has a low bit rate, so 1080p looks visibly sharper even without enlarging.
+    var UPGRADE_MIN_SCALE = 0.25;
     var UPGRADE_IN_SYNC_S = 0.1;
     var UPGRADE_RESYNC_S = 0.5;
 
