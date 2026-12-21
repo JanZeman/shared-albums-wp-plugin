@@ -1,0 +1,235 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { execFileSync } from 'child_process';
+
+/**
+ * The layout rules agreed with the owner, checked on real rendered surfaces
+ * (a slider, a carousel slide, a gallery tile or an open viewer).
+ *
+ * Each rule has a short id so a failure says which rule broke:
+ * - INSIDE: every control, text box and mosaic over the photo lies inside its surface.
+ * - OVERLAP: no two controls or text boxes overlap.
+ * - ROW: a top button stays in the top half, a bottom button in the bottom half.
+ * - ARROWS-LEVEL: both arrows sit at the same height.
+ * - ARROWS-GAP: an arrow keeps at least 6 px from a button above or below it.
+ * - CENTER: centered text is centered, except in the row of the top buttons.
+ * - ONE-LINE: text is one line high when its one line fits its box.
+ * - MIN-WIDTH: visible text is at least about three characters wide.
+ * - COMPACT: the open and download buttons stay side by side as the
+ *   authored CSS places them (Classic glyphs at most 46 px apart center to
+ *   center, other styles at most 20 px between the buttons).
+ * - EDGE: left or right aligned text with no button on its side of the row
+ *   starts at most 10 px from that edge.
+ */
+
+export interface LayoutViolation {
+    rule: string;
+    detail: string;
+}
+
+/** Controls and text that belong to a surface. Mosaic thumbnails are not part of it. */
+const ITEM_SELECTOR = [
+    ':scope > .swiper-button-prev',
+    ':scope > .swiper-button-next',
+    ':scope > .swiper-button-fullscreen',
+    ':scope > .swiper-button-lightbox',
+    ':scope > .swiper-button-external-link',
+    ':scope > .swiper-button-download',
+    ':scope > .swiper-button-play-pause',
+    ':scope > .swiper-pagination',
+    ':scope > .jzsa-activity-container',
+    ':scope > .jzsa-lightbox-close',
+    ':scope > .swiper-slideshow-progress',
+    ':scope > .jzsa-info-stack > .jzsa-info-box',
+    ':scope > .jzsa-gallery-thumb-fs-btn',
+    ':scope > .jzsa-gallery-thumb-link-btn',
+    ':scope > .jzsa-gallery-thumb-download-btn',
+].join(', ');
+
+/** Check every layout rule on one surface; returns the broken rules. */
+export async function layoutViolations(surface: Locator, options: { viewer?: boolean } = {}): Promise<LayoutViolation[]> {
+    return surface.evaluate((root, { selector, viewer }) => {
+        const violations: { rule: string; detail: string }[] = [];
+        const rootRect = root.getBoundingClientRect();
+        if (rootRect.width < 1 || rootRect.height < 1) return violations;
+        const TOP = ['swiper-button-fullscreen', 'swiper-button-lightbox', 'swiper-button-external-link',
+            'swiper-button-download', 'jzsa-lightbox-close', 'jzsa-gallery-thumb-fs-btn',
+            'jzsa-gallery-thumb-link-btn', 'jzsa-gallery-thumb-download-btn'];
+        const BOTTOM = ['swiper-button-play-pause'];
+        const ARROWS = ['swiper-button-prev', 'swiper-button-next'];
+
+        type Item = { el: HTMLElement; name: string; r: DOMRect; text: boolean; button: boolean };
+        const items: Item[] = [];
+        root.querySelectorAll(selector).forEach((node) => {
+            const el = node as HTMLElement;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') return;
+            const r = el.getBoundingClientRect();
+            if (r.width < 0.5 || r.height < 0.5) return;
+            const cls = Array.from(el.classList);
+            const text = el.classList.contains('jzsa-info-box') || el.classList.contains('swiper-pagination');
+            const name = (cls.find((c) => /^(swiper-button-|jzsa-info-(top|bottom)|jzsa-lightbox-close|jzsa-gallery-thumb|swiper-pagination$|swiper-slideshow-progress$|jzsa-activity)/.test(c)) ?? cls[0] ?? el.tagName)
+                .replace(/^swiper-button-/, '');
+            const button = !text && !el.classList.contains('swiper-slideshow-progress') && !el.classList.contains('jzsa-activity-container');
+            items.push({ el, name, r, text, button });
+        });
+        const fmt = (r: DOMRect) => `${Math.round(r.left - rootRect.left)},${Math.round(r.top - rootRect.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+        const has = (item: Item, list: string[]) => list.some((c) => item.el.classList.contains(c));
+
+        for (const item of items) {
+            const r = item.r;
+            if (r.left < rootRect.left - 1 || r.top < rootRect.top - 1 || r.right > rootRect.right + 1 || r.bottom > rootRect.bottom + 1) {
+                violations.push({ rule: 'INSIDE', detail: `${item.name} at ${fmt(r)} leaves ${Math.round(rootRect.width)}x${Math.round(rootRect.height)}` });
+            }
+        }
+        // A mosaic drawn over the photo must stay inside the surface too.
+        root.querySelectorAll(':scope > .jzsa-mosaic').forEach((node) => {
+            const style = getComputedStyle(node);
+            const r = node.getBoundingClientRect();
+            if (style.display === 'none' || style.visibility === 'hidden' || r.width < 0.5 || r.height < 0.5) return;
+            if (r.left < rootRect.left - 1 || r.top < rootRect.top - 1 || r.right > rootRect.right + 1 || r.bottom > rootRect.bottom + 1) {
+                violations.push({ rule: 'INSIDE', detail: `mosaic at ${fmt(r)} leaves ${Math.round(rootRect.width)}x${Math.round(rootRect.height)}` });
+            }
+        });
+        for (let i = 0; i < items.length; i++) {
+            for (let j = i + 1; j < items.length; j++) {
+                const a = items[i].r, b = items[j].r;
+                const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+                const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+                if (w > 0.5 && h > 0.5 && w * h > 2) {
+                    violations.push({ rule: 'OVERLAP', detail: `${items[i].name} ${fmt(a)} and ${items[j].name} ${fmt(b)} overlap ${Math.round(w)}x${Math.round(h)}` });
+                }
+            }
+        }
+        const middle = rootRect.top + rootRect.height / 2;
+        for (const item of items) {
+            const center = item.r.top + item.r.height / 2;
+            if (has(item, TOP) && center > middle + 0.5) violations.push({ rule: 'ROW', detail: `top button ${item.name} at ${fmt(item.r)} is in the bottom half` });
+            if (has(item, BOTTOM) && center < middle - 0.5) violations.push({ rule: 'ROW', detail: `bottom button ${item.name} at ${fmt(item.r)} is in the top half` });
+        }
+        const arrows = items.filter((item) => has(item, ARROWS));
+        if (arrows.length === 2) {
+            const [a, b] = arrows.map((item) => item.r.top + item.r.height / 2);
+            if (Math.abs(a - b) > 1) violations.push({ rule: 'ARROWS-LEVEL', detail: `arrow centers differ by ${Math.round(Math.abs(a - b))} px` });
+        }
+        for (const arrow of arrows) {
+            for (const other of items.filter((item) => item.button && !has(item, ARROWS))) {
+                const w = Math.min(arrow.r.right, other.r.right) - Math.max(arrow.r.left, other.r.left);
+                if (w <= 0) continue;
+                const gap = Math.max(other.r.top - arrow.r.bottom, arrow.r.top - other.r.bottom);
+                if (gap >= 0 && gap < 5.5) violations.push({ rule: 'ARROWS-GAP', detail: `${arrow.name} is ${gap.toFixed(1)} px from ${other.name}` });
+            }
+        }
+        // The open and download buttons sit side by side in the top-left corner.
+        const PAIR = ['swiper-button-external-link', 'swiper-button-download', 'jzsa-gallery-thumb-link-btn', 'jzsa-gallery-thumb-download-btn'];
+        const classic = (root.closest('[data-jzsa-controls-style]')?.getAttribute('data-jzsa-controls-style') ?? 'classic') === 'classic';
+        const pair = items.filter((item) => has(item, PAIR)).sort((a, b) => a.r.left - b.r.left);
+        if (pair.length === 2 && pair[0].r.top < pair[1].r.bottom && pair[1].r.top < pair[0].r.bottom) {
+            const [a, b] = pair;
+            // Classic buttons are hit areas around small glyphs, so compare their centers.
+            const distance = classic ? (b.r.left + b.r.width / 2) - (a.r.left + a.r.width / 2) : b.r.left - a.r.right;
+            const limit = classic ? 46 : 20;
+            if (distance > limit) violations.push({ rule: 'COMPACT', detail: `${a.name} and ${b.name} are ${Math.round(distance)} px apart (limit ${limit})` });
+        }
+        for (const item of items.filter((entry) => entry.el.classList.contains('jzsa-info-box'))) {
+            const align = getComputedStyle(item.el).textAlign;
+            // A button within the 6 px gap above or below still blocks that side.
+            const rowButtons = items.filter((other) => other.button && other.r.top < item.r.bottom + 6 && item.r.top - 6 < other.r.bottom);
+            // Open question for the owner: in the viewer, left and right aligned
+            // text is centered (also without the layout engine), so EDGE is
+            // checked only inline for now.
+            if (viewer) continue;
+            if (align === 'left' || align === 'start') {
+                const blocked = rowButtons.some((other) => other.r.right <= item.r.left + 1);
+                const inset = item.r.left - rootRect.left;
+                if (!blocked && inset > 10.5) violations.push({ rule: 'EDGE', detail: `left text ${item.name} starts ${Math.round(inset)} px from the edge` });
+            }
+            if (align === 'right' || align === 'end') {
+                const blocked = rowButtons.some((other) => other.r.left >= item.r.right - 1);
+                const inset = rootRect.right - item.r.right;
+                if (!blocked && inset > 10.5) violations.push({ rule: 'EDGE', detail: `right text ${item.name} ends ${Math.round(inset)} px from the edge` });
+            }
+        }
+        for (const item of items.filter((entry) => entry.el.classList.contains('jzsa-info-box'))) {
+            const style = getComputedStyle(item.el);
+            const fontSize = parseFloat(style.fontSize) || 12;
+            // Centered text may leave the center only in the row of the top buttons.
+            const shareRow = items.some((other) => has(other, TOP) &&
+                other.r.top < item.r.bottom && item.r.top < other.r.bottom);
+            if (style.textAlign === 'center' && !shareRow) {
+                const offset = (item.r.left + item.r.width / 2) - (rootRect.left + rootRect.width / 2);
+                if (Math.abs(offset) > 1.5) violations.push({ rule: 'CENTER', detail: `${item.name} is ${Math.round(offset)} px off center` });
+            }
+            const line = parseFloat(style.lineHeight) || fontSize * 1.25;
+            const content = item.el.clientHeight - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0);
+            if (content > line * 1.5) {
+                if (style.whiteSpace === 'nowrap') {
+                    violations.push({ rule: 'ONE-LINE', detail: `${item.name} is ${Math.round(content)} px high for a ${Math.round(line)} px line` });
+                } else {
+                    // Wrapped text whose one-line width fits its own box was measured wrongly.
+                    const clone = item.el.cloneNode(true) as HTMLElement;
+                    for (const [name, value] of Object.entries({ position: 'absolute', visibility: 'hidden', 'white-space': 'nowrap',
+                        width: 'auto', 'min-width': '0', 'max-width': 'none', left: '0', top: '0', display: 'block' })) {
+                        clone.style.setProperty(name, value, 'important');
+                    }
+                    item.el.parentElement!.appendChild(clone);
+                    const natural = clone.getBoundingClientRect().width;
+                    clone.remove();
+                    if (natural <= item.r.width + 0.5) {
+                        violations.push({ rule: 'ONE-LINE', detail: `${item.name} wraps although its ${Math.round(natural)} px line fits its ${Math.round(item.r.width)} px box` });
+                    }
+                }
+            }
+            if ((item.el.textContent || '').trim().length > 3 && item.r.width < fontSize * 2.5) {
+                violations.push({ rule: 'MIN-WIDTH', detail: `${item.name} is only ${Math.round(item.r.width)} px wide` });
+            }
+        }
+        return violations;
+    }, { selector: ITEM_SELECTOR, viewer: !!options.viewer });
+}
+
+/** Wait until an album has loaded its first photo and its layout settled. */
+export async function waitForAlbum(album: Locator): Promise<void> {
+    await expect(album).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+    await album.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/** Show the hover controls of a surface, as a visitor's pointer does. */
+export async function reveal(page: Page, surface: Locator): Promise<void> {
+    const box = await surface.boundingBox();
+    if (!box) return;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(150);
+    await surface.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/** Surfaces inside one album: the album itself, carousel slides or gallery tiles. */
+export function surfacesOf(album: Locator): Locator {
+    return album.locator(':scope.jzsa-album[data-mode="slider"], :scope.jzsa-album[data-mode="carousel"], ' +
+        '.jzsa-gallery-item, :scope[data-mode="carousel"] .swiper-slide-visible');
+}
+
+/** Format violations for a failure message. */
+export function describe(caseId: string, phase: string, violations: LayoutViolation[]): string[] {
+    return violations.map((violation) => `${caseId} [${phase}] ${violation.rule}: ${violation.detail}`);
+}
+
+/**
+ * Serve the plugin's JavaScript and CSS from an older Git revision instead of
+ * the working tree. Used to prove that a rule catches a bug that was fixed
+ * later: JZSA_LAYOUT_ASSETS_REV=<commit> runs the same tests on old assets.
+ */
+export async function useAssetsRevision(page: Page): Promise<void> {
+    const revision = process.env.JZSA_LAYOUT_ASSETS_REV;
+    if (!revision) return;
+    await page.route(/\/janzeman-shared-albums-for-google-photos\/(assets\/[^?]+\.(?:js|css))/, async (route) => {
+        const path = new URL(route.request().url()).pathname.replace(/^.*\/janzeman-shared-albums-for-google-photos\//, '');
+        let body: string;
+        try {
+            body = execFileSync('git', ['show', `${revision}:${path}`], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+        } catch {
+            await route.fulfill({ status: 404, body: '' });
+            return;
+        }
+        await route.fulfill({ status: 200, body, contentType: path.endsWith('.css') ? 'text/css' : 'application/javascript' });
+    });
+}

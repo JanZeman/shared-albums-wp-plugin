@@ -9,6 +9,9 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function (geometry) {
     'use strict';
 
+    /** Agreed minimum vertical space between an arrow and a button above or below it. */
+    var ARROW_BUTTON_GAP = 6;
+
     /** Allocate measured, single-row boxes without moving centered anchors. */
     function computeLayout(input) {
         var empty = function (status, reason, requests) {
@@ -155,7 +158,9 @@
                     var bounds = inset ? { x: stage.x + inset, y: stage.y, width: stage.width - 2 * inset, height: stage.height } : stage;
                     // Arrows keep the gap from a button above or below them; beside
                     // them they only need to stay clear.
-                    var verticalGap = box.lockX ? input.gap : 0;
+                    // Arrows keep the full gap from buttons even when the text
+                    // spacing has been reduced to make room.
+                    var verticalGap = box.lockX ? Math.max(input.gap, ARROW_BUTTON_GAP) : 0;
                     var intervals = geometry.freeIntervals(bounds,
                         { x: bounds.x, y: y - verticalGap, width: bounds.width, height: height + 2 * verticalGap },
                         obstacles, box.lockX ? 0 : input.gap);

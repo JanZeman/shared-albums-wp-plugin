@@ -167,7 +167,7 @@ Contact: support@janzeman.com
 * Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
 * Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
 * Changed: The lightbox backdrop is darker (95% black instead of 85%), and on phones the lightbox fills the whole screen without a grey frame. Set lightbox-backdrop-color="rgba(0,0,0,0.85)" for the old color.
-* Changed: With a photo strip (mosaic) in the lightbox or fullscreen, the photo now sits in the middle of the screen when there is room, and on phones the strip uses smaller thumbnails so the photo gets more space.
+* Changed: With a photo strip (mosaic) in the lightbox or fullscreen, the photo now sits in the middle of the screen when there is room, and in small viewers and on phones the strip uses smaller thumbnails (scaled to the viewer) so the photo gets more space.
 * Changed: In the lightbox and fullscreen, the counter, the play button and the bottom photo information now sit right under the photo when it leaves free space below, instead of at the bottom of the screen. A viewer mosaic is hidden when the viewer is less than 140 px across the strip.
 * Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.

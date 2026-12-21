@@ -8266,14 +8266,17 @@
             var fullscreenMosaicThumbCount = allPhotos.length;
             $fullscreenMosaic.find('.swiper-wrapper').html(buildMosaicThumbSlidesHtml(allPhotos));
             var FULLSCREEN_MOSAIC_TARGET_THUMB_SIZE = 86;
-            // On phones the viewer mosaic uses smaller thumbnails, so its strip
-            // takes less of the screen.
-            var FULLSCREEN_MOSAIC_PHONE_THUMB_SIZE = 56;
-            var FULLSCREEN_MOSAIC_PHONE_MAX_WIDTH = 600;
+            // In a smaller viewer (a phone, a small lightbox) the mosaic uses
+            // smaller thumbnails, so its strip takes less of the photo: at most
+            // 15% of the viewer's shorter side, but never under 40 px.
+            var FULLSCREEN_MOSAIC_MIN_THUMB_SIZE = 40;
+            var FULLSCREEN_MOSAIC_THUMB_SHARE = 0.15;
             var VIEWER_MOSAIC_MIN_CROSS_SIZE = 140;
             function fullscreenMosaicTargetThumbSize() {
-                return window.innerWidth <= FULLSCREEN_MOSAIC_PHONE_MAX_WIDTH ?
-                    FULLSCREEN_MOSAIC_PHONE_THUMB_SIZE : FULLSCREEN_MOSAIC_TARGET_THUMB_SIZE;
+                var element = $container[0];
+                var shorter = Math.min(element.clientWidth || window.innerWidth, element.clientHeight || window.innerHeight);
+                return Math.max(FULLSCREEN_MOSAIC_MIN_THUMB_SIZE, Math.min(FULLSCREEN_MOSAIC_TARGET_THUMB_SIZE,
+                    Math.floor(shorter * FULLSCREEN_MOSAIC_THUMB_SHARE)));
             }
             var fullscreenMosaicEffectiveCount = 1;
             var fullscreenMosaicThumbSize = 1;
@@ -8416,9 +8419,7 @@
                 var availableLength = Math.max(1, rail.availableLength - (FULLSCREEN_MOSAIC_ARROW_LANE * 2));
                 var thumbSize = (availableLength - (config.fullscreenMosaicGap * (count - 1))) / count;
                 thumbSize = Math.max(1, Math.floor(thumbSize));
-                if (window.innerWidth <= FULLSCREEN_MOSAIC_PHONE_MAX_WIDTH) {
-                    thumbSize = Math.min(thumbSize, FULLSCREEN_MOSAIC_PHONE_THUMB_SIZE);
-                }
+                thumbSize = Math.min(thumbSize, fullscreenMosaicTargetThumbSize());
                 var renderedLength = (thumbSize * count) + (config.fullscreenMosaicGap * (count - 1));
                 var railLength = renderedLength + (FULLSCREEN_MOSAIC_ARROW_LANE * 2);
                 var centeredOffset = Math.max(0, Math.floor((rail.availableLength - railLength) / 2));

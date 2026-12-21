@@ -334,6 +334,8 @@
                 center < stage.x + stage.width / 2 ? 'left' : 'right';
             var arrow = action.classList.contains('swiper-button-prev') || action.classList.contains('swiper-button-next');
             items.push({ id: 'action-' + index, kind: 'control', priority: actionPriority(action), role: arrow ? 'arrow' : 'button',
+                // Play/pause is the only bottom button; every other button belongs to a top corner.
+                bottomRow: action.classList.contains('swiper-button-play-pause'),
                 pinned: action === host.ownerDocument.activeElement || action.classList.contains('jzsa-lightbox-close'),
                 anchor: side,
                 preferredX: r.x, y: r.y, order: index, minWidth: r.width, wrap: false, allowVerticalShift: true,
@@ -461,8 +463,7 @@
                     item.preferredX = input.stage.x + Math.max(0, Math.min(leftInset, maxInset));
                 }
                 if (item.role !== 'arrow') {
-                    var onTop = topInset >= 0 && (bottomInset < 0 || topInset <= bottomInset) || topInset < 0 && bottomInset < 0 && topInset >= bottomInset;
-                    item.y = onTop ? input.stage.y + Math.max(0, Math.min(topInset, maxInset)) :
+                    item.y = !item.bottomRow ? input.stage.y + Math.max(0, Math.min(topInset, maxInset)) :
                         stageBottom - size - Math.max(0, Math.min(bottomInset, maxInset));
                 }
                 item.y = Math.min(item.y, stageBottom - size);

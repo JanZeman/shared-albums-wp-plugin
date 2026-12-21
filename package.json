@@ -12,7 +12,7 @@
     "test:unit": "./test.sh --unit",
     "test:js": "./test.sh --js",
     "test:e2e": "./test.sh --e2e",
-    "test:layout:fast": "vitest run tests/js/layout && node --test tests/layout-stress/engine-model.test.mjs && node tests/layout-stress/engine-model.mjs",
+    "test:layout": "./test.sh --layout",
     "vitest": "vitest run",
     "vitest:watch": "vitest"
   },

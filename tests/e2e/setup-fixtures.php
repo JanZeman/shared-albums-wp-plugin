@@ -310,6 +310,9 @@ $pages = array(
 	),
 );
 
+// Layout test pages: situations and Guide samples.
+require __DIR__ . '/layout/layout-fixtures.php';
+
 foreach ( $pages as $slug => $page ) {
 	$id = jzsa_e2e_upsert_page( $slug, $page['title'], $page['content'] );
 	echo "Upserted page {$slug} (#{$id})\n";
