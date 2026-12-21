@@ -167,6 +167,7 @@ Contact: support@janzeman.com
 * Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
 * Changed: The lightbox backdrop is darker (95% black instead of 85%), and on phones the lightbox keeps a narrow black margin instead of a grey frame. Set lightbox-backdrop-color="rgba(0,0,0,0.85)" for the old color.
 * Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
+* Fixed: Google Photos videos start on the first click: they now play in 720p (or 1080p, 360p, or the original when 720p is missing) instead of the original file, which can be hundreds of MB. Downloads still give the original.
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
 * Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.
 * Fixed: After clicking through photos in the lightbox or fullscreen, the slideshow countdown ring no longer stays on screen while the slideshow is running.
