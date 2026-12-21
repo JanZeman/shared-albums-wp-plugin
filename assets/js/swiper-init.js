@@ -2018,6 +2018,469 @@
         }
     }
 
+    // GOOGLE VIDEO RENDITIONS
+    //
+    // Google sends the original file for "=dv": often hundreds of MB (up to 8K HEVC),
+    // usually with its index at the end and without range requests, so the browser
+    // must download all of it before the first frame. Playback therefore uses
+    // Google's web renditions (H.264, index first, range requests). video-quality
+    // picks the first one: "auto" and "720p" start with 720p (m22), "1080p" with
+    // 1080p (m37), "original" with the original. Not every video has every
+    // rendition (no 1080p for a 720p upload, some answer 500), so an error moves
+    // on to the next one in GOOGLE_VIDEO_ORDER. Downloads keep the original.
+    // With "auto", attachQualityUpgrade adds 1080p while playing.
+    var GOOGLE_VIDEO_ORDER = {
+        'auto': ['m22', 'm37', 'm18', 'dv'],
+        '720p': ['m22', 'm37', 'm18', 'dv'],
+        '1080p': ['m37', 'm22', 'm18', 'dv'],
+        'original': ['dv']
+    };
+    var GOOGLE_VIDEO_URL_PATTERN = /^(https:\/\/lh\d*\.googleusercontent\.com\/[^=?#]+)=(m\d+|dv)$/;
+
+    function parseGoogleVideoUrl(url) {
+        var match = GOOGLE_VIDEO_URL_PATTERN.exec(url || '');
+        return match ? { base: match[1], rendition: match[2] } : null;
+    }
+
+    function googleVideoOrder(quality) {
+        return GOOGLE_VIDEO_ORDER[quality] || GOOGLE_VIDEO_ORDER.auto;
+    }
+
+    /** URL a video element plays: the first rendition of video-quality instead of the original. */
+    function videoPlaybackUrl(url, quality) {
+        var parsed = parseGoogleVideoUrl(url);
+        if (!parsed) {
+            return url;
+        }
+        return parsed.base + '=' + googleVideoOrder(quality)[0];
+    }
+
+    /** Next Google rendition to try after url failed, or '' when none is left. */
+    function nextVideoPlaybackUrl(url, quality) {
+        var parsed = parseGoogleVideoUrl(url);
+        if (!parsed) {
+            return '';
+        }
+        var order = googleVideoOrder(quality);
+        var index = order.indexOf(parsed.rendition);
+        if (index < 0 || index >= order.length - 1) {
+            return '';
+        }
+        return parsed.base + '=' + order[index + 1];
+    }
+
+    /**
+     * Google's renditions (googlevideo.com) answer 403 to any Referer but Google's own,
+     * and every new request of a playing video (more data, a seek) is checked again.
+     * A video element has no referrerpolicy of its own, so the page's policy is
+     * "same-origin" (no Referer to other sites, the full one within the site) while a
+     * rendition plays, seeks or loads. Removing a referrer meta tag does not undo its
+     * policy, so our own tag is switched back to the page's previous policy (its last
+     * referrer meta tag, else the browser default) once nothing holds it any more.
+     */
+    var referrerFreeHolds = 0;
+    var referrerMeta = null;
+    var pageReferrerPolicy = '';
+
+    function setReferrerFree(on) {
+        if (on) {
+            if (referrerFreeHolds++ > 0) {
+                return;
+            }
+            if (!referrerMeta) {
+                var existing = document.querySelectorAll('meta[name="referrer"]');
+                pageReferrerPolicy = existing.length
+                    ? (existing[existing.length - 1].getAttribute('content') || '')
+                    : '';
+                referrerMeta = document.createElement('meta');
+                referrerMeta.name = 'referrer';
+            }
+            referrerMeta.content = 'same-origin';
+            document.head.appendChild(referrerMeta);
+            return;
+        }
+        if (--referrerFreeHolds > 0) {
+            return;
+        }
+        referrerFreeHolds = 0;
+        referrerMeta.content = pageReferrerPolicy || 'strict-origin-when-cross-origin';
+    }
+
+    function isGoogleRendition(videoEl) {
+        var parsed = parseGoogleVideoUrl(videoEl.getAttribute('src') || '');
+        return !!parsed && parsed.rendition !== 'dv';
+    }
+
+    /**
+     * Keep the page without a cross-site Referer until one of releaseOn fires on the
+     * video (or timeoutMs passes, when given). Returns the release function.
+     */
+    function holdReferrerFree(videoEl, releaseOn, timeoutMs) {
+        setReferrerFree(true);
+        var released = false;
+        var timer = null;
+        function release() {
+            if (released) {
+                return;
+            }
+            released = true;
+            clearTimeout(timer);
+            for (var i = 0; i < releaseOn.length; i++) {
+                videoEl.removeEventListener(releaseOn[i], release);
+            }
+            setReferrerFree(false);
+        }
+        for (var i = 0; i < releaseOn.length; i++) {
+            videoEl.addEventListener(releaseOn[i], release);
+        }
+        if (timeoutMs) {
+            timer = setTimeout(release, timeoutMs);
+        }
+        return release;
+    }
+
+    /**
+     * Every play, load and seek of this video (Plyr, autoplay, recovery, the
+     * quality upgrade) happens without a cross-site Referer while it plays a
+     * Google rendition.
+     */
+    function guardVideoReferrer(videoEl) {
+        if (videoEl._jzsaWithoutReferrer) {
+            return;
+        }
+        videoEl._jzsaWithoutReferrer = true;
+        var nativePlay = videoEl.play;
+        var nativeLoad = videoEl.load;
+        videoEl.play = function() {
+            if (!isGoogleRendition(videoEl)) {
+                return nativePlay.apply(videoEl, arguments);
+            }
+            var release = holdReferrerFree(videoEl, ['pause', 'ended', 'error'], 0);
+            var started = nativePlay.apply(videoEl, arguments);
+            if (started && typeof started.then === 'function') {
+                started.then(null, release);
+            }
+            return started;
+        };
+        videoEl.load = function() {
+            if (isGoogleRendition(videoEl)) {
+                holdReferrerFree(videoEl, ['loadedmetadata', 'error'], 10000);
+            }
+            return nativeLoad.apply(videoEl, arguments);
+        };
+        var currentTime = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+        if (currentTime && currentTime.set) {
+            Object.defineProperty(videoEl, 'currentTime', {
+                configurable: true,
+                get: function() { return currentTime.get.call(videoEl); },
+                set: function(value) {
+                    if (isGoogleRendition(videoEl) && videoEl.readyState > 0) {
+                        holdReferrerFree(videoEl, ['seeked', 'error'], 10000);
+                    }
+                    currentTime.set.call(videoEl, value);
+                }
+            });
+        }
+    }
+
+    /** Set the first rendition of the album's video-quality on a video that has not loaded yet. */
+    function applyVideoQuality(videoEl) {
+        var holder = videoEl.closest ? videoEl.closest('[data-video-quality]') : null;
+        var quality = holder ? holder.getAttribute('data-video-quality') : 'auto';
+        if (!GOOGLE_VIDEO_ORDER[quality]) {
+            quality = 'auto';
+        }
+        videoEl._jzsaVideoQuality = quality;
+        var src = videoEl.getAttribute('src') || '';
+        var wanted = videoPlaybackUrl(src, quality);
+        if (wanted !== src && videoEl.readyState === 0 && videoEl.networkState !== 2) {
+            if (durationCache[src] && !durationCache[wanted]) {
+                durationCache[wanted] = durationCache[src];
+            }
+            videoEl.setAttribute('src', wanted);
+        }
+    }
+
+    /**
+     * Load the start of the next video in the same slider while one plays, so it
+     * starts at once when the visitor moves on. Only Google renditions (the
+     * original would load in full) and only videos that have not loaded yet.
+     */
+    function prefetchNextVideo(videoEl) {
+        var slide = videoEl.closest ? videoEl.closest('.swiper-slide') : null;
+        var next = slide ? slide.nextElementSibling : null;
+        for (var i = 0; next && i < 3; i++, next = next.nextElementSibling) {
+            var video = next.querySelector ? next.querySelector('video.jzsa-video-player') : null;
+            if (!video) {
+                continue;
+            }
+            var parsed = parseGoogleVideoUrl(video.getAttribute('src') || '');
+            if (parsed && parsed.rendition !== 'dv' && video._jzsaWithoutReferrer &&
+                !video._jzsaPrefetched && video.readyState === 0 && video.networkState !== 2) {
+                video._jzsaPrefetched = true;
+                video.preload = 'metadata';
+                video.load();
+            }
+            return;
+        }
+    }
+
+    // QUALITY UPGRADE (video-quality="auto")
+    //
+    // A Google video starts in 720p, which starts quickly on any connection. While it
+    // plays, a muted 1080p copy loads in an invisible video element on top of it,
+    // from a few seconds ahead. Once the copy has enough data, it plays in step with
+    // the 720p video and becomes visible. Sound, controls and time stay with the 720p
+    // video, so nothing stops or jumps: when the copy falls behind or waits for data,
+    // it is hidden again and the 720p video simply shows through. The upgrade is
+    // dropped for good when the copy cannot keep up, or the moment the 720p video
+    // itself has to wait for data.
+    var UPGRADE_MIN_PLAYED_S = 3;
+    var UPGRADE_MIN_BUFFER_AHEAD_S = 8;
+    var UPGRADE_LEAD_S = 4;
+    var UPGRADE_READY_TIMEOUT_MS = 12000;
+    var UPGRADE_MAX_HIDDEN_MS = 6000;
+    var UPGRADE_MAX_MISSES = 2;
+    var UPGRADE_MIN_SCALE = 1.2;
+    var UPGRADE_IN_SYNC_S = 0.1;
+    var UPGRADE_RESYNC_S = 0.5;
+
+    /** Seconds of media loaded ahead of the current position. */
+    function bufferedAhead(video) {
+        var time = video.currentTime;
+        var ranges = video.buffered;
+        for (var i = 0; ranges && i < ranges.length; i++) {
+            if (ranges.start(i) <= time + 0.1 && ranges.end(i) >= time) {
+                return ranges.end(i) - time;
+            }
+        }
+        return 0;
+    }
+
+    /** How much the video's own pixels are enlarged on screen (device pixels per video pixel). */
+    function videoUpscale(video, objectFit, devicePixelRatio) {
+        if (!video.videoWidth || !video.videoHeight || !video.clientWidth || !video.clientHeight) {
+            return 0;
+        }
+        var scaleX = video.clientWidth / video.videoWidth;
+        var scaleY = video.clientHeight / video.videoHeight;
+        var scale = objectFit === 'cover' ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY);
+        return scale * (devicePixelRatio || 1);
+    }
+
+    function attachQualityUpgrade(main, trace) {
+        if (main._jzsaQualityUpgrade) {
+            return;
+        }
+        main._jzsaQualityUpgrade = true;
+
+        var copy = null;
+        var failed = false;
+        var misses = 0;
+        var frame = null;
+        var readyTimer = null;
+        var hiddenSince = 0;
+        var lastCheck = 0;
+
+        // The copy covers the player exactly, with the same fit (cover, contain) and corners.
+        function matchCopyLayout() {
+            if (!copy) {
+                return;
+            }
+            var style = window.getComputedStyle(main);
+            copy.style.objectFit = style.objectFit;
+            copy.style.objectPosition = style.objectPosition;
+            copy.style.borderRadius = style.borderRadius;
+        }
+
+        function upgradeUrl() {
+            var parsed = parseGoogleVideoUrl(main.getAttribute('src') || '');
+            return parsed && parsed.rendition === 'm22' ? parsed.base + '=m37' : '';
+        }
+
+        function setVisible(visible) {
+            if (!copy) {
+                return;
+            }
+            copy.style.opacity = visible ? '1' : '0';
+            hiddenSince = visible ? 0 : (hiddenSince || Date.now());
+        }
+
+        function stop(reason, giveUp) {
+            if (frame) {
+                window.cancelAnimationFrame(frame);
+                frame = null;
+            }
+            clearTimeout(readyTimer);
+            if (copy) {
+                var old = copy;
+                copy = null;
+                try {
+                    old.pause();
+                    old.removeAttribute('src');
+                    old.load();
+                } catch (e) { /* ignore */ }
+                if (old.parentNode) {
+                    old.parentNode.removeChild(old);
+                }
+                trace('quality-upgrade-stop', { reason: reason, giveUp: !!giveUp });
+            }
+            if (giveUp) {
+                failed = true;
+            }
+        }
+
+        // Wait for the copy a few seconds ahead of the 720p video.
+        function waitAhead() {
+            copy.pause();
+            setVisible(false);
+            copy.currentTime = Math.min(main.currentTime + UPGRADE_LEAD_S, Math.max(0, (main.duration || 0) - 0.5));
+        }
+
+        function tick() {
+            frame = null;
+            if (!copy) {
+                return;
+            }
+            if (main.paused || main.ended) {
+                if (!copy.paused) {
+                    copy.pause();
+                }
+                return; // 'play' starts the loop again.
+            }
+            var drift = copy.currentTime - main.currentTime;
+            if (copy.paused) {
+                if (drift < -0.3) {
+                    // The 720p video passed the point where the copy waits.
+                    if (++misses > UPGRADE_MAX_MISSES) {
+                        stop('not-ready-in-time', true);
+                        return;
+                    }
+                    waitAhead();
+                } else if (drift <= 0.03 && copy.readyState >= 3) {
+                    copy.playbackRate = main.playbackRate;
+                    var playing = copy;
+                    var start = copy.play();
+                    if (start && typeof start.catch === 'function') {
+                        start.catch(function() {
+                            if (copy === playing && !main.paused) {
+                                stop('copy-play-rejected', true);
+                            }
+                        });
+                    }
+                }
+            } else if (Math.abs(drift) > UPGRADE_RESYNC_S) {
+                if (++misses > UPGRADE_MAX_MISSES) {
+                    stop('out-of-step', true);
+                    return;
+                }
+                waitAhead();
+            } else {
+                // Nudge the copy's speed until it plays in step.
+                copy.playbackRate = main.playbackRate * Math.max(0.9, Math.min(1.1, 1 - drift));
+            }
+            setVisible(!copy.paused && copy.readyState >= 3 && Math.abs(drift) < UPGRADE_IN_SYNC_S);
+            if (hiddenSince && Date.now() - hiddenSince > UPGRADE_MAX_HIDDEN_MS && copy.readyState >= 1) {
+                stop('cannot-keep-up', true);
+                return;
+            }
+            frame = window.requestAnimationFrame(tick);
+        }
+
+        function startLoop() {
+            if (copy && !frame) {
+                frame = window.requestAnimationFrame(tick);
+            }
+        }
+
+        function shouldStart() {
+            if (failed || copy || main.paused || main._jzsaVideoQuality !== 'auto' || !upgradeUrl()) {
+                return false;
+            }
+            var left = (main.duration || 0) - main.currentTime;
+            if (main.currentTime < UPGRADE_MIN_PLAYED_S || left < UPGRADE_LEAD_S + 4 || main.readyState < 4) {
+                return false;
+            }
+            if (bufferedAhead(main) < Math.min(UPGRADE_MIN_BUFFER_AHEAD_S, left - 0.5)) {
+                return false;
+            }
+            return videoUpscale(main, window.getComputedStyle(main).objectFit, window.devicePixelRatio) > UPGRADE_MIN_SCALE;
+        }
+
+        function start() {
+            var url = upgradeUrl();
+            copy = document.createElement('video');
+            // Not a jzsa-video-player: code that walks the players (Plyr, URL refresh,
+            // pausing) must not see the copy.
+            copy.className = 'jzsa-video-upgrade';
+            copy.setAttribute('style', 'position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;pointer-events:none;');
+            matchCopyLayout();
+            copy.setAttribute('aria-hidden', 'true');
+            copy.setAttribute('playsinline', '');
+            copy.setAttribute('disablepictureinpicture', '');
+            copy.muted = true;
+            copy.preload = 'auto';
+            copy.src = url;
+            main.parentNode.insertBefore(copy, main.nextSibling);
+            trace('quality-upgrade-start', { to: shortMediaUrl(url) });
+
+            copy.addEventListener('loadedmetadata', function() {
+                if (copy === this) {
+                    waitAhead();
+                    startLoop();
+                }
+            });
+            copy.addEventListener('error', function() {
+                if (copy === this) {
+                    stop('copy-error', true);
+                }
+            });
+            readyTimer = setTimeout(function() {
+                if (copy && copy.readyState < 3) {
+                    stop('copy-slow', true);
+                }
+            }, UPGRADE_READY_TIMEOUT_MS);
+            guardVideoReferrer(copy);
+            copy.load();
+        }
+
+        main.addEventListener('timeupdate', function() {
+            var now = Date.now();
+            if (now - lastCheck < 1000) {
+                return;
+            }
+            lastCheck = now;
+            if (copy) {
+                matchCopyLayout();
+            } else if (shouldStart()) {
+                start();
+            }
+        });
+        main.addEventListener('play', startLoop);
+        main.addEventListener('playing', startLoop);
+        // The 720p video must never wait because of the copy.
+        main.addEventListener('waiting', function() {
+            if (copy) {
+                stop('main-waiting', true);
+            } else if (main.currentTime > 1) {
+                failed = true; // Not even 720p keeps up.
+            }
+        });
+        main.addEventListener('seeking', function() {
+            if (copy) {
+                waitAhead();
+            }
+        });
+        main.addEventListener('ended', function() { stop('ended', false); });
+        main.addEventListener('emptied', function() { stop('source-changed', false); });
+    }
+
+    /** Original file of a played Google rendition (for downloads). */
+    function originalVideoUrl(url) {
+        var parsed = parseGoogleVideoUrl(url);
+        return parsed ? parsed.base + '=dv' : url;
+    }
+
     /**
      * Build the inner HTML for a video item (wrapper + video element).
      * Shared across player, carousel, and gallery modes.
@@ -2030,7 +2493,7 @@
      * @return {string} HTML string.
      */
     function buildVideoHtml(opts) {
-        var src = opts.src || '';
+        var src = videoPlaybackUrl(opts.src || '');
         // A length sent with the album (iCloud, Google) shows at once, without probing the video.
         var knownSeconds = parseFloat(opts.duration);
         if (src && knownSeconds > 0 && !durationCache[src]) {
@@ -2122,11 +2585,12 @@
             }
 
             var oldSrc = videoEl.getAttribute('src') || videoEl.src || '';
-            $(videoEl).attr('src', freshEntry.video);
+            var freshSrc = videoPlaybackUrl(freshEntry.video, videoEl._jzsaVideoQuality);
+            $(videoEl).attr('src', freshSrc);
             if (freshEntry.preview) {
                 $(videoEl).attr('poster', freshEntry.preview);
             }
-            var srcChanged = oldSrc !== freshEntry.video;
+            var srcChanged = oldSrc !== freshSrc;
 
             var isTrigger = !!(triggerVideoEl && videoEl === triggerVideoEl);
             if (isTrigger) {
@@ -2139,7 +2603,7 @@
                 trigger: isTrigger,
                 srcChanged: srcChanged,
                 oldSrc: shortMediaUrl(oldSrc),
-                newSrc: shortMediaUrl(freshEntry.video)
+                newSrc: shortMediaUrl(freshSrc)
             });
 
             // Only force reload for the video that is currently recovering,
@@ -2798,6 +3262,11 @@
                 return;
             }
             var wrapper = $(this).closest('.jzsa-video-wrapper')[0];
+            applyVideoQuality(this);
+            guardVideoReferrer(this);
+            if (this._jzsaVideoQuality === 'auto') {
+                attachQualityUpgrade(this, traceVideoHeal);
+            }
             this._jzsaPlyr = new Plyr(this, {
                 iconUrl: (typeof jzsaAjax !== 'undefined' && jzsaAjax.plyrSvgUrl) || '',
                 controls: ['play-large', 'play', 'restart', 'progress', 'current-time', 'duration', 'mute', 'volume'],
@@ -2867,6 +3336,32 @@
                 return playbackState === VIDEO_STATE_STARTING || playbackState === VIDEO_STATE_HEALING;
             }
 
+            // A large file (the original) can take long to arrive. As long as data
+            // keeps coming, waiting is not a stall: recovery would only start the
+            // download again from the beginning.
+            var ORIGINAL_MAX_WAIT_MS = 300000;
+            var lastProgressAt = 0;
+            var loadStartedAt = 0;
+            videoEl.addEventListener('progress', function() {
+                lastProgressAt = Date.now();
+            });
+            videoEl.addEventListener('loadstart', function() {
+                loadStartedAt = Date.now();
+            });
+            function isStillDownloading() {
+                if (videoEl.networkState !== 2) {
+                    return false;
+                }
+                if (Date.now() - lastProgressAt < STALL_WATCHDOG_MS) {
+                    return true;
+                }
+                // A Google original with its index at the end reports no progress
+                // until all of it has arrived (up to several minutes for a big file).
+                var parsed = parseGoogleVideoUrl(videoEl.getAttribute('src') || '');
+                return !!parsed && parsed.rendition === 'dv' && videoEl.readyState === 0 &&
+                    Date.now() - loadStartedAt < ORIGINAL_MAX_WAIT_MS;
+            }
+
             function isPlaybackActive() {
                 return isStartingState() || playbackState === VIDEO_STATE_PLAYING;
             }
@@ -2933,6 +3428,11 @@
                     if (!isStartingState()) {
                         return;
                     }
+                    if (isStillDownloading()) {
+                        trace('loading-timeout-still-downloading');
+                        armLoadingTimeout(source);
+                        return;
+                    }
                     trace('loading-timeout', {
                         source: source,
                         timeoutMs: LOADING_TIMEOUT_MS,
@@ -2954,6 +3454,11 @@
                 }
                 stallWatchdogTimer = setTimeout(function() {
                     if (!isPlaybackActive() || playbackState === VIDEO_STATE_PLAYING) {
+                        return;
+                    }
+                    if (isStillDownloading()) {
+                        trace('stall-watchdog-still-downloading');
+                        armStallWatchdog(source);
                         return;
                     }
                     trace('stall-watchdog-fired', {
@@ -3153,9 +3658,11 @@
                 plyrContainer.show();
                 $albumContainer.addClass('jzsa-video-playing');
                 trace('playback-confirmed');
+                prefetchNextVideo(videoEl);
             }
 
             function requestPlaybackStart(source) {
+                var startSrc = videoEl.getAttribute('src') || '';
                 var playPromise;
                 try {
                     playPromise = plyrRef.play();
@@ -3175,6 +3682,11 @@
                         if (!isStartingState()) {
                             return;
                         }
+                        // Rejected because a rendition fallback replaced the source.
+                        if ((videoEl.getAttribute('src') || '') !== startSrc) {
+                            trace('play-start-rejected-stale', { source: source });
+                            return;
+                        }
                         trace('play-start-rejected', {
                             source: source,
                             error: err && err.message ? err.message : String(err || '')
@@ -3185,6 +3697,11 @@
             }
 
             $playLarge.on('click', function() {
+                if (isStartingState() && isStillDownloading()) {
+                    // A second click while the video is still arriving would only start it over.
+                    trace('play-click-still-downloading');
+                    return;
+                }
                 if (isStartingState()) {
                     trace('play-click-hard-retry');
                     runRecovery('user-click-hard-retry', 'hard');
@@ -3289,6 +3806,33 @@
                     readyState: videoEl.readyState,
                     networkState: videoEl.networkState
                 });
+
+                // A Google rendition this video does not have: try the next one.
+                var failedSrc = videoEl.getAttribute('src') || '';
+                var nextSrc = videoEl.error ? nextVideoPlaybackUrl(failedSrc, videoEl._jzsaVideoQuality) : '';
+                if (nextSrc && !isPlaybackActive() && videoEl._jzsaPrefetched) {
+                    // The start of a video loaded ahead (prefetchNextVideo).
+                    trace('rendition-fallback-prefetch', { from: shortMediaUrl(failedSrc), to: shortMediaUrl(nextSrc) });
+                    videoEl.setAttribute('src', nextSrc);
+                    videoEl.load();
+                    return;
+                }
+                if (nextSrc && isPlaybackActive()) {
+                    trace('rendition-fallback', { from: shortMediaUrl(failedSrc), to: shortMediaUrl(nextSrc) });
+                    healRunToken++; // A heal still waiting for its play() no longer applies.
+                    videoEl.setAttribute('src', nextSrc);
+                    if (!durationCache[nextSrc] && durationCache[failedSrc]) {
+                        durationCache[nextSrc] = durationCache[failedSrc];
+                    }
+                    videoEl.load();
+                    if (playbackState !== VIDEO_STATE_PLAYING) {
+                        setPlaybackState(VIDEO_STATE_STARTING);
+                    }
+                    armLoadingTimeout('rendition-fallback');
+                    armStallWatchdog('rendition-fallback');
+                    requestPlaybackStart('rendition-fallback');
+                    return;
+                }
 
                 // Some failures drop playing=false before the error callback
                 // fires. Recover if playback had already progressed.
@@ -6336,7 +6880,7 @@
 
             if (mediaType === 'video') {
                 var $video = $slide.find('video.jzsa-video-player').first();
-                mediaUrl = $video.prop('currentSrc') || $video.attr('src') || '';
+                mediaUrl = originalVideoUrl($video.prop('currentSrc') || $video.attr('src') || '');
             } else {
                 var $img = $slide.find('img').first();
                 mediaUrl = $img.attr('data-full-src') || $img.attr('src') || '';
@@ -9437,6 +9981,7 @@
             'data-fullscreen-video-controls-color',
             'data-video-controls-autohide',
             'data-fullscreen-video-controls-autohide',
+            'data-video-quality',
             'data-show-download-button',
             'data-show-link-button',
             'data-fullscreen-show-download-button',

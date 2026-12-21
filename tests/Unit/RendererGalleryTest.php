@@ -83,6 +83,11 @@ class RendererGalleryTest extends TestCase {
         $this->assertStringContainsString( 'data-gallery-sizing="fixed"', $html );
     }
 
+    public function test_video_quality_attribute_only_when_not_auto(): void {
+        $this->assertStringNotContainsString( 'data-video-quality', $this->render() );
+        $this->assertStringContainsString( 'data-video-quality="original"', $this->render( [ 'video-quality' => 'original' ] ) );
+    }
+
     public function test_gallery_video_inline_default_keeps_the_markup_unchanged(): void {
         $this->assertStringNotContainsString( 'data-gallery-video-inline', $this->render() );
         $this->assertStringNotContainsString( 'data-gallery-video-inline', $this->render( [ 'gallery-video-inline' => true, 'lightbox-toggle' => 'click' ] ) );

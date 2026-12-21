@@ -236,6 +236,12 @@ class RendererSliderTest extends TestCase {
         $this->assertStringContainsString( 'data-interaction-lock="true"', $html );
     }
 
+    public function test_video_quality_attribute_only_when_not_auto(): void {
+        $this->assertStringNotContainsString( 'data-video-quality', $this->render( [] ) );
+        $this->assertStringNotContainsString( 'data-video-quality', $this->render( [ 'video-quality' => 'auto' ] ) );
+        $this->assertStringContainsString( 'data-video-quality="1080p"', $this->render( [ 'video-quality' => '1080p' ] ) );
+    }
+
     public function test_video_controls_autohide_true(): void {
         $html = $this->render( [ 'video-controls-autohide' => true ] );
         $this->assertStringContainsString( 'data-video-controls-autohide="true"', $html );

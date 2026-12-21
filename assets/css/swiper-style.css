@@ -954,11 +954,13 @@ body.jzsa-no-scroll {
     transition: opacity 0.2s ease;
     overscroll-behavior: contain;
 }
-/* Phones: no frame around the box, so the photo gets the whole screen width
-   and the viewer reads as black instead of a box on a grey frame. */
+/* Phones: a narrow, fully black margin around the box, so the photo keeps a
+   decent gap from the screen edges and the viewer reads as black, not as a
+   box on a grey frame. A custom lightbox-backdrop-color (inline) still wins. */
 @media (max-width: 600px) {
     .jzsa-lightbox-backdrop {
-        padding: 0;
+        padding: 16px;
+        background: #000;
     }
 }
 .jzsa-lightbox-backdrop.jzsa-lightbox-visible {

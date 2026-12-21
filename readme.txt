@@ -162,14 +162,17 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.1.0 =
+* New: `video-quality` for Google Photos videos. "auto" (default) starts in 720p and switches to 1080p while playing when the connection and player size allow it; "720p", "1080p" and "original" stay at that quality.
 * New: Choose from four control styles - Classic, Soft, Circular, and Outline. Set a site-wide default in Settings or override it per gallery with `controls-style`. New installations start with Outline; existing installations keep Classic unless changed.
 * Changed: Controls and photo information no longer overlap. When space is short they move, get smaller, or long text ends with "..."; on very small photos or tiles some are hidden, and administrators see a notice. Photo information now uses the free space beside the buttons (for example the title in the row of the top buttons), also with Classic controls, so existing galleries may look slightly different.
 * Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
 * Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
-* Changed: The lightbox backdrop is darker (95% black instead of 85%), and on phones the lightbox fills the whole screen without a grey frame. Set lightbox-backdrop-color="rgba(0,0,0,0.85)" for the old color.
+* Changed: The lightbox backdrop is darker (95% black instead of 85%), and on phones the lightbox keeps a narrow black margin instead of a grey frame. Set lightbox-backdrop-color="rgba(0,0,0,0.85)" for the old color.
 * Changed: With a photo strip (mosaic) in the lightbox or fullscreen, the photo now sits in the middle of the screen when there is room, and in small viewers and on phones the strip uses smaller thumbnails (scaled to the viewer) so the photo gets more space.
 * Changed: In the lightbox and fullscreen, the counter, the play button and the bottom photo information now sit right under the photo when it leaves free space below, instead of at the bottom of the screen. A viewer mosaic is hidden when the viewer is less than 140 px across the strip.
 * Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
+* Fixed: Google Photos videos start on the first click: they play from Google's web versions instead of the original file, which can be hundreds of MB, and the next video starts loading while one plays. Downloads still give the original.
+* Fixed: A large video no longer starts its download over every few seconds while it is still loading.
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
 * Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.
 * Fixed: After clicking through photos in the lightbox or fullscreen, the slideshow countdown ring no longer stays on screen while the slideshow is running.
