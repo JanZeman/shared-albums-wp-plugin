@@ -43,6 +43,21 @@ PACKAGE_DIR="${OUTPUT_DIR}/${PLUGIN_SLUG}"
 # The ZIP file name is free; WordPress installs by the folder inside, which must stay the slug.
 ZIP_PATH="${OUTPUT_DIR}/shared-albums-${VERSION}.zip"
 
+# Keep the listing artwork in the source repository and validate its presence.
+# These files are marketing assets only and are not copied into the runtime plugin ZIP.
+required_marketing_files=(
+    "screenshots/wp-org-banner-772x250.jpg"
+    "screenshots/wp-org-banner-1544x500.jpg"
+    "screenshots/wp-org-banner-light-772x250.png"
+    "screenshots/wp-org-banner-light-1544x500.png"
+)
+for relative_path in "${required_marketing_files[@]}"; do
+    if [[ ! -f "${SCRIPT_DIR}/${relative_path}" ]]; then
+        printf 'Required marketing asset is missing: %s\n' "$relative_path" >&2
+        exit 1
+    fi
+done
+
 if [[ -e "$PACKAGE_DIR" || -e "$ZIP_PATH" ]]; then
     printf 'Refusing to overwrite an existing build artifact in %s.\n' "$OUTPUT_DIR" >&2
     exit 1
@@ -107,7 +122,12 @@ required_files=(
     "assets/images/guide-banner/dog.jpg"
     "assets/images/guide-banner/horse.jpg"
     "assets/images/guide-banner/lake.jpg"
-    "assets/images/guide-banner/temple.jpg"
+    "assets/images/guide-banner/girl.jpg"
+    "assets/fonts/lato/lato-latin-400-normal.woff2"
+    "assets/fonts/lato/lato-latin-700-normal.woff2"
+    "assets/fonts/lato/lato-latin-ext-400-normal.woff2"
+    "assets/fonts/lato/lato-latin-ext-700-normal.woff2"
+    "assets/fonts/lato/LICENSE.txt"
     "assets/js/admin-settings.js"
     "assets/js/community.js"
     "assets/js/swiper-init.js"
