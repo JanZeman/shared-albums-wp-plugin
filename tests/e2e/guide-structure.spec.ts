@@ -71,6 +71,8 @@ test.describe('Admin - Guide structure', () => {
             const card = page.locator('.jzsa-sample-card').filter({ has: heading });
             await expect(card.locator('.jzsa-code-block code')).toContainText(`controls-style="${style}"`);
             const album = card.locator(`.jzsa-album[data-jzsa-controls-style="${style}"]`).first();
+            // The Guide loads its previews one after another; scrolling to the card loads this one now.
+            await heading.scrollIntoViewIfNeeded();
             await album.scrollIntoViewIfNeeded();
             await expect(album).toBeAttached();
             const preview = heading.locator(`.jzsa-controls-style-preview--${style}`);
