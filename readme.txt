@@ -140,7 +140,7 @@ The plugin source code and generic ZIP build tool are maintained on [GitHub](htt
 
 == External services ==
 
-This plugin connects to the following external services. No visitor data is sent to them by the plugin itself; visitors' browsers load the photos directly from the services below.
+This plugin connects to the following external services. Visitors' browsers load photos directly from their providers; the optional Guide video is loaded separately as described below.
 
 = Google Photos =
 
@@ -153,6 +153,13 @@ Privacy Policy: https://policies.google.com/privacy
 Used to show publicly shared iCloud albums. When a page with an iCloud album is rendered, the WordPress server requests the public album data from icloud.com, and visitors' browsers load the images and videos from *.icloud-content.com. Only the shared album link is sent.
 Terms of Service: https://www.apple.com/legal/internet-services/icloud/
 Privacy Policy: https://www.apple.com/legal/privacy/
+
+= YouTube =
+
+Optional. When an administrator chooses to play the Guide video, their browser connects to YouTube using its privacy-enhanced embed. YouTube may receive the administrator's IP address and information about the browser and may use cookies or similar technologies. No YouTube video resources are requested until the administrator chooses to play it.
+Service: https://www.youtube.com/
+Terms of Service: https://www.youtube.com/t/terms
+Privacy Policy: https://policies.google.com/privacy
 
 = Shared Albums Community =
 
@@ -548,6 +555,7 @@ This plugin does not collect or store any user data for its core gallery functio
 
 * Google Photos: the plugin fetches public album pages from `https://photos.google.com`, and visitors' browsers load the images and videos from `*.googleusercontent.com`.
 * Apple iCloud: the plugin fetches public album data from `icloud.com`, and visitors' browsers load the images and videos from `*.icloud-content.com`.
+* YouTube: only when an administrator chooses to play the optional Guide video, their browser loads YouTube's privacy-enhanced player. YouTube may receive the administrator's IP address and browser information and may use cookies or similar technologies. See https://policies.google.com/privacy.
 * Only publicly shared album links are supported; the plugin has no access to private albums or any content that is not already available via a public share link.
 * The plugin does not collect, store, or transmit user credentials or personal data. It caches album data and image URLs in WordPress transients in your WordPress database.
 * For iCloud albums, the small thumbnails shown in galleries are also stored as image files in `wp-content/uploads/jzsa-thumbnails` (on by default, Settings > Plugin Cache). They are deleted when a photo leaves the album, when the cache is cleared, when the setting is turned off, or when the plugin is deactivated.
