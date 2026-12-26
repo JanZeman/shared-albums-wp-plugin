@@ -875,9 +875,25 @@ class JZSA_Admin_Pages {
 							<img src="<?php echo esc_url( $base_url . $name . '.jpg' ); ?>" alt="<?php echo esc_attr( $alt ); ?>" decoding="async">
 						</figure>
 					<?php endforeach; ?>
+					<button type="button" class="jzsa-guide-video-launch" aria-haspopup="dialog" aria-controls="jzsa-guide-video-dialog">
+						<span class="jzsa-guide-video-launch__art jzsa-guide-banner__print--cabin">
+							<span class="jzsa-guide-video-launch__play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>
+							<span class="jzsa-guide-video-launch__label"><?php esc_html_e( 'Watch how it works · 1:30', 'janzeman-shared-albums-for-google-photos' ); ?><span class="jzsa-guide-video-launch__privacy"><?php esc_html_e( 'Playing loads content from YouTube.', 'janzeman-shared-albums-for-google-photos' ); ?></span></span>
+						</span>
+					</button>
 				</div>
 				<p class="jzsa-guide-banner__benefits"><?php esc_html_e( 'No extra uploads · Effortless updates · All features free', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 			</section>
+		</div>
+		<div id="jzsa-guide-video-dialog" class="jzsa-guide-video" hidden>
+			<div class="jzsa-guide-video__panel" role="dialog" aria-modal="true" aria-labelledby="jzsa-guide-video-title">
+				<button type="button" class="jzsa-guide-video__close" aria-label="<?php esc_attr_e( 'Close video', 'janzeman-shared-albums-for-google-photos' ); ?>">&times;</button>
+				<h2 id="jzsa-guide-video-title"><?php esc_html_e( 'Watch how Shared Albums works', 'janzeman-shared-albums-for-google-photos' ); ?></h2>
+				<div class="jzsa-guide-video__content">
+					<div class="jzsa-guide-video__player"></div>
+				</div>
+				<p class="jzsa-guide-video__fallback"><?php esc_html_e( 'Video not playing?', 'janzeman-shared-albums-for-google-photos' ); ?> <a href="https://youtu.be/8ec0tEAm3AU" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Watch on YouTube', 'janzeman-shared-albums-for-google-photos' ); ?></a></p>
+			</div>
 		</div>
 		<?php
 	}

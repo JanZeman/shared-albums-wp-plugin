@@ -1876,6 +1876,7 @@ function jzsaSetupCodeBlock( block ) {
  * Bind click handlers to copy buttons and wire up the Playground preview.
  */
 function jzsaInitAdminSettings() {
+	jzsaBindGuideVideo();
 	var blocks = document.querySelectorAll( '.jzsa-code-block' );
 
 	blocks.forEach( function ( block ) {
@@ -2317,6 +2318,61 @@ function jzsaBindSampleLinks() {
 			} );
 			save();
 		} );
+	} );
+}
+
+/** Bind the Guide video without loading external content until requested. */
+function jzsaBindGuideVideo() {
+	var launch = document.querySelector( '.jzsa-guide-video-launch' );
+	var overlay = document.getElementById( 'jzsa-guide-video-dialog' );
+	if ( ! launch || ! overlay || overlay.dataset.bound === 'true' ) { return; }
+	overlay.dataset.bound = 'true';
+	var panel = overlay.querySelector( '.jzsa-guide-video__panel' );
+	var close = overlay.querySelector( '.jzsa-guide-video__close' );
+	var player = overlay.querySelector( '.jzsa-guide-video__player' );
+	var previousFocus;
+
+	function startIntro() {
+		if ( document.hidden ) { return; }
+		launch.classList.add( 'is-introducing' );
+		document.removeEventListener( 'visibilitychange', startIntro );
+	}
+	document.addEventListener( 'visibilitychange', startIntro );
+	startIntro();
+
+	function dismiss() {
+		overlay.hidden = true;
+		player.replaceChildren();
+		if ( previousFocus && previousFocus.isConnected ) { previousFocus.focus(); }
+	}
+	launch.addEventListener( 'click', function () {
+		previousFocus = document.activeElement;
+		overlay.hidden = false;
+		var frame = document.createElement( 'iframe' );
+		frame.title = document.getElementById( 'jzsa-guide-video-title' ).textContent;
+		frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+		frame.allowFullscreen = true;
+		frame.src = 'https://www.youtube-nocookie.com/embed/8ec0tEAm3AU?autoplay=1';
+		player.appendChild( frame );
+		close.focus();
+	} );
+	close.addEventListener( 'click', dismiss );
+	overlay.addEventListener( 'click', function ( event ) {
+		if ( event.target === overlay ) { dismiss(); }
+	} );
+	document.addEventListener( 'keydown', function ( event ) {
+		if ( overlay.hidden ) { return; }
+		if ( event.key === 'Escape' ) { event.preventDefault(); dismiss(); return; }
+		if ( event.key !== 'Tab' ) { return; }
+		var focusable = Array.prototype.filter.call( panel.querySelectorAll( 'button, a[href], iframe' ), function ( el ) {
+			return ! el.hidden && el.getClientRects().length > 0;
+		} );
+		if ( ! focusable.length ) { event.preventDefault(); return; }
+		var index = focusable.indexOf( document.activeElement );
+		var next = index < 0 ? ( event.shiftKey ? focusable.length - 1 : 0 ) :
+			( index + ( event.shiftKey ? -1 : 1 ) + focusable.length ) % focusable.length;
+		event.preventDefault();
+		focusable[next].focus();
 	} );
 }
 

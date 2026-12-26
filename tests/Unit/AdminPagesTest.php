@@ -54,6 +54,15 @@ class AdminPagesTest extends TestCase {
 		$this->fail( 'Expected ' . $method . ' to send a JSON response.' );
 	}
 
+	public function test_guide_video_banner_does_not_store_visit_counts(): void {
+		$method = $this->reflection->getMethod( 'render_guide_banner' );
+		ob_start();
+		$method->invoke( $this->admin_pages );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'jzsa-guide-video-launch', $html );
+		$this->assertEmpty( $GLOBALS['jzsa_test_user_meta'] );
+	}
+
 	public function test_plugin_action_links_prioritize_guide_settings_and_community(): void {
 		$links = JZSA_Admin_Pages::add_plugin_action_links( array( '<a href="plugins.php">Deactivate</a>' ) );
 

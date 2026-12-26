@@ -1089,6 +1089,11 @@ html.jzsa-lightbox-open body {
 .jzsa-album.jzsa-lightbox-active:not([data-lightbox-fullscreen="button"]) > .jzsa-lightbox-close {
     right: 0;
 }
+/* In a carousel Lightbox, Close moves only when lightbox-fullscreen explicitly
+   enables its adjacent Fullscreen control. */
+.jzsa-album.jzsa-lightbox-active.jzsa-carousel-tile-fs-enabled[data-lightbox-fullscreen="button"] > .jzsa-lightbox-close {
+    right: calc(var(--jzsa-controls-circle-size-fs, 55px) + 6px);
+}
 /* Hide the lightbox close button in native fullscreen. Esc (or the fullscreen
    button) exits back to the lightbox; no need for a separate close affordance. */
 .jzsa-album.jzsa-lightbox-active:fullscreen > .jzsa-lightbox-close,
@@ -1377,9 +1382,12 @@ html.jzsa-lightbox-open body {
 /* Keep the container-level fullscreen button available while fullscreen is active
    so exiting fullscreen is always obvious. */
 .jzsa-album.jzsa-carousel-tile-fs-enabled:fullscreen > .swiper-button-fullscreen,
-.jzsa-album.jzsa-carousel-tile-fs-enabled:-webkit-full-screen > .swiper-button-fullscreen,
-.jzsa-album.jzsa-carousel-tile-fs-enabled.jzsa-is-fullscreen > .swiper-button-fullscreen,
-.jzsa-album.jzsa-carousel-tile-fs-enabled.jzsa-pseudo-fullscreen > .swiper-button-fullscreen {
+.jzsa-album.jzsa-carousel-tile-fs-enabled:-webkit-full-screen > .swiper-button-fullscreen {
+    display: flex !important;
+}
+.jzsa-album.jzsa-carousel-tile-fs-enabled.jzsa-is-fullscreen:not(.jzsa-lightbox-active) > .swiper-button-fullscreen,
+.jzsa-album.jzsa-carousel-tile-fs-enabled.jzsa-pseudo-fullscreen:not(.jzsa-lightbox-active) > .swiper-button-fullscreen,
+.jzsa-album.jzsa-carousel-tile-fs-enabled.jzsa-lightbox-active[data-lightbox-fullscreen="button"] > .swiper-button-fullscreen {
     display: flex !important;
 }
 
