@@ -13,7 +13,7 @@ function setup() {
       <div id="jzsa-guide-video-dialog" hidden><div class="jzsa-guide-video__panel">
       <button class="jzsa-guide-video__close">Close</button><h2 id="jzsa-guide-video-title">Video</h2>
       <div class="jzsa-guide-video__player"></div>
-      <a href="https://youtu.be/8ec0tEAm3AU">YouTube</a></div></div>`;
+      <a href="https://youtu.be/21Hs0JzX0F4">YouTube</a></div></div>`;
     const bind = new Function(code + '\nreturn jzsaBindGuideVideo;')();
     bind();
     return {
@@ -32,7 +32,7 @@ describe('Guide video consent', () => {
         launch.click();
         expect(overlay.hidden).toBe(false);
         expect(document.activeElement).toBe(close);
-        expect(document.querySelector('iframe').src).toBe('https://www.youtube-nocookie.com/embed/8ec0tEAm3AU?autoplay=1');
+        expect(document.querySelector('iframe').src).toBe('https://www.youtube-nocookie.com/embed/21Hs0JzX0F4?autoplay=1');
         close.click();
         expect(overlay.hidden).toBe(true);
         expect(document.querySelector('iframe')).toBeNull();

@@ -892,7 +892,7 @@ class JZSA_Admin_Pages {
 				<div class="jzsa-guide-video__content">
 					<div class="jzsa-guide-video__player"></div>
 				</div>
-				<p class="jzsa-guide-video__fallback"><?php esc_html_e( 'Video not playing?', 'janzeman-shared-albums-for-google-photos' ); ?> <a href="https://youtu.be/8ec0tEAm3AU" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Watch on YouTube', 'janzeman-shared-albums-for-google-photos' ); ?></a></p>
+				<p class="jzsa-guide-video__fallback"><?php esc_html_e( 'Video not playing?', 'janzeman-shared-albums-for-google-photos' ); ?> <a href="https://youtu.be/21Hs0JzX0F4" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Watch on YouTube', 'janzeman-shared-albums-for-google-photos' ); ?></a></p>
 			</div>
 		</div>
 		<?php

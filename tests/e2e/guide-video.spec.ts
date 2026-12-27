@@ -25,7 +25,7 @@ test('Guide video launches after disclosure and restores focus on close @cross-b
     await expect(dialog).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('video-dialog.png') });
     const frame = page.locator('#jzsa-guide-video-dialog iframe');
-    await expect(frame).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/8ec0tEAm3AU\?autoplay=1/);
+    await expect(frame).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/21Hs0JzX0F4\?autoplay=1/);
     await expect.poll(() => externalRequests.length).toBeGreaterThan(0);
     await page.keyboard.press('Shift+Tab');
     await expect(dialog.getByRole('link', { name: 'Watch on YouTube' })).toBeFocused();
