@@ -4,18 +4,12 @@ import { loadHelpers } from '../helpers/loadFromSwiperInit.js';
 // Google videos play from Google's web renditions (video-quality picks the first one)
 // and fall back along GOOGLE_VIDEO_ORDER when a rendition does not load.
 const BASE = 'https://lh3.googleusercontent.com/pw/AP1GczABC_def-123';
-const GOOGLE_VIDEO_ORDER = {
-    'auto': ['m22', 'm37', 'm18', 'dv'],
-    '720p': ['m22', 'm37', 'm18', 'dv'],
-    '1080p': ['m37', 'm22', 'm18', 'dv'],
-    'original': ['dv']
-};
-const GOOGLE_VIDEO_URL_PATTERN = /^(https:\/\/lh\d*\.googleusercontent\.com\/[^=?#]+)=(m\d+|dv)$/;
 
 function urlHelpers() {
     return loadHelpers(
         ['parseGoogleVideoUrl', 'googleVideoOrder', 'videoPlaybackUrl', 'nextVideoPlaybackUrl', 'originalVideoUrl'],
-        { GOOGLE_VIDEO_ORDER, GOOGLE_VIDEO_URL_PATTERN }
+        {},
+        ['GOOGLE_VIDEO_ORDER', 'GOOGLE_VIDEO_URL_PATTERN']
     );
 }
 
