@@ -367,6 +367,24 @@
     }
 
     /**
+     * Ids of the controls that stay on a small surface, most important first. A group
+     * (both arrows) stays or goes as a whole, because one lonely arrow helps nobody.
+     */
+    function retainedControls(controls, maxControls) {
+        var retained = new Set();
+        for (var i = 0; i < controls.length; i++) {
+            var control = controls[i];
+            if (retained.has(control.id)) continue;
+            var members = control.group === undefined ? [control] : controls.filter(function (item) {
+                return item.group === control.group;
+            });
+            if (retained.size + members.length > maxControls && !control.pinned) break;
+            members.forEach(function (item) { retained.add(item.id); });
+        }
+        return retained;
+    }
+
+    /**
      * Try the authored layout first, then apply adapter-supplied reversible
      * degradations in order. This core only consumes measurements and returns
      * effective state; it never mutates the requested configuration or DOM.
@@ -410,7 +428,7 @@
                 var controls = eligibleItems.filter(function (item) { return item.kind === 'control'; })
                     .sort(function (a, b) { return Number(!!b.pinned) - Number(!!a.pinned) || (b.priority || 0) - (a.priority || 0) ||
                         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
-                var retained = new Set(controls.slice(0, profile.maxControls).map(function (item) { return item.id; }));
+                var retained = retainedControls(controls, profile.maxControls);
                 eligibleItems = eligibleItems.filter(function (item) {
                     if (item.kind === 'control' && !retained.has(item.id) && !item.pinned) { profileHidden.push(item.id); return false; }
                     return true;

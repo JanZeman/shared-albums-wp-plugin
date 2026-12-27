@@ -93,6 +93,30 @@ describe('admin preview feedback', () => {
         expect(button.classList.contains('jzsa-flash-success')).toBe(false);
     });
 
+    test('a button that starts two previews is freed by the last one, with its own label', async () => {
+        vi.useFakeTimers();
+        const first = deferred(), second = deferred();
+        const fetch = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+        const { jzsaApplyPreview } = load(fetch);
+        const button = document.createElement('button'), preview = document.createElement('div');
+        button.textContent = 'Apply';
+        // A double click: the shortcode check runs first, so the button is not disabled yet.
+        const a = jzsaApplyPreview(null, button, preview, null, '[first]');
+        const b = jzsaApplyPreview(null, button, preview, null, '[second]');
+
+        first.resolve(response({ success: true, data: { html: '<p>first</p>' } }));
+        await a;
+        expect(button.disabled).toBe(true);
+        expect(preview.textContent).toBe('');
+
+        second.resolve(response({ success: true, data: { html: '<p>second</p>' } }));
+        await b;
+        expect(button.disabled).toBe(false);
+        expect(preview.textContent).toBe('second');
+        vi.advanceTimersByTime(1200);
+        expect(button.textContent).toBe('Apply');
+    });
+
     test('both preview error paths display server messages as plain text', async () => {
         const message = '<img src=x onerror=alert(1)>';
         const fetch = vi.fn().mockResolvedValue(response({ success: false, data: message }));

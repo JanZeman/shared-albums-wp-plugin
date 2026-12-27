@@ -864,13 +864,45 @@ class JZSA_Renderer {
 			return '';
 		}
 
+		// inline-adapter.js lists what is hidden or reduced, and where, with these texts.
+		$texts = array(
+			/* translators: %s: list of hidden or smaller items, e.g. "Hidden: counter (photo 1)". */
+			'affected'    => __( 'Affected: %s.', 'janzeman-shared-albums-for-google-photos' ),
+			/* translators: %s: a hidden item, e.g. "counter". */
+			'hidden'      => __( 'Hidden: %s', 'janzeman-shared-albums-for-google-photos' ),
+			/* translators: %s: something that was made smaller, e.g. "text size". */
+			'reduced'     => __( 'Reduced: %s', 'janzeman-shared-albums-for-google-photos' ),
+			/* translators: %d: number of the photo in the album. */
+			'photo'       => __( 'photo %d', 'janzeman-shared-albums-for-google-photos' ),
+			/* translators: %d: number of the gallery tile. */
+			'tile'        => __( 'tile %d', 'janzeman-shared-albums-for-google-photos' ),
+			'viewer'      => __( 'viewer', 'janzeman-shared-albums-for-google-photos' ),
+			'counter'     => __( 'counter', 'janzeman-shared-albums-for-google-photos' ),
+			'text'        => __( 'text', 'janzeman-shared-albums-for-google-photos' ),
+			'mosaic'      => __( 'mosaic thumbnails', 'janzeman-shared-albums-for-google-photos' ),
+			'previous'    => __( 'previous arrow', 'janzeman-shared-albums-for-google-photos' ),
+			'next'        => __( 'next arrow', 'janzeman-shared-albums-for-google-photos' ),
+			'fullscreen'  => __( 'fullscreen button', 'janzeman-shared-albums-for-google-photos' ),
+			'openViewer'  => __( 'viewer button', 'janzeman-shared-albums-for-google-photos' ),
+			'open'        => __( 'open button', 'janzeman-shared-albums-for-google-photos' ),
+			'download'    => __( 'download button', 'janzeman-shared-albums-for-google-photos' ),
+			'playPause'   => __( 'play/pause button', 'janzeman-shared-albums-for-google-photos' ),
+			'close'       => __( 'close button', 'janzeman-shared-albums-for-google-photos' ),
+			'spacing'     => __( 'spacing', 'janzeman-shared-albums-for-google-photos' ),
+			'fontSize'    => __( 'text size', 'janzeman-shared-albums-for-google-photos' ),
+			'information' => __( 'information spacing', 'janzeman-shared-albums-for-google-photos' ),
+			'oneLine'     => __( 'text shortened to one line', 'janzeman-shared-albums-for-google-photos' ),
+			'imageOnly'   => __( 'everything except the photo is hidden', 'janzeman-shared-albums-for-google-photos' ),
+		);
+
 		return sprintf(
-			'<div id="jzsa-layout-warning-%1$s" class="jzsa-warning jzsa-layout-degradation-warning" role="status" aria-live="polite" hidden style="border: 1px solid #e3c58a; border-left: 4px solid #b7791f; border-radius: 8px; padding: 13px 12px; margin: 8px; background: #fffaf0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
+			'<div id="jzsa-layout-warning-%1$s" class="jzsa-warning jzsa-layout-degradation-warning" data-jzsa-texts="%4$s" role="status" aria-live="polite" hidden style="border: 1px solid #e3c58a; border-left: 4px solid #b7791f; border-radius: 8px; padding: 13px 12px; margin: 8px; background: #fffaf0; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif;">' .
 			'<p style="margin: 0; color: #6b4e12; font-size: 13px; line-height: 1.5;"><strong>%2$s</strong> %3$s</p>' .
 			'</div>',
 			esc_attr( $gallery_id ),
 			esc_html__( 'Warning (visible to administrators only):', 'janzeman-shared-albums-for-google-photos' ),
-			esc_html__( 'Some controls, photo information, or mosaic thumbnails are smaller or hidden because the available space is too small. Increase the gallery or tile size, or show fewer columns, to make more room.', 'janzeman-shared-albums-for-google-photos' )
+			esc_html__( 'Some controls, photo information, or mosaic thumbnails are smaller or hidden because the available space is too small. Increase the gallery or tile size, or show fewer columns, to make more room.', 'janzeman-shared-albums-for-google-photos' ),
+			esc_attr( wp_json_encode( $texts ) )
 		);
 	}
 

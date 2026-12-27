@@ -192,7 +192,8 @@ test.describe('Admin - Settings page', () => {
         });
 
         try {
-            await page.locator(`input[name="jzsa-default-viewer"][value="${proposedViewer}"]`).check();
+            // Not check(): the rejected save may restore the old choice before check() has looked.
+            await page.locator(`input[name="jzsa-default-viewer"][value="${proposedViewer}"]`).click();
             await expect(viewerStatus).toHaveText('Could not save the setting.');
             await expect(page.locator(`input[name="jzsa-default-viewer"][value="${originalViewer}"]`)).toBeChecked();
 

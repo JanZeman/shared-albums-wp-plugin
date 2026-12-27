@@ -31,6 +31,8 @@ describe('refreshAlbumUrls album access token', () => {
         const { refreshAlbumUrls } = loadHelpers(['refreshAlbumUrls'], {
             $,
             _refreshPromises: {},
+            _refreshCount: 0,
+            _newestRefresh: {},
             jzsaAjax: { ajaxUrl: '/wp-admin/admin-ajax.php', refreshNonce: 'nonce' },
             shortMediaUrl: (url) => url,
             traceVideoHeal: () => {},

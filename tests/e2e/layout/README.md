@@ -25,6 +25,9 @@ from lightbox`.
 | OVERLAP | No two controls or text boxes overlap. |
 | ROW | A top button stays in the top half, the play button in the bottom half. |
 | ARROWS-LEVEL | Both arrows sit at the same height. |
+| ARROWS-PAIR | The layout shows both arrows or neither. |
+| ESSENTIAL | The layout never hides the way out of a viewer, nor the button that opens one where a control fits. On small video tiles the play button may leave no room for it. |
+| EMPTIED | A surface of at least 200x200 px never loses all its buttons and text. |
 | ARROWS-GAP | An arrow keeps at least 6 px from a button above or below it. |
 | CENTER | Centered text is centered, except in the row of the top buttons. |
 | ONE-LINE | Text is one line high when its one line fits its box. |

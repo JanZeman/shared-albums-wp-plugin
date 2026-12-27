@@ -862,6 +862,24 @@ background-color: var(--gallery-bg-color, #FFFFFF);
     transform-origin: center right;
 }
 
+/* On a right-to-left site photos follow each other to the left, so the arrows swap sides. */
+.jzsa-album.swiper-rtl > .swiper-button-prev:not(.jzsa-mosaic-arrow) {
+    left: auto;
+    right: 0;
+    transform-origin: center right;
+}
+
+.jzsa-album.swiper-rtl > .swiper-button-next:not(.jzsa-mosaic-arrow) {
+    left: 0;
+    right: auto;
+    transform-origin: center left;
+}
+
+.jzsa-album.swiper-rtl > .swiper-button-prev:not(.jzsa-mosaic-arrow):after,
+.jzsa-album.swiper-rtl > .swiper-button-next:not(.jzsa-mosaic-arrow):after {
+    scale: -1 1;
+}
+
 .jzsa-album:fullscreen .swiper-button-play-pause,
 .jzsa-album:-webkit-full-screen .swiper-button-play-pause,
 .jzsa-album.jzsa-pseudo-fullscreen .swiper-button-play-pause {

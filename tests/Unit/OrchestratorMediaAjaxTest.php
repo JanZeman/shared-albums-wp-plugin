@@ -4,6 +4,7 @@ declare( strict_types=1 );
 
 namespace JZSA\Tests\Unit;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use JZSA_Shared_Albums;
@@ -11,6 +12,8 @@ use JZSA_Shared_Albums;
 class OrchestratorMediaAjaxFakeProvider {
     public int $fetch_calls = 0;
     public array $album_result;
+    /** @var callable|null Runs while an album is being fetched. */
+    public $during_fetch = null;
 
     public function __construct() {
         $this->album_result = array(
@@ -28,7 +31,13 @@ class OrchestratorMediaAjaxFakeProvider {
 
     public function fetch_album( string $url ): array {
         $this->fetch_calls++;
-        return $this->album_result;
+        $result = $this->album_result;
+        if ( $this->during_fetch ) {
+            $callback           = $this->during_fetch;
+            $this->during_fetch = null;
+            $callback();
+        }
+        return $result;
     }
 
     public function extract_individual_photo_meta( string $html ): array {
@@ -884,6 +893,77 @@ class OrchestratorMediaAjaxTest extends TestCase {
                 $this->assertSame( array(), $GLOBALS['jzsa_test_http_requests'], $album_url );
             }
         }
+    }
+
+    #[DataProvider( 'malformedAlbumUrls' )]
+    public function test_malformed_album_url_fails_cleanly_before_authorization( $album_url ): void {
+        $GLOBALS['jzsa_test_nonce_valid'] = false;
+        foreach ( array( 'handle_fetch_album_chunk', 'handle_refresh_urls' ) as $method ) {
+            $_POST    = array( 'album_url' => $album_url, 'album_access_token' => array( 'x' ), 'nonce' => array( 'x' ) );
+            $response = $this->callAjax( $method );
+
+            $this->assertFalse( $response->success );
+            $this->assertSame( 'Missing album URL', $response->data );
+        }
+        $this->assertSame( 0, $this->provider->fetch_calls );
+    }
+
+    public static function malformedAlbumUrls(): array {
+        return array(
+            'list'       => array( array( 'https://photos.google.com/share/x' ) ),
+            'nested'     => array( array( 'a' => array( 'b' => 'c' ) ) ),
+            'empty list' => array( array() ),
+            'empty'      => array( '' ),
+        );
+    }
+
+    public function test_refreshes_of_one_album_share_a_recent_fetch(): void {
+        $album_url   = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $refresh_key = 'jzsa_refreshed_' . md5( $album_url );
+        $refresh     = function ( bool $forced, float $seconds_later = 0 ) use ( $album_url, $refresh_key ) {
+            if ( isset( $GLOBALS['jzsa_test_transients'][ $refresh_key ] ) ) {
+                $GLOBALS['jzsa_test_transients'][ $refresh_key ] -= $seconds_later;
+            }
+            $_POST = array( 'nonce' => 'ok', 'album_url' => $album_url, 'force_refresh' => $forced ? '1' : '0' );
+            $response = $this->callAjax( 'handle_refresh_urls' );
+            $this->assertTrue( $response->success );
+            $this->assertCount( 2, $response->data['photos'] );
+            return $this->provider->fetch_calls;
+        };
+
+        $this->assertSame( 1, $refresh( false ), 'The first request fetches the album.' );
+        $this->assertSame( 1, $refresh( false, 30 ), 'Half a minute later its answer is still used.' );
+        $this->assertSame( 2, $refresh( true ), 'A visitor whose video still fails gets a new fetch.' );
+        $this->assertSame( 2, $refresh( true, 1 ), 'Visitors who fail together share it.' );
+        $this->assertSame( 3, $refresh( false, 61 ), 'After a minute the album is fetched again.' );
+    }
+
+    public function test_refresh_fetches_again_after_the_album_cache_was_cleared(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $_POST     = array( 'nonce' => 'ok', 'album_url' => $album_url );
+        $this->callAjax( 'handle_refresh_urls' );
+        unset( $GLOBALS['jzsa_test_transients'][ $this->invoke( 'get_cache_key', $album_url ) ] );
+
+        $this->assertTrue( $this->callAjax( 'handle_refresh_urls' )->success );
+        $this->assertSame( 2, $this->provider->fetch_calls );
+    }
+
+    public function test_slow_refresh_does_not_overwrite_a_newer_one(): void {
+        $album_url = 'https://photos.google.com/share/AF1QipAlbum?key=abc';
+        $_POST     = array( 'nonce' => 'ok', 'album_url' => $album_url, 'force_refresh' => '1' );
+        $this->provider->during_fetch = function () {
+            $this->provider->album_result['data']['title']           = 'Newer Album';
+            $this->provider->album_result['data']['photos'][0]['id'] = 'NEWER';
+            usleep( 1000 );
+            $this->assertSame( 'NEWER', $this->callAjax( 'handle_refresh_urls' )->data['photos'][0]['id'] );
+        };
+
+        $response = $this->callAjax( 'handle_refresh_urls' );
+
+        $this->assertSame( 2, $this->provider->fetch_calls );
+        $this->assertSame( 'NEWER', $response->data['photos'][0]['id'] );
+        $this->assertSame( 'Newer Album', $GLOBALS['jzsa_test_transients'][ $this->invoke( 'get_cache_key', $album_url ) ]['title'] );
+        $this->assertSame( 'Newer Album', $GLOBALS['jzsa_test_transients'][ $this->invoke( 'get_backup_cache_key', $album_url ) ]['title'] );
     }
 
     public function test_refresh_urls_rejects_invalid_nonce(): void {

@@ -106,6 +106,32 @@ describe('progressive layout planning', () => {
         expect(result.placements.map(({ id }) => id)).toEqual(['action-primary']);
     });
 
+    describe('keeps both arrows or neither when a small photo has no room for every control', () => {
+        const control = (id, priority, anchor, y, extra = {}) => ({ id, kind: 'control', priority, anchor, y, order: 0,
+            minWidth: 24, wrap: false, measurement: { state: 'known', width: 24, height: 24 }, ...extra });
+        const arrows = (extra = {}) => [
+            control('previous', 90, 'left', 60, { group: 'arrows' }),
+            control('next', 90, 'right', 60, { group: 'arrows', ...extra }),
+        ];
+        const viewers = [control('lightbox', 100, 'right', 4), control('fullscreen', 100, 'left', 4)];
+        const plan = (size, items, controlsStyle) => computeProgressiveLayout(input({
+            stage: { x: 0, y: 0, width: 160, height: size }, items, controlsStyle }));
+        const shown = (result) => result.placements.map(({ id }) => id).sort();
+
+        test.each([
+            ['Classic, one control allowed', 60, [...arrows()], 'classic', []],
+            ['Classic, room for the viewer button and both arrows', 100, [viewers[0], ...arrows()], 'classic', ['lightbox', 'next', 'previous']],
+            ['Classic, two viewer buttons take the room', 100, [...viewers, ...arrows()], 'classic', ['fullscreen', 'lightbox']],
+            ['modern, one control allowed', 30, [...arrows()], 'outline', []],
+            ['modern, two viewer buttons take the room', 100, [...viewers, ...arrows()], 'outline', ['fullscreen', 'lightbox']],
+            ['a focused arrow keeps its pair', 100, [...viewers, ...arrows({ pinned: true })], 'classic', ['fullscreen', 'next', 'previous']],
+        ])('%s', (name, size, items, style, expected) => {
+            const result = plan(size, items, style);
+            expect(result.status).toBe('ok');
+            expect(shown(result)).toEqual(expected);
+        });
+    });
+
     test('hides even pinned controls below the 24px minimum surface size', () => {
         const pinnedClose = { ...primary, id: 'action-close', pinned: true, minWidth: 24,
             measurement: { state: 'known', width: 24, height: 24 } };

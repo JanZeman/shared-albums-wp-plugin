@@ -41,6 +41,25 @@ test('Guide video launches after disclosure and restores focus on close @cross-b
     await expect(dialog).toBeHidden();
 });
 
+test('Guide video tells YouTube the site even when the page sends no referrer', async ({ page }) => {
+    const referrers: (string | undefined)[] = [];
+    await page.route(/youtube-nocookie\.com/, async route => {
+        referrers.push((await route.request().allHeaders()).referer);
+        await route.abort();
+    });
+    await loginAsAdmin(page);
+    await page.goto(guide);
+    await page.evaluate(() => {
+        const meta = document.createElement('meta');
+        meta.name = 'referrer';
+        meta.content = 'no-referrer';
+        document.head.appendChild(meta);
+    });
+    await page.locator('.jzsa-guide-video-launch').click();
+    await expect.poll(() => referrers.length).toBeGreaterThan(0);
+    expect(referrers[0]).toBe(new URL('/', page.url()).href);
+});
+
 for (const width of [375, 768, 1280]) {
     test(`Guide video layout fits a ${width}px viewport`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 900 });

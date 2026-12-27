@@ -265,6 +265,60 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
+    test('measuring text adds nothing to the page and leaves the text box as it was', () => {
+        const { host, title } = fixture();
+        const before = title.getAttribute('style');
+        const markup = document.body.innerHTML;
+        const append = Node.prototype.appendChild;
+        const appended = [];
+        Node.prototype.appendChild = function (node) { appended.push(node); return append.call(this, node); };
+        try {
+            adapter.plan(host, engine);
+        } finally {
+            Node.prototype.appendChild = append;
+        }
+        expect(appended).toEqual([]);
+        expect(title.getAttribute('style')).toBe(before);
+        expect(document.body.innerHTML).toBe(markup);
+    });
+
+    test('a theme that animates every button does not animate the way to the planned place', () => {
+        const { host, primary, secondary } = fixture();
+        primary.style.setProperty('transition-property', 'all');
+        primary.style.setProperty('transition-duration', '0.3s');
+        secondary.style.setProperty('transition-property', 'opacity');
+        secondary.style.setProperty('transition-duration', '0.3s');
+        const frames = [];
+        const originalRequest = window.requestAnimationFrame;
+        window.requestAnimationFrame = (callback) => frames.push(callback);
+        const controller = adapter.createController(host, engine);
+        frames.forEach((callback) => callback());
+        window.requestAnimationFrame = originalRequest;
+
+        expect(primary.style.getPropertyValue('transition-property')).not.toMatch(/all|left|width|opacity/);
+        expect(secondary.style.getPropertyValue('transition-property')).toBe('opacity');
+        controller.dispose();
+    });
+
+    test('a plan the CSS of the site keeps from being applied leaves the controls visible', () => {
+        const { host, primary } = fixture();
+        setRect(host, { x: 0, y: 0, width: 400, height: 300 });
+        const box = { x: 20, y: 10, left: 20, top: 10, right: 140, bottom: 54, width: 120, height: 44 };
+        primary.getBoundingClientRect = () => ({ ...box, x: box.x + (primary.style.width === '44px' ? 0 : 5) });
+
+        const frames = [];
+        const originalRequest = window.requestAnimationFrame;
+        window.requestAnimationFrame = (callback) => frames.push(callback);
+        const controller = adapter.createController(host, engine);
+        frames.forEach((callback) => callback());
+        window.requestAnimationFrame = originalRequest;
+
+        expect(getComputedStyle(primary).display).not.toBe('none');
+        expect(primary.getAttribute('aria-hidden')).toBeNull();
+        expect(document.getElementById('jzsa-layout-warning-' + host.id).hidden).toBe(true);
+        controller.dispose();
+    });
+
     test('shrinks controls and ellipsizes information in small zones before reducing its font', () => {
         const { host, primary, secondary, title } = fixture();
         const warning = document.getElementById('jzsa-layout-warning-' + host.id);
@@ -406,6 +460,43 @@ describe('inline progressive layout adapter', () => {
         const input = adapter.snapshot(host, true);
         const closeItem = input.items.find(({ id }) => id === 'action-2');
         expect(closeItem).toMatchObject({ pinned: true, priority: 110 });
+    });
+
+    test('says what is hidden in the language of the site', () => {
+        const { host, title } = fixture();
+        title.textContent = 'Only $& 5';
+        const warning = document.getElementById('jzsa-layout-warning-gallery-test');
+        warning.append(document.createElement('p'));
+        warning.setAttribute('data-jzsa-texts', JSON.stringify({ affected: 'Betroffen: %s.', hidden: 'Ausgeblendet: %s',
+            text: 'Text', download: 'Download-Schaltfläche', mosaic: 'Mosaik' }));
+
+        adapter.apply(host, { status: 'ok', placements: [], hidden: ['action-1', 'info.title'], degraded: [] });
+        expect(warning.textContent).toBe('Betroffen: Ausgeblendet: Download-Schaltfläche; Ausgeblendet: Text "Only $& 5".');
+
+        const mosaic = document.createElement('div');
+        adapter.setExternalDegradation(host, mosaic, true);
+        expect(warning.textContent).toContain('Ausgeblendet: Mosaik');
+    });
+
+    test('falls back to English when the notice has no usable texts', () => {
+        const { host } = fixture();
+        const warning = document.getElementById('jzsa-layout-warning-gallery-test');
+        warning.append(document.createElement('p'));
+        warning.setAttribute('data-jzsa-texts', 'not json');
+
+        adapter.apply(host, { status: 'ok', placements: [], hidden: ['action-0'], degraded: ['reduce-font-size'] });
+        expect(warning.textContent).toBe('Affected: Hidden: fullscreen button; Reduced: text size.');
+    });
+
+    test('pins the fullscreen button only while it is the way out of fullscreen', () => {
+        const { host } = fixture();
+        expect(host.querySelectorAll('.swiper-button-fullscreen')).toHaveLength(1);
+        const pinned = () => adapter.snapshot(host, true).items
+            .filter((item) => item.kind === 'control' && item.pinned).length;
+
+        expect(pinned()).toBe(0);
+        host.classList.add('jzsa-pseudo-fullscreen');
+        expect(pinned()).toBe(1);
     });
 
     test('keeps layout planning active around visible video player controls', () => {

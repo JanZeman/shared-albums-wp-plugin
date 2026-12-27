@@ -18,6 +18,12 @@ import { execFileSync } from 'child_process';
  * - COMPACT: the open and download buttons stay side by side as the
  *   authored CSS places them (Classic glyphs at most 46 px apart center to
  *   center, other styles at most 20 px between the buttons).
+ * - ARROWS-PAIR: the layout shows both arrows or neither.
+ * - ESSENTIAL: on every surface that is large enough for one control, the layout keeps the
+ *   button that opens a viewer, and inside a viewer a visible way out (the close button, or
+ *   the fullscreen button of a viewer without one). A small video tile is the exception:
+ *   its play button may leave no room for another button.
+ * - EMPTIED: a surface of at least 200x200 px never loses all its buttons and text.
  * - EDGE: left or right aligned text with no button on its side of the row
  *   starts at most 10 px from that edge.
  */
@@ -118,6 +124,36 @@ export async function layoutViolations(surface: Locator, options: { viewer?: boo
             if (has(item, TOP) && center > middle + 0.5) violations.push({ rule: 'ROW', detail: `top button ${item.name} at ${fmt(item.r)} is in the bottom half` });
             if (has(item, BOTTOM) && center < middle - 0.5) violations.push({ rule: 'ROW', detail: `bottom button ${item.name} at ${fmt(item.r)} is in the top half` });
         }
+        // What the layout hid itself; other rules (hover, video playing, one photo) hide items too.
+        const hiddenByLayout = Array.from(root.querySelectorAll(selector)).filter((node) => {
+            const el = node as HTMLElement;
+            return el.style.display === 'none' && el.style.getPropertyPriority('display') === 'important';
+        }) as HTMLElement[];
+        const arrowShown = items.some((item) => has(item, ARROWS));
+        const focused = items.some((item) => has(item, ARROWS) && item.el === document.activeElement);
+        if (arrowShown && !focused && hiddenByLayout.some((el) => ARROWS.some((c) => el.classList.contains(c)))) {
+            violations.push({ rule: 'ARROWS-PAIR', detail: 'the layout hid only one of the two arrows' });
+        }
+        const isClassic = (root.closest('[data-jzsa-controls-style]')?.getAttribute('data-jzsa-controls-style') ?? 'classic') === 'classic';
+        if (Math.min(rootRect.width, rootRect.height) >= (isClassic ? 48 : 24)) {
+            const WAY_OUT = ['jzsa-lightbox-close'];
+            const OPENS = ['swiper-button-lightbox', 'swiper-button-fullscreen', 'jzsa-gallery-thumb-fs-btn'];
+            const lost = (list: string[]) => hiddenByLayout.some((el) => list.some((c) => el.classList.contains(c))) &&
+                !items.some((item) => has(item, list));
+            const wayOutShown = items.some((item) => has(item, WAY_OUT));
+            if (lost(WAY_OUT)) violations.push({ rule: 'ESSENTIAL', detail: 'the layout hid the way out of the viewer' });
+            // One 24 px control with the 10 px edge inset needs 34 px beside, above or below the play button.
+            const play = root.querySelector('.plyr__control--overlaid')?.getBoundingClientRect();
+            const playFillsSurface = Boolean(play && play.width) && Math.max(
+                play!.left - rootRect.left, rootRect.right - play!.right,
+                play!.top - rootRect.top, rootRect.bottom - play!.bottom,
+            ) < 34;
+            if (lost(OPENS) && !wayOutShown && !playFillsSurface) violations.push({ rule: 'ESSENTIAL', detail: 'the layout hid the button that opens or leaves the viewer' });
+        }
+        if (rootRect.width >= 200 && rootRect.height >= 200 && hiddenByLayout.length &&
+            !items.some((item) => item.button || item.text)) {
+            violations.push({ rule: 'EMPTIED', detail: `all ${hiddenByLayout.length} buttons and texts were hidden` });
+        }
         const arrows = items.filter((item) => has(item, ARROWS));
         if (arrows.length === 2) {
             const [a, b] = arrows.map((item) => item.r.top + item.r.height / 2);
@@ -133,13 +169,12 @@ export async function layoutViolations(surface: Locator, options: { viewer?: boo
         }
         // The open and download buttons sit side by side in the top-left corner.
         const PAIR = ['swiper-button-external-link', 'swiper-button-download', 'jzsa-gallery-thumb-link-btn', 'jzsa-gallery-thumb-download-btn'];
-        const classic = (root.closest('[data-jzsa-controls-style]')?.getAttribute('data-jzsa-controls-style') ?? 'classic') === 'classic';
         const pair = items.filter((item) => has(item, PAIR)).sort((a, b) => a.r.left - b.r.left);
         if (pair.length === 2 && pair[0].r.top < pair[1].r.bottom && pair[1].r.top < pair[0].r.bottom) {
             const [a, b] = pair;
             // Classic buttons are hit areas around small glyphs, so compare their centers.
-            const distance = classic ? (b.r.left + b.r.width / 2) - (a.r.left + a.r.width / 2) : b.r.left - a.r.right;
-            const limit = classic ? 46 : 20;
+            const distance = isClassic ? (b.r.left + b.r.width / 2) - (a.r.left + a.r.width / 2) : b.r.left - a.r.right;
+            const limit = isClassic ? 46 : 20;
             if (distance > limit) violations.push({ rule: 'COMPACT', detail: `${a.name} and ${b.name} are ${Math.round(distance)} px apart (limit ${limit})` });
         }
         for (const item of items.filter((entry) => entry.el.classList.contains('jzsa-info-box'))) {

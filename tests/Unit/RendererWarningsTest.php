@@ -113,6 +113,22 @@ class RendererWarningsTest extends TestCase {
 		$this->assertStringContainsString( ' hidden ', $html );
 	}
 
+	public function test_progressive_layout_notice_carries_every_text_its_script_needs(): void {
+		$GLOBALS['jzsa_test_is_user_logged_in'] = true;
+		$GLOBALS['jzsa_test_current_user_can']  = true;
+
+		$html = $this->render( array( 'mode' => 'slider' ) );
+
+		$this->assertSame( 1, preg_match( '/data-jzsa-texts="([^"]+)"/', $html, $match ) );
+		$texts  = json_decode( html_entity_decode( $match[1], ENT_QUOTES ), true );
+		$script = file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/layout/inline-adapter.js' );
+		preg_match( '/var WARNING_TEXTS = \{(.*?)\};/s', $script, $block );
+		preg_match_all( "/(\\w+): '([^']*)'/", $block[1], $entries );
+
+		$this->assertNotEmpty( $entries[1] );
+		$this->assertSame( array_combine( $entries[1], $entries[2] ), $texts );
+	}
+
 	public function test_progressive_layout_notice_markup_is_not_sent_to_visitors(): void {
 		$GLOBALS['jzsa_test_is_user_logged_in'] = false;
 		$GLOBALS['jzsa_test_current_user_can']  = true;

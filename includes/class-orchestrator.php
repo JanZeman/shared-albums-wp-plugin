@@ -62,6 +62,22 @@ class JZSA_Shared_Albums {
 	const BACKUP_CACHE_TTL = 7 * DAY_IN_SECONDS;
 
 	/**
+	 * Seconds a refreshed album answers further refresh requests from the cache. One
+	 * expired album makes every open page ask for new URLs at about the same time.
+	 *
+	 * @var int
+	 */
+	const REFRESH_REUSE_SECONDS = 60;
+
+	/**
+	 * The same for a visitor whose video did not play with the refreshed URLs either
+	 * (force_refresh): only requests that arrive together share one fetch.
+	 *
+	 * @var int
+	 */
+	const FORCED_REFRESH_REUSE_SECONDS = 5;
+
+	/**
 	 * Seconds the comment and reaction counts of an album are kept: about as
 	 * long as the iCloud media URLs are used (15 minutes minus the buffer below).
 	 *
@@ -5002,6 +5018,22 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
+	 * Album URL of an AJAX request, or an empty string when it is missing or not a string.
+	 *
+	 * Read before the request is authorized, because the album access token belongs to
+	 * one album.
+	 *
+	 * @return string
+	 */
+	private function get_posted_album_url() {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- The callers check the nonce or the album access token.
+		return isset( $_POST['album_url'] ) && is_string( $_POST['album_url'] )
+			? esc_url_raw( wp_unslash( $_POST['album_url'] ) )
+			: '';
+		// phpcs:enable
+	}
+
+	/**
 	 * Handle AJAX request to fetch one visible chunk of a large slider album.
 	 *
 	 * Uses cached album data whenever possible so large pages can load a small
@@ -5012,7 +5044,7 @@ class JZSA_Shared_Albums {
 		$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
 		$nonce_valid = ! empty( $nonce ) && wp_verify_nonce( $nonce, 'jzsa_album_chunk' );
 
-		$album_url = isset( $_POST['album_url'] ) ? esc_url_raw( wp_unslash( $_POST['album_url'] ) ) : '';
+		$album_url = $this->get_posted_album_url();
 		if ( empty( $album_url ) ) {
 			wp_send_json_error( 'Missing album URL' );
 			return;
@@ -5074,6 +5106,26 @@ class JZSA_Shared_Albums {
 	}
 
 	/**
+	 * Cached album data when a refresh that started after the given moment stored it.
+	 *
+	 * @param string $album_url   Album URL.
+	 * @param string $refresh_key Transient that holds when the last stored refresh started.
+	 * @param float  $since       Unix time.
+	 * @return array|null
+	 */
+	private function get_album_refreshed_since( $album_url, $refresh_key, $since ) {
+		$refreshed_at = get_transient( $refresh_key );
+		if ( ! is_numeric( $refreshed_at ) || (float) $refreshed_at <= $since ) {
+			return null;
+		}
+
+		$cached_data = get_transient( $this->get_cache_key( $album_url ) );
+		return is_array( $cached_data ) && ! empty( $cached_data['photos'] ) && is_array( $cached_data['photos'] )
+			? $cached_data
+			: null;
+	}
+
+	/**
 	 * Build the standard AJAX photo payload from refreshed album data.
 	 *
 	 * @param string $album_url Album URL.
@@ -5101,13 +5153,15 @@ class JZSA_Shared_Albums {
 	 * Handle AJAX request to refresh expired media URLs.
 	 *
 	 * Re-fetches the album page from Google Photos and returns fresh URLs
-	 * so the frontend can update stale video/image sources.
+	 * so the frontend can update stale video/image sources. An album refreshed
+	 * moments ago is answered from the cache. Requests never wait for each other:
+	 * those that arrive during a fetch run their own.
 	 */
 	public function handle_refresh_urls() {
 		$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
 		$nonce_valid = ! empty( $nonce ) && wp_verify_nonce( $nonce, 'jzsa_refresh_urls' );
 
-		$album_url = isset( $_POST['album_url'] ) ? esc_url_raw( wp_unslash( $_POST['album_url'] ) ) : '';
+		$album_url = $this->get_posted_album_url();
 		if ( empty( $album_url ) ) {
 			wp_send_json_error( 'Missing album URL' );
 			return;
@@ -5120,10 +5174,27 @@ class JZSA_Shared_Albums {
 			return;
 		}
 
+		$forced      = ! empty( $_POST['force_refresh'] );
+		$reuse_age   = $forced ? self::FORCED_REFRESH_REUSE_SECONDS : self::REFRESH_REUSE_SECONDS;
+		$refresh_key = 'jzsa_refreshed_' . md5( $album_url );
+		$started     = microtime( true );
+		$cached_data = $this->get_album_refreshed_since( $album_url, $refresh_key, $started - $reuse_age );
+		if ( null !== $cached_data ) {
+			wp_send_json_success( array( 'photos' => $this->prepare_album_refresh_photos( $album_url, $cached_data ) ) );
+			return;
+		}
+
 		$result = $this->get_provider_for_url( $album_url )->fetch_album( $album_url );
 
 		if ( ! $result['success'] ) {
 			wp_send_json_error( $result['error'] );
+			return;
+		}
+
+		// A request that started later has already stored a newer album: keep that one.
+		$cached_data = $this->get_album_refreshed_since( $album_url, $refresh_key, $started );
+		if ( null !== $cached_data ) {
+			wp_send_json_success( array( 'photos' => $this->prepare_album_refresh_photos( $album_url, $cached_data ) ) );
 			return;
 		}
 
@@ -5148,6 +5219,7 @@ class JZSA_Shared_Albums {
 		// Keep the long-lived backup in sync so future fallbacks stay fresh.
 		set_transient( $this->get_backup_cache_key( $album_url ), $refreshed_data, self::BACKUP_CACHE_TTL );
 		$this->remember_media_map( $album_url, $result['data']['photos'] );
+		set_transient( $refresh_key, $started, self::REFRESH_REUSE_SECONDS );
 
 		$photos = $this->prepare_album_refresh_photos( $album_url, $refreshed_data );
 

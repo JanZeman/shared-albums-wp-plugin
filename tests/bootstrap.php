@@ -270,7 +270,7 @@ if ( ! function_exists( 'sanitize_url' ) ) {
     function sanitize_url( $url ) { return filter_var( $url, FILTER_SANITIZE_URL ); }
 }
 if ( ! function_exists( 'sanitize_text_field' ) ) {
-    function sanitize_text_field( $str ) { return trim( strip_tags( (string) $str ) ); }
+    function sanitize_text_field( $str ) { return is_array( $str ) ? '' : trim( strip_tags( (string) $str ) ); }
 }
 if ( ! function_exists( 'sanitize_textarea_field' ) ) {
     function sanitize_textarea_field( $str ) { return trim( strip_tags( (string) $str ) ); }

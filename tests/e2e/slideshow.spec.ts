@@ -87,7 +87,8 @@ test.describe('Slideshow - play/pause button', () => {
         const gap = await album.evaluate((element) => {
             const ring = element.querySelector('.jzsa-countdown-ring circle')!.getBoundingClientRect();
             const counter = element.querySelector('.swiper-pagination')!.getBoundingClientRect();
-            return counter.top - ring.bottom;
+            // The layout engine moves the counter above the button where both do not fit in one row.
+            return Math.max(counter.top - ring.bottom, ring.top - counter.bottom);
         });
         expect(gap).toBeGreaterThanOrEqual(2);
     });

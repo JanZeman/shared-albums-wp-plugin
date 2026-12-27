@@ -23,17 +23,48 @@
     var TILE_ACTION_SELECTOR = ':scope > .jzsa-gallery-thumb-fs-btn, :scope > .jzsa-gallery-thumb-link-btn, ' +
         ':scope > .jzsa-gallery-thumb-download-btn, :scope > .jzsa-carousel-slide-overlay-btn';
 
+    // English texts of the admin-only warning. The notice itself carries the translated
+    // ones (data-jzsa-texts, see render_progressive_layout_notice() in PHP).
+    var WARNING_TEXTS = {
+        affected: 'Affected: %s.', hidden: 'Hidden: %s', reduced: 'Reduced: %s',
+        photo: 'photo %d', tile: 'tile %d', viewer: 'viewer', counter: 'counter', text: 'text', mosaic: 'mosaic thumbnails',
+        previous: 'previous arrow', next: 'next arrow', fullscreen: 'fullscreen button', openViewer: 'viewer button',
+        open: 'open button', download: 'download button', playPause: 'play/pause button', close: 'close button',
+        spacing: 'spacing', fontSize: 'text size', information: 'information spacing',
+        oneLine: 'text shortened to one line', imageOnly: 'everything except the photo is hidden'
+    };
+
+    /** The admin-only warning that belongs to an album; null for visitors. */
+    function noticeOf(album) {
+        var doc = album.ownerDocument;
+        return doc.getElementById('jzsa-layout-warning-' + album.id) ||
+            doc.getElementById('jzsa-layout-warning-' + album.id.replace(/-slideshow$/, ''));
+    }
+
+    function warningTexts(host) {
+        var album = host && (host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album'));
+        var notice = album ? noticeOf(album) : null;
+        try {
+            return Object.assign({}, WARNING_TEXTS, JSON.parse((notice && notice.getAttribute('data-jzsa-texts')) || '{}'));
+        } catch (error) {
+            return WARNING_TEXTS;
+        }
+    }
+
+    /** Put a value into a text. A function, so "$&" in a photo title stays as it is. */
+    function fill(text, value) {
+        return text.replace(/%[sd]/, function () { return String(value); });
+    }
+
     /** Keep one admin-only warning in sync with all currently degraded surfaces. */
     function setDegradationState(host, hidden, surface, labels) {
         if (!host) return;
         var album = host.classList.contains('jzsa-album') ? host : host.closest('.jzsa-album');
         if (!album || !album.id) return;
-        var doc = album.ownerDocument;
         // A gallery's viewer is a separate album element ("<id>-slideshow") that
         // shares the gallery's notice. Track surfaces per notice so the viewer
         // and the tiles cannot clear each other's warning.
-        var notice = doc.getElementById('jzsa-layout-warning-' + album.id) ||
-            doc.getElementById('jzsa-layout-warning-' + album.id.replace(/-slideshow$/, ''));
+        var notice = noticeOf(album);
         if (!notice) return;
 
         var surfaces = degradedSurfaces.get(notice);
@@ -42,30 +73,30 @@
             degradedSurfaces.set(notice, surfaces);
         }
         var key = surface || host;
-        if (hidden && hidden.length) surfaces.set(key, { where: surfaceName(key), labels: labels || [] });
+        if (hidden && hidden.length) surfaces.set(key, { where: surfaceName(key, warningTexts(album)), labels: labels || [] });
         else surfaces.delete(key);
 
         notice.hidden = surfaces.size === 0;
-        writeDegradationDetails(notice, surfaces);
+        writeDegradationDetails(notice, surfaces, warningTexts(album));
     }
 
     /** Where a surface is: its photo number, the viewer, or nowhere in particular. */
-    function surfaceName(element) {
+    function surfaceName(element, texts) {
         if (!element || !element.closest) return '';
         var slide = element.closest('.swiper-slide');
         if (slide && slide.parentElement) {
             var attribute = slide.getAttribute('data-swiper-slide-index');
             var index = attribute !== null ? parseInt(attribute, 10) : Array.prototype.indexOf.call(slide.parentElement.children, slide);
-            return Number.isFinite(index) && index >= 0 ? 'photo ' + (index + 1) : '';
+            return Number.isFinite(index) && index >= 0 ? fill(texts.photo, index + 1) : '';
         }
         var tile = element.closest('.jzsa-gallery-item');
-        if (tile && tile.parentElement) return 'tile ' + (Array.prototype.indexOf.call(tile.parentElement.children, tile) + 1);
-        if (element.classList && (element.classList.contains('jzsa-lightbox-active') || /-slideshow$/.test(element.id || ''))) return 'viewer';
+        if (tile && tile.parentElement) return fill(texts.tile, Array.prototype.indexOf.call(tile.parentElement.children, tile) + 1);
+        if (element.classList && (element.classList.contains('jzsa-lightbox-active') || /-slideshow$/.test(element.id || ''))) return texts.viewer;
         return '';
     }
 
     /** Say exactly what is hidden or reduced, and where, in the admin warning. */
-    function writeDegradationDetails(notice, surfaces) {
+    function writeDegradationDetails(notice, surfaces, texts) {
         var paragraph = notice.querySelector('p');
         if (!paragraph) return;
         var details = notice.querySelector('.jzsa-layout-warning-details');
@@ -86,49 +117,50 @@
         });
         var lines = order.map(function (label) {
             var places = byLabel[label];
-            var shown = places.slice(0, 3).join(', ') + (places.length > 3 ? ' and ' + (places.length - 3) + ' more' : '');
+            var shown = places.slice(0, 3).join(', ') + (places.length > 3 ? ', +' + (places.length - 3) : '');
             return label + (places.length ? ' (' + shown + ')' : '');
         });
-        details.textContent = lines.length ? 'Affected: ' + lines.join('; ') + '.' : '';
+        details.textContent = lines.length ? fill(texts.affected, lines.join('; ')) : '';
     }
 
+    // Keys of WARNING_TEXTS.
     var ACTION_NAMES = {
-        'swiper-button-prev': 'previous arrow', 'swiper-button-next': 'next arrow', 'swiper-button-fullscreen': 'fullscreen button',
-        'swiper-button-lightbox': 'viewer button', 'swiper-button-external-link': 'open button',
-        'swiper-button-download': 'download button', 'swiper-button-play-pause': 'play/pause button',
-        'jzsa-lightbox-close': 'close button', 'jzsa-gallery-thumb-fs-btn': 'viewer button',
-        'jzsa-gallery-thumb-link-btn': 'open button', 'jzsa-gallery-thumb-download-btn': 'download button',
-        'jzsa-carousel-slide-overlay-btn': 'viewer button'
+        'swiper-button-prev': 'previous', 'swiper-button-next': 'next', 'swiper-button-fullscreen': 'fullscreen',
+        'swiper-button-lightbox': 'openViewer', 'swiper-button-external-link': 'open',
+        'swiper-button-download': 'download', 'swiper-button-play-pause': 'playPause',
+        'jzsa-lightbox-close': 'close', 'jzsa-gallery-thumb-fs-btn': 'openViewer',
+        'jzsa-gallery-thumb-link-btn': 'open', 'jzsa-gallery-thumb-download-btn': 'download',
+        'jzsa-carousel-slide-overlay-btn': 'openViewer'
     };
     var STEP_NAMES = {
-        'reduce-spacing': 'spacing', 'reduce-font-size': 'text size',
-        'compact-information': 'information spacing', 'single-line-information': 'text shortened to one line',
-        'image-only': 'everything except the photo is hidden'
+        'reduce-spacing': 'spacing', 'reduce-font-size': 'fontSize',
+        'compact-information': 'information', 'single-line-information': 'oneLine',
+        'image-only': 'imageOnly'
     };
 
     /** Name a hidden control or text box for the warning. */
-    function describeElement(element) {
+    function describeElement(element, texts) {
         if (!element) return null;
         for (var name in ACTION_NAMES) {
-            if (element.classList.contains(name)) return 'Hidden: ' + ACTION_NAMES[name];
+            if (element.classList.contains(name)) return fill(texts.hidden, texts[ACTION_NAMES[name]]);
         }
-        if (element.classList.contains('swiper-pagination')) return 'Hidden: counter';
+        if (element.classList.contains('swiper-pagination')) return fill(texts.hidden, texts.counter);
         var text = (element.textContent || '').replace(/\s+/g, ' ').trim();
         if (text.length > 28) text = text.slice(0, 27) + '...';
-        return 'Hidden: text' + (text ? ' "' + text + '"' : '');
+        return fill(texts.hidden, texts.text + (text ? ' "' + text + '"' : ''));
     }
 
     /** Warning labels for a plan: hidden items by name, reductions in words. */
-    function describeDegradation(hiddenElements, steps) {
+    function describeDegradation(hiddenElements, steps, texts) {
         var labels = [];
         hiddenElements.forEach(function (element) {
-            var label = describeElement(element);
+            var label = describeElement(element, texts);
             if (label && labels.indexOf(label) < 0) labels.push(label);
         });
         (steps || []).forEach(function (step) {
-            var key = String(step).replace(/-\d+$/, '');
-            var text = STEP_NAMES[key];
-            if (text && labels.indexOf('Reduced: ' + text) < 0) labels.push('Reduced: ' + text);
+            var name = STEP_NAMES[String(step).replace(/-\d+$/, '')];
+            var label = name ? fill(texts.reduced, texts[name]) : '';
+            if (label && labels.indexOf(label) < 0) labels.push(label);
         });
         return labels;
     }
@@ -136,7 +168,8 @@
     /** Track a non-control layout degradation (for example, a mosaic hidden to preserve the album). */
     function setExternalDegradation(album, surface, active) {
         if (!album || !surface) return;
-        setDegradationState(album, active ? ['layout'] : [], surface, active ? ['Hidden: mosaic thumbnails'] : []);
+        var texts = warningTexts(album);
+        setDegradationState(album, active ? ['layout'] : [], surface, active ? [fill(texts.hidden, texts.mosaic)] : []);
     }
 
     function rect(element) {
@@ -221,33 +254,38 @@
         return host.classList.contains('jzsa-album') ? selector + ', :scope > .swiper-pagination' : selector;
     }
 
-    /** Measure natural text width and a safe-height estimate in one detached clone. */
+    /**
+     * Measure a box in other dimensions. It is measured in place and gets its own
+     * styles back before anything is painted: adding a copy to the page instead makes
+     * the browser match the styles of the whole gallery again, which froze large ones.
+     */
+    function measureInPlace(box, styles, read) {
+        var css = box.style;
+        var authored = box.hasAttribute('style') ? css.cssText : null;
+        function set(property, value) { css.setProperty(property, value, 'important'); }
+        ['transition-property', 'animation-name'].forEach(function (property) { set(property, 'none'); });
+        set('position', 'absolute');
+        ['right', 'bottom', 'height'].forEach(function (property) { set(property, 'auto'); });
+        ['top', 'left'].forEach(function (property) { set(property, '0'); });
+        set('box-sizing', 'border-box');
+        set('max-width', 'none');
+        Object.keys(styles).forEach(function (property) { set(property, styles[property]); });
+        try {
+            return read(set);
+        } finally {
+            css.cssText = authored || '';
+            if (authored === null) box.removeAttribute('style');
+        }
+    }
+
+    /** Measure natural text width and a safe-height estimate. */
     function measureWrappedText(box, maxWidth, whiteSpace) {
         if (!box || !box.parentElement || !box.offsetWidth) return null;
         var current = rect(box);
         var scale = current.width / box.offsetWidth;
         if (!Number.isFinite(scale) || scale <= 0 || !Number.isFinite(maxWidth) || maxWidth <= 0) return null;
-        var clone = box.cloneNode(true);
-        clone.removeAttribute('id');
-        clone.setAttribute('aria-hidden', 'true');
-        clone.setAttribute('inert', '');
-        var css = clone.style;
-        css.setProperty('position', 'absolute', 'important');
-        css.setProperty('visibility', 'hidden', 'important');
-        css.setProperty('pointer-events', 'none', 'important');
-        css.setProperty('left', '-10000px', 'important');
-        css.setProperty('top', '0', 'important');
-        css.setProperty('right', 'auto', 'important');
-        css.setProperty('bottom', 'auto', 'important');
-        css.setProperty('box-sizing', 'border-box', 'important');
-        css.setProperty('width', 'max-content', 'important');
-        css.setProperty('min-width', '0', 'important');
-        css.setProperty('max-width', 'none', 'important');
-        css.setProperty('height', 'auto', 'important');
-        css.setProperty('white-space', 'nowrap', 'important');
-        box.parentElement.appendChild(clone);
-        try {
-            var natural = rect(clone);
+        return measureInPlace(box, { width: 'max-content', 'min-width': '0', 'white-space': 'nowrap' }, function (set) {
+            var natural = rect(box);
             var width = natural.width;
             if (!Number.isFinite(width) || width <= 0) return null;
             var measuredAtWidth = Math.min(width, maxWidth);
@@ -256,99 +294,54 @@
             if (width <= maxWidth && natural.height > 0) {
                 return { width: width, height: natural.height, measuredAtWidth: measuredAtWidth };
             }
-            css.setProperty('white-space', whiteSpace, 'important');
-            css.setProperty('width', measuredAtWidth / scale + 'px', 'important');
-            var wrapped = rect(clone);
+            set('white-space', whiteSpace);
+            set('width', measuredAtWidth / scale + 'px');
+            var wrapped = rect(box);
             return wrapped.width > 0 && wrapped.height > 0 ? {
                 width: width,
                 height: wrapped.height,
                 measuredAtWidth: measuredAtWidth
             } : null;
-        } finally {
-            clone.remove();
-        }
+        });
     }
 
-    /** Measure wrapped text at a requested visual width without changing the box. */
+    /** Measure wrapped text at a requested visual width. */
     function measureAtWidth(box, width, preferredWidth, whiteSpace, fontSize) {
         if (!box || !box.parentElement || !Number.isFinite(width) || width <= 0 || !box.offsetWidth) return null;
         var current = rect(box);
         var scale = current.width / box.offsetWidth;
         if (!Number.isFinite(scale) || scale <= 0) return null;
-        var clone = box.cloneNode(true);
-        clone.removeAttribute('id');
-        clone.setAttribute('aria-hidden', 'true');
-        clone.setAttribute('inert', '');
-        var css = clone.style;
-        css.setProperty('position', 'absolute', 'important');
-        css.setProperty('visibility', 'hidden', 'important');
-        css.setProperty('pointer-events', 'none', 'important');
-        css.setProperty('left', '-10000px', 'important');
-        css.setProperty('top', '0', 'important');
-        css.setProperty('right', 'auto', 'important');
-        css.setProperty('bottom', 'auto', 'important');
-        css.setProperty('box-sizing', 'border-box', 'important');
-        css.setProperty('width', width / scale + 'px', 'important');
-        css.setProperty('max-width', 'none', 'important');
-        css.setProperty('height', 'auto', 'important');
-        if (Number.isFinite(fontSize)) css.setProperty('font-size', fontSize + 'px', 'important');
-        if (whiteSpace) css.setProperty('white-space', whiteSpace, 'important');
-        box.parentElement.appendChild(clone);
-        try {
-            var measured = rect(clone);
-            return measured.width > 0 && measured.height > 0 ?
-                { state: 'known', width: Number.isFinite(preferredWidth) && preferredWidth > 0 ? preferredWidth : current.width,
-                    height: measured.height, measuredAtWidth: width } : null;
-        } finally {
-            clone.remove();
-        }
+        var styles = { width: width / scale + 'px' };
+        if (Number.isFinite(fontSize)) styles['font-size'] = fontSize + 'px';
+        if (whiteSpace) styles['white-space'] = whiteSpace;
+        var measured = measureInPlace(box, styles, function () { return rect(box); });
+        return measured.width > 0 && measured.height > 0 ?
+            { state: 'known', width: Number.isFinite(preferredWidth) && preferredWidth > 0 ? preferredWidth : current.width,
+                height: measured.height, measuredAtWidth: width } : null;
     }
 
-    /** Measure intrinsic text dimensions at a smaller font without mutating the live box. */
+    /** Measure intrinsic text dimensions at a smaller font. */
     function measureAtFontSize(box, fontSize) {
         if (!box || !box.parentElement || !Number.isFinite(fontSize) || fontSize <= 0) return null;
-        var clone = box.cloneNode(true);
-        clone.removeAttribute('id');
-        clone.setAttribute('aria-hidden', 'true');
-        clone.setAttribute('inert', '');
-        var css = clone.style;
-        css.setProperty('position', 'absolute', 'important');
-        css.setProperty('visibility', 'hidden', 'important');
-        css.setProperty('pointer-events', 'none', 'important');
-        css.setProperty('left', '-10000px', 'important');
-        css.setProperty('top', '0', 'important');
-        css.setProperty('right', 'auto', 'important');
-        css.setProperty('bottom', 'auto', 'important');
-        css.setProperty('box-sizing', 'border-box', 'important');
-        css.setProperty('width', 'max-content', 'important');
-        css.setProperty('min-width', '0', 'important');
-        css.setProperty('max-width', 'none', 'important');
-        css.setProperty('height', 'auto', 'important');
-        css.setProperty('white-space', 'nowrap', 'important');
-        css.setProperty('font-size', fontSize + 'px', 'important');
-        box.parentElement.appendChild(clone);
-        try {
-            var measured = rect(clone);
-            if (measured.width > 0 && measured.height > 0) {
-                return { state: 'known', width: measured.width, height: measured.height };
-            }
-            // Some embedded DOMs do not lay out detached clones. Preserve the
-            // box model while scaling only its text area as a conservative fallback.
-            var original = rect(box);
-            var originalFontSize = parseFloat(box.ownerDocument.defaultView.getComputedStyle(box).fontSize) || 16;
-            var ratio = Math.min(1, fontSize / originalFontSize);
-            var style = box.ownerDocument.defaultView.getComputedStyle(box);
-            function edge(property) { return parseFloat(style.getPropertyValue(property)) || 0; }
-            var horizontal = edge('padding-left') + edge('padding-right') + edge('border-left-width') + edge('border-right-width');
-            var vertical = edge('padding-top') + edge('padding-bottom') + edge('border-top-width') + edge('border-bottom-width');
-            return original.width > 0 && original.height > 0 ? {
-                state: 'known',
-                width: Math.max(horizontal, (original.width - horizontal) * ratio + horizontal),
-                height: Math.max(vertical, (original.height - vertical) * ratio + vertical)
-            } : null;
-        } finally {
-            clone.remove();
+        var measured = measureInPlace(box, { width: 'max-content', 'min-width': '0', 'white-space': 'nowrap',
+            'font-size': fontSize + 'px' }, function () { return rect(box); });
+        if (measured.width > 0 && measured.height > 0) {
+            return { state: 'known', width: measured.width, height: measured.height };
         }
+        // Some embedded DOMs do not lay out such a box. Preserve the box model
+        // while scaling only its text area as a conservative fallback.
+        var original = rect(box);
+        var originalFontSize = parseFloat(box.ownerDocument.defaultView.getComputedStyle(box).fontSize) || 16;
+        var ratio = Math.min(1, fontSize / originalFontSize);
+        var style = box.ownerDocument.defaultView.getComputedStyle(box);
+        function edge(property) { return parseFloat(style.getPropertyValue(property)) || 0; }
+        var horizontal = edge('padding-left') + edge('padding-right') + edge('border-left-width') + edge('border-right-width');
+        var vertical = edge('padding-top') + edge('padding-bottom') + edge('border-top-width') + edge('border-bottom-width');
+        return original.width > 0 && original.height > 0 ? {
+            state: 'known',
+            width: Math.max(horizontal, (original.width - horizontal) * ratio + horizontal),
+            height: Math.max(vertical, (original.height - vertical) * ratio + vertical)
+        } : null;
     }
 
     /** Keep enough room for one ellipsis glyph and compact pill padding. */
@@ -409,6 +402,10 @@
             obstacles = obstacles.concat(Array.prototype.filter.call(mosaicScope.querySelectorAll('.jzsa-mosaic'), measurable).map(rect));
         }
         var items = [];
+        // The ways out of the viewer always stay: the lightbox close button, and in
+        // fullscreen the same button that opened it (an iPhone has no Escape key).
+        var inFullscreen = !!album && (album.classList.contains('jzsa-pseudo-fullscreen') ||
+            album.ownerDocument.fullscreenElement === album || album.ownerDocument.webkitFullscreenElement === album);
         actions.forEach(function (action, index) {
             var r = rect(action);
             var center = r.x + r.width / 2;
@@ -421,7 +418,8 @@
             items.push({ id: 'action-' + index, kind: 'control', priority: actionPriority(action), role: arrow ? 'arrow' : 'button',
                 // Play/pause is the only bottom button; every other button belongs to a top corner.
                 bottomRow: action.classList.contains('swiper-button-play-pause'),
-                pinned: action === host.ownerDocument.activeElement || action.classList.contains('jzsa-lightbox-close'),
+                pinned: action === host.ownerDocument.activeElement || action.classList.contains('jzsa-lightbox-close') ||
+                    (inFullscreen && action.classList.contains('swiper-button-fullscreen')),
                 anchor: side,
                 preferredX: r.x, y: r.y, order: index, minWidth: r.width, wrap: false, allowVerticalShift: true,
                 measurement: { state: 'known', width: r.width, height: r.height } });
@@ -577,6 +575,20 @@
                 item.measurement = { state: 'known', width: width, height: item.measurement.height };
             });
         }
+        // The authored CSS may let a button stick out of the photo by a few pixels
+        // (Classic in fullscreen does). It still belongs there: crop the hit area of a
+        // frameless Classic button evenly, so its glyph stays put, and move others inside.
+        actionItems.forEach(function (item) {
+            var height = item.measurement.height;
+            var out = Math.max(input.stage.y - item.y, item.y + height - input.stage.y - input.stage.height);
+            if (item.role === 'arrow' || !(out > 0) || height > input.stage.height) return;
+            if (controlsStyle === 'classic' && out <= height / 4) {
+                item.y += out;
+                item.measurement = { state: 'known', width: item.measurement.width, height: height - 2 * out };
+            } else {
+                item.y = Math.max(input.stage.y, Math.min(item.y, input.stage.y + input.stage.height - height));
+            }
+        });
         // Buttons never leave their authored row (a top button stays on top);
         // within it they only slide apart from their corner. The two arrows
         // keep their side and one shared height and may only move down together.
@@ -839,6 +851,34 @@
         });
     }
 
+    /** How much the authored CSS enlarges an element of the viewer; 1 for any other transform. */
+    function authoredScale(element) {
+        if (!element.closest('.jzsa-is-fullscreen, .jzsa-pseudo-fullscreen, .jzsa-lightbox-active')) return 1;
+        var matrix = /^matrix\(([^,]+), 0, 0, ([^,]+),/.exec(element.ownerDocument.defaultView.getComputedStyle(element).transform || '');
+        var scale = matrix ? parseFloat(matrix[1]) : 1;
+        return matrix && scale > 1 && Math.abs(scale - parseFloat(matrix[2])) < 0.001 ? scale : 1;
+    }
+
+    var STEADY_TRANSITIONS = 'color, background-color, border-color, box-shadow';
+    var MOVING_TRANSITION = /(^|[\s,])(all|inset|top|right|bottom|left|width|height|min-|max-|margin|padding|font)/;
+
+    /**
+     * Many themes animate every link and button ("a { transition: all 0.3s }"). A
+     * control that glides to its place reports the old one, both when it is measured
+     * and when the applied plan is checked, and one that fades in is not measured at
+     * all. Such elements keep only the transitions of their colors.
+     */
+    function steadyTransitions(host) {
+        var view = host.ownerDocument.defaultView;
+        var selector = (isSliderControlHost(host) ? SLIDER_ACTION_SELECTOR : TILE_ACTION_SELECTOR) + ', ' + infoBoxSelector(host) +
+            ', :scope > .jzsa-info-stack-top, :scope > .jzsa-info-stack-bottom';
+        Array.prototype.forEach.call(host.querySelectorAll(selector), function (element) {
+            var style = view.getComputedStyle(element);
+            if (!MOVING_TRANSITION.test(style.transitionProperty || '') || !/[1-9]/.test(style.transitionDuration + style.transitionDelay)) return;
+            element.style.setProperty('transition-property', STEADY_TRANSITIONS, 'important');
+        });
+    }
+
     /** Apply a complete plan atomically; return a function restoring authored styles. */
     function apply(host, result) {
         if (!host || !result || result.status !== 'ok' || !Array.isArray(result.placements)) return null;
@@ -995,16 +1035,31 @@
             set(button, 'top', ((entry.rect.y - hostBounds.y) / hostYScale - host.clientTop) + 'px');
             set(button, 'right', 'auto');
             set(button, 'bottom', 'auto');
-            set(button, 'width', entry.rect.width / hostXScale + 'px');
-            if (entry.action) set(button, 'height', entry.rect.height / hostYScale + 'px');
-            else {
-                set(button, 'height', entry.rect.height / hostYScale + 'px');
-                set(button, 'max-width', 'none');
+            // The viewer enlarges its controls with a scale. Keep it, or their icons and
+            // text shrink back to the inline size inside the larger box.
+            var enlarged = authoredScale(button);
+            set(button, 'width', entry.rect.width / hostXScale / enlarged + 'px');
+            set(button, 'height', entry.rect.height / hostYScale / enlarged + 'px');
+            // Themes often give every button a minimum size, a maximum size or padding.
+            set(button, 'max-width', 'none');
+            if (entry.action) {
+                ['min-width', 'min-height'].forEach(function (property) { set(button, property, '0px'); });
+                set(button, 'max-height', 'none');
+                var buttonStyle = button.ownerDocument.defaultView.getComputedStyle(button);
+                [['left', 'right', button.offsetWidth], ['top', 'bottom', button.offsetHeight]].forEach(function (axis) {
+                    var padding = (parseFloat(buttonStyle.getPropertyValue('padding-' + axis[0])) || 0) +
+                        (parseFloat(buttonStyle.getPropertyValue('padding-' + axis[1])) || 0);
+                    if (padding && padding >= axis[2]) {
+                        set(button, 'padding-' + axis[0], '0px');
+                        set(button, 'padding-' + axis[1], '0px');
+                    }
+                });
             }
             ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'].forEach(function (property) {
                 set(button, property, '0px');
             });
-            set(button, 'transform', 'none');
+            set(button, 'transform', enlarged === 1 ? 'none' : 'scale(' + enlarged + ')');
+            set(button, 'transform-origin', '0 0');
             set(button, 'translate', 'none');
         });
         // A theme's transforms or unsupported geometry must never yield a partial plan.
@@ -1018,7 +1073,7 @@
         var warningReasons = Array.isArray(result.hidden) ? result.hidden.slice() : [];
         if (Array.isArray(result.degraded)) warningReasons = warningReasons.concat(result.degraded);
         var hiddenElements = entries.filter(function (entry) { return entry.hidden; }).map(function (entry) { return entry.box; });
-        setDegradationState(host, warningReasons, undefined, describeDegradation(hiddenElements, result.degraded));
+        setDegradationState(host, warningReasons, undefined, describeDegradation(hiddenElements, result.degraded, warningTexts(host)));
         return function (preserveWarningState) {
             restore();
             if (false !== preserveWarningState) setDegradationState(host, []);
@@ -1100,6 +1155,11 @@
         var observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(schedule) : null;
         function observeLayoutTargets() {
             if (!observer) return;
+            observedTargets.forEach(function (element) {
+                if (host.contains(element)) return;
+                observer.unobserve(element);
+                observedTargets.delete(element);
+            });
             Array.prototype.forEach.call(host.querySelectorAll(layoutTargetSelector), function (element) {
                 if (observedTargets.has(element)) return;
                 // Carousel tile text belongs to the tile controller. Observing it
@@ -1115,13 +1175,12 @@
             if (restore) { restore(false); restore = null; }
             if (!host.isConnected) return;
             observeLayoutTargets();
+            steadyTransitions(host);
             var result = plan(host, engine, allowViewer);
             if (result && result.status === 'ok') {
+                // CSS of the site can keep a plan from being applied. That says nothing
+                // about room, so the controls stay where the plugin's CSS puts them.
                 restore = apply(host, result);
-                if (!restore) {
-                    var fallback = safeImageOnlyPlan(host, engine, allowViewer);
-                    if (fallback) restore = apply(host, fallback);
-                }
                 if (!restore) setDegradationState(host, []);
             } else {
                 setDegradationState(host, []);
@@ -1271,6 +1330,7 @@
                 var r = rect(tile);
                 if (r.x >= viewport.right || r.y >= viewport.bottom || r.x + r.width <= viewport.x ||
                         r.y + r.height <= viewport.y) return;
+                steadyTransitions(tile);
                 var result = plan(tile, engine);
                 // Most tiles already fit. Writing their unchanged geometry would
                 // force a layout per tile while scrolling a large gallery.
@@ -1279,7 +1339,6 @@
                     return;
                 }
                 var restore = apply(tile, result);
-                if (!restore) restore = apply(tile, safeImageOnlyPlan(tile, engine));
                 if (restore) restores.set(tile, restore);
                 else setDegradationState(tile, []);
             });
@@ -1336,6 +1395,13 @@
         }) : null;
         function observeRootObstacles() {
             var changed = false;
+            // A MutationObserver cannot stop watching one element, but it does not keep a
+            // removed one alive.
+            observedRootObstacles.forEach(function (element) {
+                if (album.contains(element)) return;
+                if (observer) observer.unobserve(element);
+                observedRootObstacles.delete(element);
+            });
             Array.prototype.forEach.call(album.querySelectorAll(rootObstacleSelector), function (element) {
                 if (observedRootObstacles.has(element)) return;
                 observedRootObstacles.add(element);

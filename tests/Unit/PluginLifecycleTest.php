@@ -72,6 +72,28 @@ class PluginLifecycleTest extends TestCase {
 		$this->assertSame( JZSA_VERSION, get_option( JZSA_VERSION_OPTION ) );
 	}
 
+	#[PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	public function test_new_network_site_gets_a_style_only_from_a_network_active_plugin(): void {
+		eval(
+			'function is_multisite() { return true; }
+			function switch_to_blog( $id ) { $GLOBALS["jzsa_test_switched"][] = $id; }
+			function restore_current_blog() {}
+			function plugin_basename( $file ) { return basename( $file ); }
+			function is_plugin_active_for_network( $plugin ) { return $GLOBALS["jzsa_test_network_active"]; }'
+		);
+		$GLOBALS['jzsa_test_switched'] = array();
+
+		$GLOBALS['jzsa_test_network_active'] = false;
+		jzsa_initialize_controls_style_for_new_site( (object) array( 'blog_id' => '7' ) );
+		$this->assertSame( array(), $GLOBALS['jzsa_test_switched'] );
+		$this->assertFalse( get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION, false ) );
+
+		$GLOBALS['jzsa_test_network_active'] = true;
+		jzsa_initialize_controls_style_for_new_site( (object) array( 'blog_id' => '7' ) );
+		$this->assertSame( array( 7 ), $GLOBALS['jzsa_test_switched'] );
+		$this->assertSame( 'outline', get_option( JZSA_DEFAULT_CONTROLS_STYLE_OPTION ) );
+	}
+
 	public function test_controls_style_keeps_classic_for_legacy_and_ambiguous_installs(): void {
 		update_option( JZSA_VERSION_OPTION, '3.0.32' );
 		jzsa_maybe_run_version_migration();

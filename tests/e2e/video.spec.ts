@@ -123,7 +123,8 @@ test.describe('Video - deterministic browser behavior', () => {
         await expect(video).toHaveAttribute('preload', 'none');
         await expect(video).toHaveAttribute('playsinline', '');
         await expect(video).toHaveAttribute('disablepictureinpicture', '');
-        await expect(video).toHaveAttribute('src', /jzsa-e2e-video-one=dv$/);
+        // Google videos play in Google's 720p rendition, not as the original file.
+        await expect(video).toHaveAttribute('src', /jzsa-e2e-video-one=m22$/);
         await expect(activeVideo.locator('.plyr__control--overlaid')).toBeAttached();
         await expect(activeVideo.locator('.plyr__controls')).toBeAttached();
     });

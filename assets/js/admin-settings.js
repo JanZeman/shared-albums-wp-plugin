@@ -273,6 +273,8 @@ function jzsaHighlightPlaceholders( codeEl ) {
 }
 
 var jzsaPreviewRequests = new WeakMap();
+// Busy buttons: the request that runs last for each, and the label to put back after it.
+var jzsaBusyPreviewButtons = new WeakMap();
 
 function jzsaApplyPreview( codeEl, triggerBtn, previewContainer, flashLabel, shortcodeOverride ) {
 	var shortcode = shortcodeOverride || ( codeEl.textContent || '' ).trim();
@@ -297,13 +299,23 @@ function jzsaApplyPreview( codeEl, triggerBtn, previewContainer, flashLabel, sho
 	// the most recent request may replace its contents or clear its busy state.
 	var request = {};
 	jzsaPreviewRequests.set( previewContainer, request );
-	if ( triggerBtn ) { jzsaResetFlashButton( triggerBtn ); }
-	var savedLabel = triggerBtn ? triggerBtn.textContent : '';
 	if ( triggerBtn ) {
+		jzsaResetFlashButton( triggerBtn );
+		var busy = jzsaBusyPreviewButtons.get( triggerBtn );
+		jzsaBusyPreviewButtons.set( triggerBtn, { request: request, label: busy ? busy.label : triggerBtn.textContent } );
 		triggerBtn.disabled = true;
 		triggerBtn.textContent = 'Applying\u2026';
 	}
 	previewContainer.style.opacity = '0.5';
+
+	// The button may have started a newer request in the meantime; that one frees it.
+	var releaseButton = function () {
+		var state = triggerBtn ? jzsaBusyPreviewButtons.get( triggerBtn ) : null;
+		if ( ! state || state.request !== request ) { return; }
+		jzsaBusyPreviewButtons.delete( triggerBtn );
+		triggerBtn.disabled = false;
+		triggerBtn.textContent = state.label;
+	};
 
 	var params = new URLSearchParams();
 	params.append( 'action', 'jzsa_shortcode_preview' );
@@ -321,10 +333,7 @@ function jzsaApplyPreview( codeEl, triggerBtn, previewContainer, flashLabel, sho
 	} )
 		.then( function ( r ) { return r.json(); } )
 		.then( function ( data ) {
-			if ( triggerBtn ) {
-				triggerBtn.disabled = false;
-				triggerBtn.textContent = savedLabel;
-			}
+			releaseButton();
 			if ( jzsaPreviewRequests.get( previewContainer ) !== request ) { return; }
 			previewContainer.style.opacity = '';
 
@@ -342,10 +351,7 @@ function jzsaApplyPreview( codeEl, triggerBtn, previewContainer, flashLabel, sho
 			}
 		} )
 		.catch( function () {
-			if ( triggerBtn ) {
-				triggerBtn.disabled = false;
-				triggerBtn.textContent = savedLabel;
-			}
+			releaseButton();
 			if ( jzsaPreviewRequests.get( previewContainer ) !== request ) { return; }
 			previewContainer.style.opacity = '';
 			previewContainer.innerHTML = '<div class="jzsa-playground-error">Request failed.</div>';
@@ -2352,6 +2358,9 @@ function jzsaBindGuideVideo() {
 		frame.title = document.getElementById( 'jzsa-guide-video-title' ).textContent;
 		frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
 		frame.allowFullscreen = true;
+		// YouTube refuses to play (error 153) without a referrer, and the page may have
+		// a stricter policy of its own or while a Google Photos sample is playing.
+		frame.referrerPolicy = 'strict-origin-when-cross-origin';
 		frame.src = 'https://www.youtube-nocookie.com/embed/21Hs0JzX0F4?autoplay=1';
 		player.appendChild( frame );
 		close.focus();

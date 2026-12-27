@@ -143,6 +143,14 @@ function jzsa_initialize_controls_style_for_new_site( $new_site ) {
 	if ( $site_id < 1 ) {
 		return;
 	}
+	// The plugin may be active only on the site that runs this request; the new site
+	// then gets its options when someone activates the plugin there.
+	if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	}
+	if ( ! is_plugin_active_for_network( plugin_basename( JZSA_PLUGIN_FILE ) ) ) {
+		return;
+	}
 	switch_to_blog( $site_id );
 	jzsa_initialize_controls_style( true, get_option( JZSA_VERSION_OPTION, '' ), get_option( JZSA_DEFAULT_VIEWER_OPTION, '' ) );
 	restore_current_blog();

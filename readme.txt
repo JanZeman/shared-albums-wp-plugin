@@ -183,6 +183,7 @@ Contact: support@janzeman.com
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
 * Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.
 * Fixed: After clicking through photos in the lightbox or fullscreen, the slideshow countdown ring no longer stays on screen while the slideshow is running.
+* Fixed: On right-to-left sites the previous and next arrows no longer lie on top of each other.
 * Fixed: Galleries can continue loading photos and refreshing expired media URLs after cache eviction.
 * Changed: Album chunk and refresh requests support signed, album-specific access tokens as an alternative to valid action-specific nonces, so cached pages can recover after album cache eviction. Legacy nonce-based requests remain supported.
 
@@ -467,7 +468,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.1.0 =
-Set the controls style in Settings: Classic, Soft, Circular, or Outline. Existing sites keep Classic; new installations use Outline. Photo information is placed beside the buttons when there is room, so existing galleries may look slightly different. This release improves the admin, Guide, Community, and gallery reliability.
+Set the controls style in Settings: Classic, Soft, Circular, or Outline. Existing sites keep Classic; new installations use Outline. Photo information is placed beside the buttons when there is room, so existing galleries may look slightly different. Google Photos videos start faster.
 
 = 3.0.32 =
 Comment and reaction icons stay readable on light photos with a transparent info background.

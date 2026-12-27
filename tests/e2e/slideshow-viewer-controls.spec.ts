@@ -38,6 +38,69 @@ test.describe('Slideshow controls in viewer modes', () => {
         await expect(playPause).toHaveClass(/playing/);
     });
 
+    test('Right-to-left sites keep every control and put the next arrow on the left', async ({ page }) => {
+        await page.route((url) => url.href.includes('slideshow-viewer-controls-fixture'), async (route) => {
+            const response = await route.fetch();
+            await route.fulfill({ response, body: (await response.text()).replace('<html', '<html dir="rtl"') });
+        });
+        await gotoFixture(page, FIXTURE_URL);
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        const album = await waitForAlbum(page, 1);
+        await album.hover();
+        await page.waitForTimeout(500);
+        for (const control of ['.swiper-button-prev', '.swiper-button-next', '.swiper-button-play-pause', '.swiper-pagination']) {
+            await expect(album.locator(control)).toBeVisible();
+        }
+        const previous = await album.locator('.swiper-button-prev').boundingBox();
+        const next = await album.locator('.swiper-button-next').boundingBox();
+        expect(next!.x + next!.width).toBeLessThan(previous!.x);
+    });
+
+    for (const style of ['classic', 'outline', 'soft', 'circular']) {
+        test(`Common theme button CSS does not hide the ${style} controls`, async ({ page }) => {
+            const album = await waitForAlbum(page, 1);
+            await page.addStyleTag({ content: 'a, button { transition: all 0.3s; } button { min-width: 120px; min-height: 60px; padding: 20px 30px !important; }' });
+            await album.evaluate((element, value) => element.setAttribute('data-jzsa-controls-style', value), style);
+            await album.hover();
+            await page.waitForTimeout(500);
+            for (const control of ['.swiper-button-prev', '.swiper-button-next', '.swiper-button-play-pause', '.swiper-pagination']) {
+                await expect(album.locator(control)).toBeVisible();
+            }
+        });
+    }
+
+    for (const style of ['classic', 'outline', 'soft', 'circular']) {
+        test(`Fullscreen keeps every ${style} control, enlarged with its icon and text`, async ({ page }) => {
+            const album = await waitForAlbum(page, 1);
+            await album.evaluate((element, value) => element.setAttribute('data-jzsa-controls-style', value), style);
+            const iconSize = (selector: string) => album.locator(selector).evaluate((button) => {
+                const scale = button.getBoundingClientRect().width / (button as HTMLElement).offsetWidth;
+                return parseFloat(getComputedStyle(button, '::after').width) * scale;
+            });
+            const inlineIcon = await iconSize(FULLSCREEN_BUTTON);
+
+            await album.locator(FULLSCREEN_BUTTON).click({ force: true });
+            await expect.poll(() => page.evaluate(() => !!document.fullscreenElement), { timeout: 10_000 }).toBe(true);
+            await page.mouse.move(400, 300);
+
+            for (const control of [FULLSCREEN_BUTTON, '.swiper-button-prev', '.swiper-button-next', '.swiper-button-play-pause', '.swiper-pagination']) {
+                await expect(album.locator(control)).toBeVisible();
+            }
+            await expect.poll(() => iconSize(FULLSCREEN_BUTTON)).toBeCloseTo(inlineIcon * 1.25, 0);
+            const textOffset = await album.locator('.swiper-pagination').evaluate((counter) => {
+                const range = document.createRange();
+                range.selectNodeContents(counter);
+                const text = range.getBoundingClientRect();
+                const pill = counter.getBoundingClientRect();
+                return Math.abs((text.top + text.bottom) - (pill.top + pill.bottom)) / 2;
+            });
+            expect(textOffset).toBeLessThanOrEqual(2);
+
+            await album.locator(FULLSCREEN_BUTTON).click();
+            await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+        });
+    }
+
     test('Fullscreen play/pause stays clear of the counter and slideshow progress', async ({ page }) => {
         const album = await waitForAlbum(page, 1);
         await expect(album).toHaveAttribute('data-slideshow', 'auto');

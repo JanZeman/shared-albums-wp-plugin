@@ -192,14 +192,14 @@ test.describe('Info overlay - lazy photo metadata', () => {
         await gotoFixture(page, FIXTURE_URL);
         const album = await waitForAlbum(page, 3);
 
-        await expect.poll(() => payloads.length, { timeout: 10_000 }).toBeGreaterThan(0);
-
-        // The fixture album is backed by live Google Photos data, so its first item
-        // may already have some metadata. Match a request that actually needed the
-        // description and camera fields instead of assuming the first item did.
-        const metadataPayload = payloads.find(
+        // The fixture album is backed by live Google Photos data, and the server keeps the
+        // metadata an earlier visit fetched, so the first photos may need only some of it or
+        // none. Wait for a request that needs the description and the camera fields.
+        const findMetadataPayload = () => payloads.find(
             (payload) => payload.need_description === 'true' && payload.need_exif === 'true',
         );
+        await expect.poll(() => Boolean(findMetadataPayload()), { timeout: 10_000 }).toBe(true);
+        const metadataPayload = findMetadataPayload();
         expect(metadataPayload).toBeTruthy();
         expect(metadataPayload?.action).toBe('jzsa_fetch_photo_meta');
         expect(metadataPayload?.nonce).toBeTruthy();

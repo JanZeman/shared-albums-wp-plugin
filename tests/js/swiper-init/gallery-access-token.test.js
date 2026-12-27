@@ -25,7 +25,7 @@ describe('gallery viewer album access', () => {
             $, jzsaI18n: () => '', jzsaEscapeAttr: (value) => value,
             readBooleanDataAttr: (_element, _name, fallback) => fallback,
             infoFormatsUseDownload: () => false,
-            _refreshPromises: {}, jzsaAjax: { ajaxUrl: '/ajax', refreshNonce: 'expired' },
+            _refreshPromises: {}, _refreshCount: 0, _newestRefresh: {}, jzsaAjax: { ajaxUrl: '/ajax', refreshNonce: 'expired' },
             shortMediaUrl: (value) => value, traceVideoHeal: () => {},
         });
         const viewer = $('#' + helpers.buildGallerySlideshow(gallery));
