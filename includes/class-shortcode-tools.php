@@ -432,6 +432,8 @@ class JZSA_Shortcode_Tools {
 	 * @return array
 	 */
 	private static function v2_4_0_community_attributes( $attributes ) {
+		unset( $attributes['video-quality'] ); // Those versions only play the original.
+
 		foreach ( array( '', 'viewer-', 'lightbox-', 'fullscreen-' ) as $prefix ) {
 			foreach ( array( 'open', 'download' ) as $name ) {
 				$key = $prefix . $name;

@@ -22,6 +22,11 @@
 	-webkit-backdrop-filter: blur(var(--jzsa-new-control-blur));
 	backdrop-filter: blur(var(--jzsa-new-control-blur));
 }
+/* No blur on tiles: with hundreds of them WebKit runs out of memory and the page dies. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) :is(.jzsa-gallery-item, .swiper-slide) .jzsa-info-box {
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
 [data-jzsa-controls-style="circular"] {
 	--jzsa-info-style-radius: 999px;
 }
@@ -309,8 +314,8 @@
 	border-radius: var(--jzsa-new-action-radius);
 	background: var(--jzsa-new-surface) !important;
 	transition: background-color var(--jzsa-new-control-transition), border-color var(--jzsa-new-control-transition);
-	-webkit-backdrop-filter: blur(var(--jzsa-new-control-blur));
-	backdrop-filter: blur(var(--jzsa-new-control-blur));
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-fs-btn:after,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-gallery-thumb-link-btn:after,

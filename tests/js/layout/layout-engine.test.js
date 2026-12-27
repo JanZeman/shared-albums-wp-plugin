@@ -120,9 +120,12 @@ describe('progressive layout planning', () => {
 
         test.each([
             ['Classic, one control allowed', 60, [...arrows()], 'classic', []],
+            ['Classic, use the remaining slot when the arrow pair cannot fit', 60, [...arrows(), control('download', 60, 'left', 4)], 'classic', ['download']],
             ['Classic, room for the viewer button and both arrows', 100, [viewers[0], ...arrows()], 'classic', ['lightbox', 'next', 'previous']],
             ['Classic, two viewer buttons take the room', 100, [...viewers, ...arrows()], 'classic', ['fullscreen', 'lightbox']],
+            ['Classic, fill the third slot without splitting arrows', 100, [...viewers, ...arrows(), control('download', 60, 'left', 35)], 'classic', ['download', 'fullscreen', 'lightbox']],
             ['modern, one control allowed', 30, [...arrows()], 'outline', []],
+            ['modern, use the remaining slot when the arrow pair cannot fit', 30, [...arrows(), control('download', 60, 'left', 3)], 'outline', ['download']],
             ['modern, two viewer buttons take the room', 100, [...viewers, ...arrows()], 'outline', ['fullscreen', 'lightbox']],
             ['a focused arrow keeps its pair', 100, [...viewers, ...arrows({ pinned: true })], 'classic', ['fullscreen', 'next', 'previous']],
         ])('%s', (name, size, items, style, expected) => {

@@ -145,6 +145,7 @@ This plugin connects to the following external services. Visitors' browsers load
 = Google Photos =
 
 Used to show publicly shared Google Photos albums. When a page with a Google Photos album is rendered, the WordPress server requests the public album page from photos.google.com, and visitors' browsers load the images and videos from *.googleusercontent.com. Only the shared album link is sent.
+Google plays its web video versions only when the browser does not name the page it comes from (the Referer header). A video cannot set this for itself, so while a Google Photos video loads or plays, the whole page sends no Referer to other sites. Afterwards the page's own referrer policy applies again. If the browser does not let the plugin recognize that policy, a stricter one stays in force until the page is reloaded, never a weaker one.
 Terms of Service: https://policies.google.com/terms
 Privacy Policy: https://policies.google.com/privacy
 
@@ -156,7 +157,7 @@ Privacy Policy: https://www.apple.com/legal/privacy/
 
 = YouTube =
 
-Optional. When an administrator chooses to play the Guide video, their browser connects to YouTube using its privacy-enhanced embed. YouTube may receive the administrator's IP address and information about the browser and may use cookies or similar technologies. No YouTube video resources are requested until the administrator chooses to play it.
+Optional. When an administrator chooses to play the Guide video, their browser connects to YouTube using its privacy-enhanced embed. YouTube may receive the administrator's IP address and information about the browser and may use cookies or similar technologies. No YouTube video resources are requested until the administrator chooses to play it. YouTube refuses to play without knowing the embedding site, so for this one video the browser sends the site's address (such as https://example.com/, never the page), even when the site otherwise has a stricter referrer policy.
 Service: https://www.youtube.com/
 Terms of Service: https://www.youtube.com/t/terms
 Privacy Policy: https://policies.google.com/privacy
@@ -178,8 +179,10 @@ Contact: support@janzeman.com
 * Changed: With a photo strip (mosaic) in the lightbox or fullscreen, the photo now sits in the middle of the screen when there is room, and in small viewers and on phones the strip uses smaller thumbnails (scaled to the viewer) so the photo gets more space.
 * Changed: In the lightbox and fullscreen, the counter, the play button and the bottom photo information now sit right under the photo when it leaves free space below, instead of at the bottom of the screen. A viewer mosaic is hidden when the viewer is less than 140 px across the strip.
 * Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
-* Fixed: Google Photos videos start on the first click: they play from Google's web versions instead of the original file, which can be hundreds of MB, and the next video starts loading while one plays. Downloads still give the original.
+* Fixed: Google Photos videos start on the first click: they play from Google's web versions instead of the original file, which can be hundreds of MB, and the next video starts loading while one plays. Downloads still give the original. While such a video loads or plays, the page sends no Referer to other sites, because Google would refuse it (see External services).
+* Fixed: When a video cannot be loaded, the plugin more reliably tries another version or a new address and continues where the video stopped. A video left behind while it was still loading no longer starts later.
 * Fixed: A large video no longer starts its download over every few seconds while it is still loading.
+* Fixed: Large galleries scroll more smoothly.
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
 * Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.
 * Fixed: After clicking through photos in the lightbox or fullscreen, the slideshow countdown ring no longer stays on screen while the slideshow is running.

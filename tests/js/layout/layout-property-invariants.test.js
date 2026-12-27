@@ -77,4 +77,36 @@ describe('layout invariants over generated geometry', () => {
             expect(permuted).toEqual(result);
         }
     });
+
+    test('places every item in deliberately feasible generated bands', () => {
+        let seed = 20261227;
+        const random = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 2 ** 32;
+        };
+        for (let scenario = 0; scenario < 150; scenario++) {
+            const x = Math.floor(random() * 100) - 50;
+            const y = Math.floor(random() * 100) - 50;
+            const width = 160 + Math.floor(random() * 200);
+            const height = 20 + Math.floor(random() * 20);
+            const gap = 2 + Math.floor(random() * 7);
+            const stage = { x, y, width, height: 4 * (height + gap) };
+            // Each item has a separate, sufficiently wide row. The obstacle
+            // occupies the fourth row, so a valid complete placement exists.
+            const items = Array.from({ length: 3 }, (_, i) => ({
+                id: `item-${i}`,
+                anchor: ['left', 'center', 'right'][i],
+                y: y + i * (height + gap),
+                order: i,
+                minWidth: 20,
+                wrap: false,
+                fixed: true,
+                measurement: { state: 'known', width: 30 + Math.floor(random() * 80), height },
+            }));
+            const obstacles = [{ x, y: y + 3 * (height + gap), width, height }];
+            const result = computeLayout({ stage, obstacles, items, gap });
+            expect(result.status, `seed 20261227, scenario ${scenario}`).toBe('ok');
+            expect(result.placements.map(({ id }) => id).sort()).toEqual(items.map(({ id }) => id));
+        }
+    });
 });

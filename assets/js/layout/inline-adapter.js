@@ -357,6 +357,17 @@
         return Math.max(24, Math.ceil(textWidth + horizontal + 2));
     }
 
+    // Looking through all tiles of a large gallery once per tile made scrolling slow.
+    // The answer is kept while one refresh plans its tiles (see createTileController).
+    var sharedControls = null;
+    function querySharedControls(scope, selector) {
+        if (!sharedControls) return scope.querySelectorAll(selector);
+        if (sharedControls.scope !== scope || sharedControls.selector !== selector) {
+            sharedControls = { scope: scope, selector: selector, elements: scope.querySelectorAll(selector) };
+        }
+        return sharedControls.elements;
+    }
+
     function snapshot(host, allowViewer) {
         if (!host) return null;
         var slider = isSliderControlHost(host);
@@ -391,7 +402,7 @@
             var sharedControlsScope = album.closest('.jzsa-gallery-wrapper, .jzsa-gallery-shell') || album;
             var sharedControlSelector = carouselTile ? CONTROL_SELECTOR : '.swiper-button-prev, .swiper-button-next';
             obstacles = obstacles.concat(Array.prototype.filter.call(
-                sharedControlsScope.querySelectorAll(sharedControlSelector), function (element) {
+                querySharedControls(sharedControlsScope, sharedControlSelector), function (element) {
                     return !host.contains(element) && measurable(element);
                 }
             ).map(rect));
@@ -1233,6 +1244,8 @@
         return Object.freeze({ schedule: schedule, dispose: dispose });
     }
 
+    var TILE_FRAME_BUDGET_MS = 6;
+
     /** One scheduler per album, even when it contains many thumbnail tiles. */
     function createTileController(album, engine, selector) {
         var view = album.ownerDocument.defaultView;
@@ -1322,26 +1335,34 @@
             fullRefresh = false;
             dirtyTiles.clear();
             if (full) clear();
-            else tiles.forEach(restoreTile);
             if (!album.isConnected) return;
             var viewport = { x: 0, y: 0, right: view.innerWidth, bottom: view.innerHeight };
-            tiles.forEach(function (tile) {
-                if (!visible.has(tile) || !known.has(tile)) return;
-                var r = rect(tile);
-                if (r.x >= viewport.right || r.y >= viewport.bottom || r.x + r.width <= viewport.x ||
-                        r.y + r.height <= viewport.y) return;
-                steadyTransitions(tile);
-                var result = plan(tile, engine);
-                // Most tiles already fit. Writing their unchanged geometry would
-                // force a layout per tile while scrolling a large gallery.
-                if (!result || result.status !== 'ok' || planKeepsAuthoredLayout(tile, result)) {
-                    setDegradationState(tile, []);
-                    return;
-                }
-                var restore = apply(tile, result);
-                if (restore) restores.set(tile, restore);
-                else setDegradationState(tile, []);
-            });
+            var started = view.performance.now();
+            sharedControls = {};
+            try {
+                tiles.forEach(function (tile) {
+                    // Scrolling brings in a whole row at once: the rest of it waits for the next frame.
+                    if (!full && view.performance.now() - started > TILE_FRAME_BUDGET_MS) { scheduleTile(tile); return; }
+                    if (!full) restoreTile(tile);
+                    if (!visible.has(tile) || !known.has(tile)) return;
+                    var r = rect(tile);
+                    if (r.x >= viewport.right || r.y >= viewport.bottom || r.x + r.width <= viewport.x ||
+                            r.y + r.height <= viewport.y) return;
+                    steadyTransitions(tile);
+                    var result = plan(tile, engine);
+                    // Most tiles already fit. Writing their unchanged geometry would
+                    // force a layout per tile while scrolling a large gallery.
+                    if (!result || result.status !== 'ok' || planKeepsAuthoredLayout(tile, result)) {
+                        setDegradationState(tile, []);
+                        return;
+                    }
+                    var restore = apply(tile, result);
+                    if (restore) restores.set(tile, restore);
+                    else setDegradationState(tile, []);
+                });
+            } finally {
+                sharedControls = null;
+            }
         }
         function schedule() {
             fullRefresh = true;

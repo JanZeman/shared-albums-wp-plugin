@@ -378,7 +378,9 @@
             var members = control.group === undefined ? [control] : controls.filter(function (item) {
                 return item.group === control.group;
             });
-            if (retained.size + members.length > maxControls && !control.pinned) break;
+            // A group that cannot fit must not prevent a smaller, lower-priority
+            // control from using an otherwise empty slot.
+            if (retained.size + members.length > maxControls && !control.pinned) continue;
             members.forEach(function (item) { retained.add(item.id); });
         }
         return retained;

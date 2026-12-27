@@ -186,6 +186,25 @@ for (const skin of STYLES) {
             await expect(info).not.toHaveCSS('backdrop-filter', 'none');
         });
 
+        test('hundreds of tiles do not each blur the photo behind them', async ({ page }) => {
+            const album = await mountControls(page, skin, { viewer: 'lightbox' });
+            await album.evaluate((el) => {
+                for (const name of ['jzsa-gallery-item', 'swiper-slide']) {
+                    const tile = document.createElement('div');
+                    tile.className = `${name} test-tile`;
+                    tile.innerHTML = '<div class="jzsa-info-box">Title</div>' +
+                        '<button class="jzsa-gallery-thumb-fs-btn swiper-button-lightbox"></button>' +
+                        '<button class="jzsa-carousel-slide-overlay-btn swiper-button-lightbox"></button>';
+                    el.append(tile);
+                }
+            });
+            const filters = await page.locator('.test-tile > *').evaluateAll((elements) =>
+                elements.map((element) => getComputedStyle(element).backdropFilter));
+            expect(filters).toEqual(Array(6).fill('none'));
+            // One album has only a few controls of its own.
+            await expect(album.locator('> .jzsa-info-stack-top .jzsa-info-box').first()).not.toHaveCSS('backdrop-filter', 'none');
+        });
+
         test('mosaic keyboard focus reveals the arrow with no mouse hover', async ({ page }) => {
             await mountControls(page, skin);
             const mosaic = page.locator('.jzsa-mosaic-arrow');

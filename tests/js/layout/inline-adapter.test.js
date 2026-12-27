@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -629,6 +629,64 @@ describe('inline progressive layout adapter', () => {
             controller.dispose();
             window.requestAnimationFrame = previousRequestAnimationFrame;
             window.cancelAnimationFrame = previousCancelAnimationFrame;
+        }
+    });
+
+    test('a row that takes too long continues in the next frames, and looks for shared arrows once per frame', () => {
+        const gallery = document.createElement('div');
+        gallery.className = 'jzsa-gallery-wrapper';
+        const album = document.createElement('div');
+        album.className = 'jzsa-album';
+        album.id = 'large-gallery';
+        album.setAttribute('data-mode', 'gallery');
+        for (let index = 0; index < 5; index++) {
+            const tile = document.createElement('div');
+            tile.className = 'jzsa-gallery-item';
+            const action = document.createElement('button');
+            action.className = 'jzsa-gallery-thumb-fs-btn swiper-button-lightbox';
+            tile.append(action);
+            album.append(tile);
+            setRect(tile, { x: index * 200, y: 0, width: 190, height: 190 });
+            setRect(action, { x: index * 200 + 10, y: 10, width: 44, height: 44 });
+        }
+        gallery.append(album);
+        document.body.append(gallery);
+        const tiles = Array.from(album.children);
+        const frames = [];
+        const planned = [];
+        let searches = 0;
+        let now = 0;
+        const query = gallery.querySelectorAll;
+        gallery.querySelectorAll = function (selector) { searches++; return query.call(gallery, selector); };
+        const slowEngine = { ...engine, computeProgressiveLayout: (input) => { now += 4; planned.push(input); return engine.computeProgressiveLayout(input); } };
+        const previous = [window.requestAnimationFrame, window.IntersectionObserver];
+        let intersect;
+        window.requestAnimationFrame = (callback) => { frames.push(callback); return frames.length; };
+        window.IntersectionObserver = class {
+            constructor(callback) { intersect = callback; }
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        };
+        const clock = vi.spyOn(window.performance, 'now').mockImplementation(() => now);
+
+        const controller = adapter.createTileController(album, slowEngine, '.jzsa-gallery-item');
+        try {
+            while (frames.length) frames.shift()();
+            planned.length = 0;
+            intersect(tiles.map((target) => ({ target, isIntersecting: true })));
+            const perFrame = [];
+            while (frames.length && perFrame.length < 10) {
+                const before = planned.length;
+                searches = 0;
+                frames.shift()();
+                perFrame.push([planned.length - before, searches]);
+            }
+            expect(perFrame).toEqual([[2, 1], [2, 1], [1, 1]]);
+        } finally {
+            controller.dispose();
+            clock.mockRestore();
+            [window.requestAnimationFrame, window.IntersectionObserver] = previous;
         }
     });
 });

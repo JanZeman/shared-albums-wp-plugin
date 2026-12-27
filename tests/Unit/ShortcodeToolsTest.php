@@ -612,6 +612,18 @@ class ShortcodeToolsTest extends TestCase {
 		$this->assertStringNotContainsString( 'controls-style=', $inherited['v3_0_30'] );
 	}
 
+	public function test_video_quality_is_omitted_from_older_community_generations(): void {
+		$result = JZSA_Shortcode_Tools::community_variants(
+			'[jzsa-album link="https://photos.google.com/share/example" viewer="lightbox" video-quality="1080p"]',
+			'lightbox'
+		);
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertStringNotContainsString( 'video-quality', $result['v2_3_7'] );
+		$this->assertStringNotContainsString( 'video-quality', $result['v2_4_0'] );
+		$this->assertStringContainsString( 'video-quality="1080p"', $result['v3_0_30'] );
+	}
+
 	public function test_community_variants_preserve_historical_boolean_parsing(): void {
 		$cases = array(
 			'show-link-button'     => array(

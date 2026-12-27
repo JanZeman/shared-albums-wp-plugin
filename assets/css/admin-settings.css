@@ -1369,3 +1369,9 @@
 .jzsa-guide-video__fallback { margin:16px 0 0; }
 @media (max-width:600px) { .jzsa-guide-video__panel { padding:18px; } .jzsa-guide-video__panel h2 { font-size:18px; } }
 @media (prefers-reduced-motion:reduce) { .jzsa-guide-video-launch__play { transition:none; } .jzsa-guide-video-launch.is-introducing .jzsa-guide-video-launch__play::after { animation:none; } }
+
+/* The Guide shows about 100 albums. WebKit needs seconds per frame to blur behind all their controls. */
+.jzsa-settings-wrap .jzsa-album:not(.jzsa-lightbox-active, .jzsa-is-fullscreen, .jzsa-pseudo-fullscreen) :is(.jzsa-info-box, .swiper-pagination, .swiper-album-title, [class*="swiper-button-"]) {
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
