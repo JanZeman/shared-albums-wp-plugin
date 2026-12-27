@@ -3489,8 +3489,9 @@
 
             function setPlaybackState(nextState) {
                 playbackState = nextState;
-                // Duration label must only be visible when play button shows its default triangle.
-                if (nextState === VIDEO_STATE_IDLE && !$playLarge.hasClass('jzsa-plyr-error')) {
+                // The duration stays with the triangle: also while the video starts, until it plays.
+                if ((nextState === VIDEO_STATE_IDLE || nextState === VIDEO_STATE_STARTING) &&
+                    !$playLarge.hasClass('jzsa-plyr-error')) {
                     $wrapper.addClass('jzsa-show-duration');
                 } else {
                     $wrapper.removeClass('jzsa-show-duration');
@@ -3572,6 +3573,18 @@
                 if (resumeWaiting && videoEl.currentTime > RESUME_MAX_WAIT_S) {
                     forgetPosition();
                 }
+            });
+
+            // Waiting for data while it plays (not while it starts: the play button shows that).
+            videoEl.addEventListener('waiting', function() {
+                if (playbackState === VIDEO_STATE_PLAYING) {
+                    $wrapper.addClass('jzsa-video-buffering');
+                }
+            });
+            ['playing', 'pause', 'ended', 'emptied'].forEach(function(type) {
+                videoEl.addEventListener(type, function() {
+                    $wrapper.removeClass('jzsa-video-buffering');
+                });
             });
 
             function showLoadingUi() {
