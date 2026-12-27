@@ -5,34 +5,39 @@ import { gotoFixture } from './support/navigation';
 
 /**
  * Playback of Google's web renditions with the real player: the 720p video, the
- * muted 1080p copy that plays over it, the page's referrer policy meanwhile, and
- * what is left once the player stops or is discarded. Google's video URLs are
- * answered with small local videos: H.264 with sound for 720p, another one for 1080p.
+ * muted 1080p copy that plays over it, the frame that keeps the Referer from Google
+ * without touching the page's own referrer policy, and what is left once the player
+ * stops or is discarded. Google's video URLs are answered with small local videos:
+ * H.264 with sound for 720p, another one for 1080p.
  */
 
 const FIXTURE_URL = '/?pagename=video-fixture';
 const ALBUM = '#jzsa-e2e-video-inline';
 const PLAYER = `${ALBUM} .swiper-slide-active video.jzsa-video-player`;
-const COPY = `${ALBUM} video.jzsa-video-upgrade`;
+/** The frame that a Google video plays in, together with its 1080p copy. */
+const FRAME = '.swiper-slide-active .jzsa-video-frame';
+const COPY = 'video.jzsa-video-upgrade';
+const inFrame = (page: Page, album = ALBUM) => page.frameLocator(`${album} ${FRAME}`);
 const NEXT_PLAYER = `${ALBUM} video.jzsa-video-player[src*="jzsa-e2e-video-two"]`;
 const VIDEO_720P = readFileSync(resolve(__dirname, 'fixtures/video-14s.mp4'));
 const VIDEO_1080P = readFileSync(resolve(__dirname, 'fixtures/video-14s-1080p.mp4'));
 
 /** Referer headers a visitor's browser sends to this site and to another one. */
 type Sent = { own: 'none' | 'origin' | 'full'; other: 'none' | 'origin' | 'full' };
-/** "missing" holds "name=rendition" entries that Google does not have. */
-type Google = { requests: string[]; missing: Set<string> };
+/** Entries are "name=rendition": requested, not available, and requested with a Referer. */
+type Google = { requests: string[]; missing: Set<string>; refused: string[] };
 
 /**
  * Answer Google's video URLs, with byte ranges, and note which renditions are requested.
  * Like Google, refuse a web rendition (not the original) to a request with a Referer.
  */
 async function serveGoogleVideos(page: Page): Promise<Google> {
-    const google: Google = { requests: [], missing: new Set() };
+    const google: Google = { requests: [], missing: new Set(), refused: [] };
     await page.route(/googleusercontent\.com\/.*=(dv|m\d+)$/, async (route) => {
         const [, name, rendition] = /\/([^/=]+)=(\w+)$/.exec(route.request().url())!;
         google.requests.push(`${name}=${rendition}`);
         if (rendition !== 'dv' && (await route.request().allHeaders()).referer) {
+            google.refused.push(`${name}=${rendition}`);
             await route.fulfill({ status: 403, body: '' });
             return;
         }
@@ -77,11 +82,11 @@ async function sentReferers(page: Page): Promise<Sent> {
     };
 }
 
-/** Send the fixture page with this Referrer-Policy header. */
-async function sendPolicyHeader(page: Page, policy: string): Promise<void> {
+/** Send the fixture page with this response header. */
+async function sendHeader(page: Page, name: string, value: string): Promise<void> {
     await page.route((url) => /^\/(video-fixture\/)?$/.test(url.pathname) && url.host !== 'other.example', async (route) => {
         const response = await route.fetch();
-        await route.fulfill({ response, headers: { ...response.headers(), 'referrer-policy': policy } });
+        await route.fulfill({ response, headers: { ...response.headers(), [name]: value } });
     });
 }
 
@@ -119,7 +124,7 @@ async function refreshFirstVideoTo(page: Page, name: string): Promise<void> {
 const timeOf = (page: Page) => page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.currentTime);
 
 async function waitForCopyPlaying(page: Page): Promise<void> {
-    await expect(page.locator(COPY)).toHaveCSS('opacity', '1', { timeout: 15_000 });
+    await expect(inFrame(page).locator(COPY)).toHaveCSS('opacity', '1', { timeout: 15_000 });
 }
 
 /** Pretend the visitor moved to another browser tab: no animation frames there. */
@@ -140,70 +145,93 @@ test.describe('Google video renditions - playback', () => {
         await page.route('**/jzsa-e2e-echo-*', (route) => route.fulfill({ status: 204 }));
     });
 
-    test('plays 720p with a silent 1080p copy and restores the referrer policy at the end @cross-browser', async ({ page }) => {
+    test.afterEach(() => { expect(google.refused).toEqual([]); });
+
+    test('plays 720p with a silent 1080p copy and leaves the referrer policy alone @cross-browser', async ({ page }) => {
         await gotoFixture(page, FIXTURE_URL);
         const before = await crossSiteReferer(page);
         expect(before).not.toBe('');
 
         await play(page);
-        expect(await crossSiteReferer(page)).toBe('');
+        expect(await crossSiteReferer(page)).toBe(before);
         await waitForCopyPlaying(page);
-        expect(await page.locator(COPY).evaluate((copy: HTMLVideoElement) => [copy.muted, copy.videoHeight])).toEqual([true, 1080]);
+        expect(await inFrame(page).locator(COPY).evaluate((copy: HTMLVideoElement) => [copy.muted, copy.videoHeight])).toEqual([true, 1080]);
         expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => [video.muted, video.videoHeight])).toEqual([false, 720]);
         // The copy stays in step without stopping again.
         await page.waitForTimeout(2000);
-        const apart = await page.evaluate(([main, copy]) => {
-            const time = (selector: string) => document.querySelector<HTMLVideoElement>(selector)!.currentTime;
-            return Math.abs(time(main) - time(copy));
-        }, [PLAYER, COPY]);
+        const apart = await inFrame(page).locator(COPY).evaluate((copy: HTMLVideoElement) => {
+            const main = copy.ownerDocument.querySelector<HTMLVideoElement>('video:not(.jzsa-video-upgrade)')!;
+            return Math.abs(main.currentTime - copy.currentTime);
+        });
         expect(apart).toBeLessThan(0.25);
-        await expect(page.locator(COPY)).toHaveCSS('opacity', '1');
+        await expect(inFrame(page).locator(COPY)).toHaveCSS('opacity', '1');
 
         await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => { video.currentTime = 13; });
-        await expect(page.locator(COPY)).toHaveCount(0, { timeout: 10_000 });
-        await expect.poll(() => crossSiteReferer(page)).toBe(before);
+        await expect(inFrame(page).locator(COPY)).toHaveCount(0, { timeout: 10_000 });
+        expect(await crossSiteReferer(page)).toBe(before);
         expect(google.requests).not.toContain('jzsa-e2e-video-one=dv');
     });
 
-    const RANK = { none: 0, origin: 1, full: 2 };
-    for (const [policy, own, other, otherAfter] of [
-        ['', 'full', 'origin', 'origin'],
-        ['no-referrer', 'none', 'none', 'none'],
-        ['same-origin', 'full', 'none', 'none'],
-        ['origin', 'origin', 'origin', 'origin'],
-        ['strict-origin', 'origin', 'origin', 'origin'],
-        ['strict-origin-when-cross-origin', 'full', 'origin', 'origin'],
+    for (const [policy, own, other] of [
+        ['', 'full', 'origin'],
+        ['no-referrer', 'none', 'none'],
+        ['same-origin', 'full', 'none'],
+        ['origin', 'origin', 'origin'],
+        ['strict-origin', 'origin', 'origin'],
+        ['strict-origin-when-cross-origin', 'full', 'origin'],
     ] as const) {
-        test(`keeps what the header "${policy}" allows during and after playback @cross-browser`, async ({ page }) => {
-            const askedAgain: string[] = [];
-            page.on('request', (request) => { if (request.method() === 'HEAD') askedAgain.push(request.url()); });
-            if (policy) await sendPolicyHeader(page, policy);
+        test(`the header "${policy}" counts unchanged before, during and after playback @cross-browser`, async ({ page }) => {
+            if (policy) await sendHeader(page, 'referrer-policy', policy);
             await gotoFixture(page, FIXTURE_URL);
             await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
             expect(await sentReferers(page)).toEqual({ own, other });
 
             await play(page);
-            const during = await sentReferers(page);
-            expect(during.other).toBe('none');
-            expect(RANK[during.own]).toBeLessThanOrEqual(RANK[own]);
+            expect(await sentReferers(page)).toEqual({ own, other });
+            await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => { video.currentTime = 6; });
+            expect(await sentReferers(page)).toEqual({ own, other });
 
             await pause(page);
-            await expect.poll(() => sentReferers(page)).toEqual({ own, other: otherAfter });
-            expect(askedAgain).toEqual([]);
+            expect(await sentReferers(page)).toEqual({ own, other });
+            await expect(page.locator('meta[name="referrer"]')).toHaveCount(0);
         });
     }
 
-    test('a visitor who plays at once, on a page that forbids frames, never sends more than before', async ({ page }) => {
-        await page.route(/plyr\.svg/, (route) => (route.request().resourceType() === 'document' ? route.abort() : route.continue()));
-        google.missing.add('jzsa-e2e-video-one=m22');
-        await sendPolicyHeader(page, 'same-origin');
+    test('plays on a page that forbids frames @cross-browser', async ({ page }) => {
+        await sendHeader(page, 'content-security-policy', "frame-src 'none'; child-src 'none'");
         await gotoFixture(page, FIXTURE_URL);
 
         await play(page);
-        expect((await sentReferers(page)).other).toBe('none');
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.5);
+    });
+
+    test('only the video that plays and the next one get a frame @cross-browser', async ({ page }) => {
+        await gotoFixture(page, FIXTURE_URL);
+        await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+        await expect(page.locator('.jzsa-video-frame')).toHaveCount(0);
+        expect(google.requests).toEqual([]);
+
+        await play(page);
+        await expect.poll(() => page.locator(NEXT_PLAYER).evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThan(0);
+        await expect(page.locator('.jzsa-video-frame')).toHaveCount(2);
         await pause(page);
-        await page.waitForTimeout(500);
-        expect((await sentReferers(page)).other).toBe('none');
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
+        await expect(page.locator(PLAYER)).toHaveJSProperty('paused', false);
+        await expect(page.locator('.jzsa-video-frame')).toHaveCount(2);
+    });
+
+    test('an original plays in the page itself, without a frame @cross-browser', async ({ page }) => {
+        await page.addInitScript(() => {
+            document.addEventListener('readystatechange', () => {
+                document.getElementById('jzsa-e2e-video-inline')?.setAttribute('data-video-quality', 'original');
+            });
+        });
+        await gotoFixture(page, FIXTURE_URL);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.5);
+        await expect(page.locator(`${ALBUM} .jzsa-video-frame`)).toHaveCount(0);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=dv$/);
+        expect(google.requests.filter((request) => /video-one=m/.test(request))).toEqual([]);
     });
 
     test('a policy that another script sets during playback wins afterwards', async ({ page }) => {
@@ -221,7 +249,7 @@ test.describe('Google video renditions - playback', () => {
         expect(await sentReferers(page)).toEqual({ own: 'none', other: 'none' });
     });
 
-    test('restores the referrer policy when another source replaces a playing video', async ({ page }) => {
+    test('another source that replaces a playing video loads without a Referer @cross-browser', async ({ page }) => {
         await gotoFixture(page, FIXTURE_URL);
         const before = await crossSiteReferer(page);
         await play(page);
@@ -230,7 +258,8 @@ test.describe('Google video renditions - playback', () => {
             video.load();
         });
 
-        await expect.poll(() => crossSiteReferer(page)).toBe(before);
+        await expect.poll(() => google.requests).toContain('jzsa-e2e-video-new=m22');
+        expect(await crossSiteReferer(page)).toBe(before);
     });
 
     test('the 1080p copy stops with the video in a hidden browser tab @cross-browser', async ({ page }) => {
@@ -241,11 +270,11 @@ test.describe('Google video renditions - playback', () => {
         // The browser may hold back "timeupdate" in a hidden tab, so do not wait for one.
         await page.evaluate(() => window.addEventListener('timeupdate', (event) => event.stopImmediatePropagation(), true));
         await hideTab(page);
-        expect(await page.locator(COPY).evaluate((copy: HTMLVideoElement) => copy.paused)).toBe(true);
+        expect(await inFrame(page).locator(COPY).evaluate((copy: HTMLVideoElement) => copy.paused)).toBe(true);
         await expect(page.locator(PLAYER)).toHaveJSProperty('paused', false);
         await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.pause());
         await page.waitForTimeout(500);
-        expect(await page.locator(COPY).evaluate((copy: HTMLVideoElement) => copy.paused)).toBe(true);
+        expect(await inFrame(page).locator(COPY).evaluate((copy: HTMLVideoElement) => copy.paused)).toBe(true);
     });
 
     test('removing the album ends the 1080p copy and its download @cross-browser', async ({ page }) => {
@@ -253,12 +282,23 @@ test.describe('Google video renditions - playback', () => {
         const before = await crossSiteReferer(page);
         await play(page);
         await waitForCopyPlaying(page);
-        const copy = await page.locator(COPY).elementHandle();
+        // The page keeps the videos: a handle to them would end with their frame.
+        await page.locator(`${ALBUM} ${FRAME}`).evaluate((frame: HTMLIFrameElement) => {
+            (window as any).kept = Array.from(frame.contentDocument!.querySelectorAll('video'));
+        });
+        // Paused, or without its media: WebKit leaves "paused" as it was when a frame ends.
+        const stopped = () => page.evaluate(() => (window as any).kept.map((video: HTMLVideoElement) =>
+            (video.paused || video.currentTime === 0) &&
+            (!video.classList.contains('jzsa-video-upgrade') || !video.hasAttribute('src'))));
+        expect(await stopped()).toEqual([false, false]);
 
         await page.locator(ALBUM).evaluate((album) => album.remove());
 
-        await expect.poll(() => copy!.evaluate((video: HTMLVideoElement) => video.paused && !video.hasAttribute('src'))).toBe(true);
-        await expect.poll(() => crossSiteReferer(page)).toBe(before);
+        await expect.poll(stopped).toEqual([true, true]);
+        const requests = google.requests.length;
+        await page.waitForTimeout(1500);
+        expect(google.requests.length).toBe(requests);
+        expect(await crossSiteReferer(page)).toBe(before);
     });
 
     test('a visitor who saves data gets neither the 1080p copy nor the next video early', async ({ page }) => {
@@ -270,9 +310,8 @@ test.describe('Google video renditions - playback', () => {
         await expect.poll(() => page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.currentTime), { timeout: 10_000 })
             .toBeGreaterThan(5);
 
-        await expect(page.locator(COPY)).toHaveCount(0);
+        await expect(inFrame(page).locator(COPY)).toHaveCount(0);
         expect(google.requests).not.toContain('jzsa-e2e-video-one=m37');
-        // (Its first bytes are still read for the duration badge, but not by its player.)
         await expect(page.locator(NEXT_PLAYER)).toHaveAttribute('preload', 'none');
         await expect(page.locator(NEXT_PLAYER)).toHaveJSProperty('readyState', 0);
     });
@@ -305,9 +344,10 @@ test.describe('Google video renditions - playback', () => {
         await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.currentTime), { timeout: 10_000 }).toBeGreaterThan(4);
         const continuedAt = await player.evaluate((video: HTMLVideoElement) => new Promise<number>((resolve) => {
             // The connection breaks: the browser reports an error and the player loads again.
+            const error = Object.getOwnPropertyDescriptor(video, 'error')!;
             Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 2, message: 'network' }) });
             video.dispatchEvent(new Event('error'));
-            Reflect.deleteProperty(video, 'error');
+            Object.defineProperty(video, 'error', error);
             video.addEventListener('playing', () => resolve(video.currentTime), { once: true });
         }));
 
@@ -340,35 +380,81 @@ test.describe('Google video renditions - playback', () => {
         await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=dv/);
     });
 
-    test('leaving a video while it recovers does not start it later @cross-browser', async ({ page }) => {
-        for (const rendition of ['m22', 'm37', 'm18', 'dv']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
+    for (const how of ['the next slide', 'a pause', 'closing the lightbox'] as const) {
+        test(`${how} during a recovery ends it for good @cross-browser`, async ({ page }) => {
+            const inLightbox = how === 'closing the lightbox';
+            const selector = inLightbox ? '#jzsa-e2e-video-lightbox' : ALBUM;
+            const album = page.locator(selector);
+            await gotoFixture(page, FIXTURE_URL);
+            const photos = JSON.parse((await album.getAttribute('data-all-photos'))!);
+            const first = /\/([^/=]+)=\w+$/.exec(photos.find((photo: { video?: string }) => photo.video).video)![1];
+            for (const rendition of ['m22', 'm37', 'm18', 'dv']) google.missing.add(`${first}=${rendition}`);
+            for (const photo of photos) if (photo.video) photo.video = photo.video.replace(first, 'jzsa-e2e-video-fresh');
+            let answer = () => {};
+            const left = new Promise<void>((resolve) => { answer = resolve; });
+            const asked = new Promise<void>((resolve) => {
+                void page.route('**/admin-ajax.php', async (route) => {
+                    if (!(route.request().postData() || '').includes('jzsa_refresh_urls')) return route.fallback();
+                    resolve();
+                    await left;
+                    await route.fulfill({ json: { success: true, data: { photos } } });
+                });
+            });
+            await album.scrollIntoViewIfNeeded();
+            await expect(album).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+            if (inLightbox) {
+                await album.hover();
+                await album.locator('.swiper-button-lightbox').click();
+                await expect(album).toHaveClass(/jzsa-lightbox-active/);
+            }
+            await album.locator('.swiper-slide-active .plyr__control--overlaid').click();
+            await asked;
+            if (how === 'the next slide') {
+                await page.locator(`${ALBUM} > .swiper-button-next`).click();
+                await expect(page.locator(`${ALBUM} .swiper-pagination`)).toContainText('2 / 3');
+            } else if (inLightbox) {
+                await page.keyboard.press('Escape');
+                await expect(album).not.toHaveClass(/jzsa-lightbox-active/);
+            } else {
+                await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.pause());
+            }
+            const answered = page.waitForResponse('**/admin-ajax.php');
+            answer();
+            await answered;
+            await page.waitForTimeout(1000);
+
+            expect(await page.locator('video.jzsa-video-player').evaluateAll(
+                (videos) => videos.some((video) => (video as HTMLVideoElement).currentTime > 0),
+            )).toBe(false);
+            expect(google.requests.filter((request) => request.includes('video-fresh'))).toEqual([]);
+            await expect(album.locator('.jzsa-video-loading')).toHaveCount(0);
+        });
+    }
+
+    test('a late refusal of an earlier start does not disturb the next start of the same video @cross-browser', async ({ page }) => {
+        let refreshes = 0;
+        await page.route('**/admin-ajax.php', async (route) => {
+            if ((route.request().postData() || '').includes('jzsa_refresh_urls')) refreshes++;
+            await route.fallback();
+        });
         await gotoFixture(page, FIXTURE_URL);
-        const photos = JSON.parse((await page.locator(ALBUM).getAttribute('data-all-photos'))!);
-        photos[0].video = photos[0].video.replace('jzsa-e2e-video-one', 'jzsa-e2e-video-fresh');
-        let answer = () => {};
-        const left = new Promise<void>((resolve) => { answer = resolve; });
-        const asked = new Promise<void>((resolve) => {
-            void page.route('**/admin-ajax.php', async (route) => {
-                if (!(route.request().postData() || '').includes('jzsa_refresh_urls')) return route.fallback();
-                resolve();
-                await left;
-                await route.fulfill({ json: { success: true, data: { photos } } });
+        await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+        const button = page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`);
+        await page.locator(PLAYER).evaluate((video: any) => {
+            let starts = 0;
+            // Neither start gets going, and the first one is refused only during the second.
+            video.play = () => new Promise((resolve, reject) => {
+                if (++starts === 1) video.refuse = () => reject(new DOMException('interrupted', 'AbortError'));
             });
         });
-        await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
-        await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
-        await asked;
-        await page.locator(`${ALBUM} > .swiper-button-next`).click();
-        await expect(page.locator(`${ALBUM} .swiper-pagination`)).toContainText('2 / 3');
-        const answered = page.waitForResponse('**/admin-ajax.php');
-        answer();
-        await answered;
+        await button.click();
+        await page.locator(PLAYER).evaluate((video: any) => video._jzsaCancelLoading());
+        await button.click();
+        await page.locator(PLAYER).evaluate((video: any) => video.refuse());
         await page.waitForTimeout(1000);
 
-        expect(await page.locator(`${ALBUM} video.jzsa-video-player`).evaluateAll(
-            (videos) => videos.some((video) => (video as HTMLVideoElement).currentTime > 0),
-        )).toBe(false);
-        expect(google.requests.filter((request) => request.includes('video-fresh'))).toEqual([]);
+        expect(refreshes).toBe(0);
+        await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-loading`)).toHaveCount(1);
     });
 
     test('the second automatic attempt does not accept the same expired address from the cache @cross-browser', async ({ page }) => {
@@ -401,9 +487,10 @@ test.describe('Google video renditions - playback', () => {
             await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(5);
             const jumpedTo = await page.locator(PLAYER).evaluate((video: HTMLVideoElement, delay) => new Promise<number>((resolve) => {
                 let loadedAt = 0;
-                const native = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'seekable')!;
+                // What the video in the page hands over from the one in the frame.
+                const real = Object.getOwnPropertyDescriptor(video, 'seekable')!;
                 Object.defineProperty(video, 'seekable', { configurable: true, get: () => {
-                    if (loadedAt && Date.now() - loadedAt > delay) return native.get!.call(video);
+                    if (loadedAt && Date.now() - loadedAt > delay) return real.get!.call(video);
                     return { length: 0, start: () => 0, end: () => 0 };
                 } });
                 video.addEventListener('loadedmetadata', () => { loadedAt = Date.now(); }, true);
@@ -413,9 +500,10 @@ test.describe('Google video renditions - playback', () => {
                     video.dispatchEvent(new Event('progress')); // More of the file arrives.
                 });
                 // The connection breaks: the player loads another source.
+                const error = Object.getOwnPropertyDescriptor(video, 'error')!;
                 Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 2, message: 'network' }) });
                 video.dispatchEvent(new Event('error'));
-                Reflect.deleteProperty(video, 'error');
+                Object.defineProperty(video, 'error', error);
             }), seekableAfter);
             if (seekableAfter < 1000) expect(jumpedTo).toBeGreaterThan(4.5);
             else expect(jumpedTo).toBeLessThan(4.5);
@@ -428,13 +516,15 @@ test.describe('Google video renditions - playback', () => {
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
         await expect.poll(() => google.requests.includes('jzsa-e2e-video-one=m37'), { timeout: 10_000 }).toBe(true);
-        await expect(page.locator(COPY)).toHaveCount(0);
+        await expect(inFrame(page).locator(COPY)).toHaveCount(0);
         const time = await timeOf(page);
         await expect.poll(() => timeOf(page)).toBeGreaterThan(time + 1);
     });
 
     test('pause, seek, the next video and a return never play two sounds @cross-browser', async ({ page }) => {
-        const sounding = () => page.evaluate(() => Array.from(document.querySelectorAll('video'))
+        // The videos in the frames make the sound; the ones in the page only pass on their state.
+        const sounding = () => page.evaluate(() => Array.from(document.querySelectorAll<HTMLIFrameElement>('.jzsa-video-frame'))
+            .flatMap((frame) => Array.from(frame.contentDocument!.querySelectorAll('video')))
             .filter((video) => !video.paused && !video.muted).length);
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
@@ -455,10 +545,9 @@ test.describe('Google video renditions - playback', () => {
         await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
         await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.3);
         expect(await sounding()).toBe(1);
-        await expect.poll(async () => (await sentReferers(page)).other).toBe('none');
     });
 
-    test('closing the lightbox ends the video, its copy and the changed policy @cross-browser', async ({ page }) => {
+    test('closing the lightbox ends the video and its copy @cross-browser', async ({ page }) => {
         const album = page.locator('#jzsa-e2e-video-lightbox');
         await gotoFixture(page, FIXTURE_URL);
         const before = await sentReferers(page);
@@ -468,19 +557,49 @@ test.describe('Google video renditions - playback', () => {
         await album.locator('.swiper-button-lightbox').click();
         await expect(album).toHaveClass(/jzsa-lightbox-active/);
         await album.locator('.swiper-slide-active .plyr__control--overlaid').click();
-        await expect(album.locator('video.jzsa-video-upgrade')).toHaveCSS('opacity', '1', { timeout: 15_000 });
+        await expect(inFrame(page, '#jzsa-e2e-video-lightbox').locator(COPY)).toHaveCSS('opacity', '1', { timeout: 15_000 });
 
         await page.keyboard.press('Escape');
         await expect(album).not.toHaveClass(/jzsa-lightbox-active/);
         await expect.poll(() => album.locator('video').evaluateAll((videos) =>
             videos.filter((video) => !(video as HTMLVideoElement).paused).length)).toBe(0);
-        // The policy comes back once the same video has loaded without a Referer.
-        await expect.poll(() => sentReferers(page), { timeout: 20_000 }).toEqual(before);
+        await expect.poll(() => album.locator('.jzsa-video-frame').evaluateAll((frames) => frames
+            .flatMap((frame) => Array.from((frame as HTMLIFrameElement).contentDocument!.querySelectorAll('video')))
+            .filter((video) => !video.paused).length)).toBe(0);
+        expect(await sentReferers(page)).toEqual(before);
     });
 
-    test('an album that leaves the page is discarded, one that is only moved is not', async ({ page }) => {
+    test('a slide change that keeps the same slide does not stop its video @cross-browser', async ({ page }) => {
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
+        // Swiper does this when a new size renumbers the slides of an endless slider.
+        await page.locator(ALBUM).evaluate((album: any) => album.swiper.emit('slideChange'));
+        const time = await timeOf(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(time + 0.5);
+    });
+
+    test.describe('on a touch screen', () => {
+        test.use({ hasTouch: true });
+
+        test('a tap on a playing video reaches the page, not the frame @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await play(page);
+            await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-touch-active/, { timeout: 10_000 });
+            const box = (await page.locator(ALBUM).boundingBox())!;
+            await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.2);
+            // This is what shows the album's buttons.
+            await expect(page.locator(ALBUM)).toHaveClass(/jzsa-touch-active/, { timeout: 2_000 });
+        });
+    });
+
+    test('an album that leaves the page is discarded, one that is only moved is not @cross-browser', async ({ page }) => {
+        await gotoFixture(page, FIXTURE_URL);
+        await play(page);
+        // Alone on the page: when the mouse enters another album, or one appears, the plugin
+        // drops every slider that is out of the page at that moment.
+        await page.locator('.jzsa-album, .jzsa-gallery-album').evaluateAll((albums, own) => albums.forEach((album) => {
+            if (album.id !== own) album.remove();
+        }), ALBUM.slice(1));
         const player = (await page.locator(PLAYER).elementHandle())!;
         await page.locator(ALBUM).evaluate((album) => {
             const parent = album.parentNode!;
@@ -490,9 +609,34 @@ test.describe('Google video renditions - playback', () => {
         await page.waitForTimeout(1500);
         expect(await player.evaluate((video: any) => [!!video._jzsaPlyr, video.hasAttribute('src')])).toEqual([true, true]);
 
+        // Something else left the page almost a second before the album did.
+        await page.locator(ALBUM).evaluate((album) => new Promise<void>((resolve) => {
+            const parent = album.parentNode!;
+            const other = parent.appendChild(document.createElement('p'));
+            setTimeout(() => other.remove(), 50);
+            setTimeout(() => album.remove(), 950);
+            setTimeout(() => { parent.appendChild(album); resolve(); }, 1250);
+        }));
+        expect(await player.evaluate((video: any) => [!!video._jzsaPlyr, video.hasAttribute('src')])).toEqual([true, true]);
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => { video.muted = true; return video.play(); });
+        const time = await timeOf(page);
+        await expect.poll(() => timeOf(page)).toBeGreaterThan(time + 0.3);
+
+        // Put back after its players have been discarded: it gets new ones.
+        await page.locator(ALBUM).evaluate((album) => new Promise<void>((resolve) => {
+            const parent = album.parentNode!;
+            album.remove();
+            setTimeout(() => { parent.appendChild(album); resolve(); }, 1600);
+        }));
+        expect(await player.evaluate((video: any) => [!!video._jzsaPlyr, video.isConnected])).toEqual([false, false]);
+        await expect(page.locator(PLAYER)).toHaveCount(1);
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.3);
+        const last = (await page.locator(PLAYER).elementHandle())!;
+
         // As the admin preview and page builders do.
         await page.locator(ALBUM).evaluate((album) => { album.parentElement!.innerHTML = ''; });
-        await expect.poll(() => player.evaluate((video: any) =>
-            [!!video._jzsaPlyr, video.hasAttribute('src'), (video._jzsaReferrerHolds || []).length, !!video._jzsaDisposePlayback])).toEqual([false, false, 0, false]);
+        await expect.poll(() => last.evaluate((video: any) =>
+            [!!video._jzsaPlyr, !!video._jzsaRealVideo(), !!video._jzsaDisposePlayback])).toEqual([false, false, false]);
     });
 });

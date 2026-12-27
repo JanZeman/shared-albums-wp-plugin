@@ -2358,8 +2358,8 @@ function jzsaBindGuideVideo() {
 		frame.title = document.getElementById( 'jzsa-guide-video-title' ).textContent;
 		frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
 		frame.allowFullscreen = true;
-		// YouTube refuses to play (error 153) without a referrer, and the page may have
-		// a stricter policy of its own or while a Google Photos sample is playing.
+		// YouTube refuses to play (error 153) without a referrer, and the site may have
+		// a stricter policy.
 		frame.referrerPolicy = 'strict-origin-when-cross-origin';
 		frame.src = 'https://www.youtube-nocookie.com/embed/21Hs0JzX0F4?autoplay=1';
 		player.appendChild( frame );

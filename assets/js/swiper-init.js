@@ -806,7 +806,7 @@
             return;
         }
         var video = $(element).find('.swiper-slide-active video.jzsa-video-player')[0];
-        var playingAt = video && !video.paused && !video.ended ? video.currentTime : null;
+        var playingAt = video && !video.paused && !video.ended && !video.error ? video.currentTime : null;
         var pending = $(element).data('jzsaViewerSwitch');
         var fresh = pending && Date.now() - pending.at < 2000;
         if (playingAt === null && fresh) {
@@ -1186,6 +1186,15 @@
         return $btn;
     }
 
+    /** Move an element, where the browser can without emptying the frames in it (a playing Google video). */
+    function moveInPage(element, parent, before) {
+        if (parent.moveBefore && element.isConnected && parent.isConnected) {
+            parent.moveBefore(element, before);
+        } else {
+            parent.insertBefore(element, before);
+        }
+    }
+
     function openLightbox(element, showHints) {
         if (!element || isLightboxActive(element)) {
             return;
@@ -1240,7 +1249,7 @@
             element.style.removeProperty('--jzsa-lightbox-corner-radius');
         }
 
-        backdrop.appendChild(element);
+        moveInPage(element, backdrop, null);
         ensureLightboxCloseButton($el);
         $el.addClass('jzsa-lightbox-active jzsa-is-fullscreen');
         $('html, body').addClass('jzsa-no-scroll');
@@ -1440,7 +1449,7 @@
         // Move the element back to where it came from.
         var placeholder = $el.data('jzsaLightboxPlaceholder');
         if (placeholder && placeholder.parentNode) {
-            placeholder.parentNode.insertBefore(element, placeholder);
+            moveInPage(element, placeholder.parentNode, placeholder);
             placeholder.parentNode.removeChild(placeholder);
         }
         $el.removeData('jzsaLightboxPlaceholder');
@@ -2069,289 +2078,157 @@
         return parsed.base + '=' + order[index + 1];
     }
 
-    /**
-     * Google's renditions (googlevideo.com) answer 403 to any Referer but Google's own,
-     * and every new request of a playing video (more data, a seek) is checked again.
-     * A video element has no referrerpolicy of its own, and a redirect that carries one
-     * does not help either (Chromium asks the final address directly for more data). So
-     * the page itself sends no Referer to other sites while a rendition plays, seeks or
-     * loads. A page that sends none anyway is left alone.
-     *
-     * Removing a referrer meta tag does not undo its policy, so our own tag is switched
-     * back once nothing holds it any more. The page's meta tags tell what to go back to.
-     * A policy from its Referrer-Policy header cannot be read by a script, and asking for
-     * the page again can give another answer. So it is observed instead:
-     *   - toOwnSite: what a small frame of this site receives as its referrer,
-     *   - toOtherSites: whether Google refuses a video before the policy is changed, and
-     *     plays the same video afterwards.
-     * As long as an answer is missing, the strictest policy that fits is used, so the page
-     * never sends more than its owner allowed. It may send less until it is reloaded.
-     */
-    var REFERRER_POLICIES = ['no-referrer', 'no-referrer-when-downgrade', 'same-origin', 'origin',
-        'strict-origin', 'origin-when-cross-origin', 'strict-origin-when-cross-origin', 'unsafe-url'];
-    var LEGACY_REFERRER_POLICIES = {
-        'never': 'no-referrer',
-        'default': 'strict-origin-when-cross-origin',
-        'always': 'unsafe-url',
-        'origin-when-crossorigin': 'origin-when-cross-origin'
-    };
-    var referrerFreeHolds = 0;
-    var referrerMeta = null;
-    var pageMetaPolicy = '';
-    var toOwnSite = '';      // 'none', 'origin' or 'full' once observed.
-    var toOtherSites = null; // true or false once observed.
-    var refusedVideoUrl = ''; // Refused with the page's own policy, not yet confirmed.
-    var policyObserved = false;
-
-    /** Last valid policy in a comma-separated list, or ''. */
-    function parseReferrerPolicy(value) {
-        var tokens = String(value || '').toLowerCase().split(',');
-        for (var i = tokens.length - 1; i >= 0; i--) {
-            var token = tokens[i].trim();
-            if (LEGACY_REFERRER_POLICIES.hasOwnProperty(token)) {
-                return LEGACY_REFERRER_POLICIES[token];
-            }
-            if (REFERRER_POLICIES.indexOf(token) >= 0) {
-                return token;
-            }
-        }
-        return '';
-    }
-
-    /** Policy of the page's own meta tags, or ''. */
-    function readPageMetaPolicy() {
-        var tags = document.querySelectorAll('meta[name="referrer" i]');
-        for (var i = tags.length - 1; i >= 0; i--) {
-            var policy = tags[i] === referrerMeta ? '' : parseReferrerPolicy(tags[i].getAttribute('content'));
-            if (policy) {
-                pageMetaPolicy = policy; // Stays in force even when its tag is removed.
-                break;
-            }
-        }
-        return pageMetaPolicy;
-    }
-
-    /** The page's own policy, or the strictest one that fits what is known about it. */
-    function pageReferrerPolicy() {
-        if (pageMetaPolicy) {
-            return pageMetaPolicy;
-        }
-        if (toOwnSite === 'full') {
-            return toOtherSites ? 'strict-origin-when-cross-origin' : 'same-origin';
-        }
-        return toOwnSite === 'origin' || (toOtherSites && !toOwnSite) ? 'strict-origin' : 'no-referrer';
-    }
-
-    /** Whether this Google video loads now. Calls done(true or false), or nothing without an answer. */
-    function tryGoogleVideo(url, done) {
-        var video = document.createElement('video');
-        var timer = setTimeout(function() { end(); }, 15000);
-        function end(event) {
-            clearTimeout(timer);
-            video.onloadedmetadata = video.onerror = null;
-            video.removeAttribute('src');
-            video.load();
-            if (event) {
-                done(event.type === 'loadedmetadata');
-            }
-        }
-        video.muted = true;
-        video.preload = 'metadata';
-        video.onloadedmetadata = video.onerror = end;
-        video.src = url;
-        video.load();
-    }
-
-    /** Before the first change of the policy: does the page send a Referer to Google at all? */
-    function observePolicyToOtherSites(url) {
-        if (policyObserved || referrerMeta || readPageMetaPolicy()) {
-            return;
-        }
-        policyObserved = true;
-        tryGoogleVideo(url, function(loaded) {
-            if (loaded) {
-                toOtherSites = false;
-            } else {
-                refusedVideoUrl = url;
-            }
-            applyReferrerPolicy();
-        });
-    }
-
-    /** A refusal only counts when the same video loads without a Referer. Usually the visitor has just played it. */
-    function confirmPolicyToOtherSites() {
-        var url = refusedVideoUrl;
-        refusedVideoUrl = '';
-        setReferrerFree(true);
-        tryGoogleVideo(url, function(loaded) {
-            toOtherSites = loaded || null;
-            setReferrerFree(false);
-        });
-    }
-
-    /** The browser takes the policy of the frame's request at once, before it is changed. */
-    function observePolicyToOwnSite() {
-        var frame = document.createElement('iframe');
-        var asset = document.createElement('a');
-        var root = window.location.origin + '/';
-        var isRoot = window.location.href.split('#')[0] === root; // The same as the full address.
-        asset.href = (typeof jzsaAjax !== 'undefined' && jzsaAjax.plyrSvgUrl) || '/favicon.ico';
-        frame.style.display = 'none';
-        frame.setAttribute('aria-hidden', 'true');
-        frame.onload = function() {
-            try {
-                var referrer = frame.contentDocument.referrer;
-                toOwnSite = !referrer ? 'none' : (referrer === root && !isRoot ? 'origin' : 'full');
-            } catch (e) {
-                // A blocked frame tells nothing.
-            }
-            frame.parentNode.removeChild(frame);
-            applyReferrerPolicy();
-        };
-        frame.src = window.location.origin + asset.pathname;
-        document.body.appendChild(frame);
-    }
-
-    function applyReferrerPolicy() {
-        var previous = pageMetaPolicy;
-        var page = readPageMetaPolicy();
-        if (!referrerMeta) {
-            var sendsNone = page ? page === 'no-referrer' || page === 'same-origin' : toOtherSites === false;
-            if (referrerFreeHolds === 0 || sendsNone) {
-                return;
-            }
-            if (!page) {
-                observePolicyToOwnSite();
-            }
-            referrerMeta = document.createElement('meta');
-            referrerMeta.name = 'referrer';
-        }
-        var wanted = pageReferrerPolicy();
-        if (referrerFreeHolds > 0) {
-            // Within the site, too, never more than the page itself sends.
-            wanted = /^(no-referrer|origin|strict-origin)$/.test(wanted) ? 'no-referrer' : 'same-origin';
-        }
-        if (referrerMeta.content !== wanted || !referrerMeta.parentNode || previous !== page) {
-            referrerMeta.content = wanted;
-            document.head.appendChild(referrerMeta);
-        }
-        if (refusedVideoUrl && referrerFreeHolds === 0) {
-            confirmPolicyToOtherSites(); // Not while a video plays: it would share the connection.
-        }
-    }
-
-    function setReferrerFree(on) {
-        referrerFreeHolds = Math.max(0, referrerFreeHolds + (on ? 1 : -1));
-        applyReferrerPolicy();
-    }
-
-    function isGoogleRendition(videoEl) {
-        var parsed = parseGoogleVideoUrl(videoEl.getAttribute('src') || '');
+    function isGoogleRendition(src) {
+        var parsed = parseGoogleVideoUrl(src || '');
         return !!parsed && parsed.rendition !== 'dv';
     }
 
     /**
-     * Keep the page without a cross-site Referer until one of releaseOn fires on the
-     * video (or timeoutMs passes, when given). Returns the release function.
-     * "pause" and "emptied" arrive late: when the video already plays again, they
-     * belong to an earlier playback and release nothing.
+     * Google's renditions (googlevideo.com) answer 403 to any Referer but Google's own, and
+     * a video element has no referrerpolicy of its own. So a Google video plays in an empty
+     * frame that sends no Referer, and the policy of the page around it is left alone.
+     *
+     * The video element in the page never loads anything itself, but everything else (Plyr,
+     * slides, recovery) keeps working with it: it hands its state, calls and events over
+     * from and to the real video, which only exists from the first play() or load() on.
      */
-    function holdReferrerFree(videoEl, releaseOn, timeoutMs) {
-        setReferrerFree(true);
-        var released = false;
-        var timer = null;
-        function release() {
-            if (released) {
-                return;
-            }
-            released = true;
-            clearTimeout(timer);
-            for (var i = 0; i < releaseOn.length; i++) {
-                videoEl.removeEventListener(releaseOn[i], onEvent);
-            }
-            holds.splice(holds.indexOf(release), 1);
-            setReferrerFree(false);
-        }
-        function onEvent(event) {
-            if ((event.type === 'pause' || event.type === 'emptied') && !videoEl.paused) {
-                return;
-            }
-            release();
-        }
-        var holds = videoEl._jzsaReferrerHolds = videoEl._jzsaReferrerHolds || [];
-        holds.push(release);
-        for (var i = 0; i < releaseOn.length; i++) {
-            videoEl.addEventListener(releaseOn[i], onEvent);
-        }
-        if (timeoutMs) {
-            timer = setTimeout(release, timeoutMs);
-        }
-        return release;
-    }
+    var MEDIA_SETTINGS = ['volume', 'muted', 'playbackRate'];
+    var MEDIA_STATE = ['currentTime', 'duration', 'paused', 'ended', 'readyState', 'networkState', 'error',
+        'buffered', 'seekable', 'seeking', 'played', 'videoWidth', 'videoHeight', 'currentSrc'];
+    var MEDIA_EVENTS = ['loadstart', 'progress', 'suspend', 'abort', 'error', 'emptied', 'stalled', 'loadedmetadata',
+        'loadeddata', 'canplay', 'canplaythrough', 'playing', 'waiting', 'seeking', 'seeked', 'ended',
+        'durationchange', 'timeupdate', 'play', 'pause', 'ratechange', 'volumechange'];
 
-    /** End every hold of a video that is discarded: its events may never fire. */
-    function releaseVideoReferrer(videoEl) {
-        (videoEl._jzsaReferrerHolds || []).slice().forEach(function(release) {
-            release();
-        });
-    }
-
-    /**
-     * Every play, load and seek of this video (Plyr, autoplay, recovery, the
-     * quality upgrade) happens without a cross-site Referer while it plays a
-     * Google rendition.
-     */
-    function guardVideoReferrer(videoEl) {
-        if (videoEl._jzsaWithoutReferrer) {
+    function playInOwnFrame(videoEl) {
+        if (videoEl._jzsaRealVideo || !isGoogleRendition(videoEl.getAttribute('src'))) {
             return;
         }
-        videoEl._jzsaWithoutReferrer = true;
-        // Ask about the video on the slide in view: the visitor will most likely play that one.
-        var slider = videoEl.closest && videoEl.closest('.swiper');
-        var shown = slider && slider.querySelector('.swiper-slide-active video.jzsa-video-player');
-        var asked = shown && isGoogleRendition(shown) ? shown : videoEl;
-        if (isGoogleRendition(asked)) {
-            observePolicyToOtherSites(asked.getAttribute('src'));
-        }
-        videoEl.addEventListener('loadedmetadata', function() {
-            if (refusedVideoUrl && refusedVideoUrl === videoEl.currentSrc && referrerFreeHolds > 0) {
-                refusedVideoUrl = '';
-                toOtherSites = true;
-            }
-        });
-        var nativePlay = videoEl.play;
-        var nativeLoad = videoEl.load;
-        videoEl.play = function() {
-            if (!isGoogleRendition(videoEl)) {
-                return nativePlay.apply(videoEl, arguments);
-            }
-            // Loading another source ends playback without "pause", only with "emptied".
-            var release = holdReferrerFree(videoEl, ['pause', 'ended', 'error', 'emptied'], 0);
-            var started = nativePlay.apply(videoEl, arguments);
-            if (started && typeof started.then === 'function') {
-                started.then(null, release);
-            }
-            return started;
-        };
-        videoEl.load = function() {
-            if (isGoogleRendition(videoEl)) {
-                holdReferrerFree(videoEl, ['loadedmetadata', 'error'], 10000);
-            }
-            return nativeLoad.apply(videoEl, arguments);
-        };
-        var currentTime = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
-        if (currentTime && currentTime.set) {
-            Object.defineProperty(videoEl, 'currentTime', {
-                configurable: true,
-                get: function() { return currentTime.get.call(videoEl); },
-                set: function(value) {
-                    if (isGoogleRendition(videoEl) && videoEl.readyState > 0) {
-                        holdReferrerFree(videoEl, ['seeked', 'error'], 10000);
-                    }
-                    currentTime.set.call(videoEl, value);
+        var frame = null;
+        var real = null;
+        var preload = videoEl.preload;
+        videoEl._jzsaRealVideo = function() { return real; };
+
+        function openFrame() {
+            frame = document.createElement('iframe');
+            frame.className = 'jzsa-video-frame';
+            frame.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+            frame.setAttribute('aria-hidden', 'true');
+            frame.tabIndex = -1;
+            frame.addEventListener('load', function() {
+                // Moving a frame within the page empties it. The next play() starts over.
+                if (real && real.ownerDocument !== frame.contentDocument) {
+                    real = null;
+                    videoEl.dispatchEvent(new Event('pause'));
+                    videoEl.dispatchEvent(new Event('emptied'));
                 }
             });
+            videoEl.parentNode.insertBefore(frame, videoEl.nextSibling);
+            videoEl.parentNode.classList.add('jzsa-has-video-frame');
         }
+
+        function openRealVideo() {
+            if (!frame) {
+                openFrame();
+            }
+            var doc = frame.contentDocument;
+            if (real && real.ownerDocument === doc) {
+                return real;
+            }
+            // Written, not only appended: older Firefox versions would replace an empty page later.
+            doc.open();
+            doc.write('<!DOCTYPE html><meta name="referrer" content="no-referrer"><body style="margin:0">');
+            doc.close();
+
+            var video = doc.createElement('video');
+            video.setAttribute('playsinline', '');
+            video.setAttribute('disablepictureinpicture', '');
+            video.style.cssText = 'position:absolute;width:100%;height:100%;';
+            video.preload = preload;
+            MEDIA_SETTINGS.forEach(function(name) {
+                video[name] = videoEl[name];
+            });
+            video.src = videoEl.getAttribute('src');
+            MEDIA_EVENTS.forEach(function(type) {
+                video.addEventListener(type, function() {
+                    if (video === real) {
+                        videoEl.dispatchEvent(new Event(type));
+                    }
+                });
+            });
+            doc.body.appendChild(video);
+            real = video;
+            return real;
+        }
+
+        MEDIA_STATE.concat(MEDIA_SETTINGS).forEach(function(name) {
+            var own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, name) ||
+                Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, name);
+            Object.defineProperty(videoEl, name, {
+                configurable: true,
+                get: function() { return real ? real[name] : own.get.call(videoEl); },
+                set: own.set && function(value) {
+                    if (real) {
+                        real[name] = value;
+                    }
+                    if (!real || MEDIA_SETTINGS.indexOf(name) >= 0) {
+                        own.set.call(videoEl, value); // A setting also counts for the next real video.
+                    }
+                }
+            });
+        });
+        Object.defineProperty(videoEl, 'preload', {
+            configurable: true,
+            get: function() { return preload; },
+            set: function(value) { preload = value; }
+        });
+        Object.defineProperty(videoEl, 'src', {
+            configurable: true,
+            get: function() { return videoEl.getAttribute('src') || ''; },
+            set: function(value) { videoEl.setAttribute('src', value); }
+        });
+        videoEl.setAttribute = function(name, value) {
+            Element.prototype.setAttribute.call(videoEl, name, value);
+            if (name === 'src' && real) {
+                real.src = value;
+            }
+        };
+        videoEl.play = function() {
+            if (!videoEl.isConnected) {
+                return Promise.reject(new DOMException('The video is not in the page.', 'AbortError'));
+            }
+            var video = openRealVideo();
+            copyVideoFit(videoEl, video);
+            return Promise.resolve(video.play()); // Plyr only knows promises of the page itself.
+        };
+        videoEl.pause = function() {
+            if (real) {
+                real.pause();
+            }
+        };
+        videoEl.load = function() {
+            if (!videoEl.isConnected || (!real && !isGoogleRendition(videoEl.getAttribute('src')))) {
+                return; // Plyr loads an empty source when it is destroyed.
+            }
+            var video = openRealVideo();
+            video.preload = preload;
+            video.load();
+        };
+        videoEl._jzsaCloseFrame = function() {
+            videoEl.pause();
+            real = null;
+            if (frame) {
+                frame.remove(); // Ends every download in it.
+                frame = null;
+            }
+        };
+    }
+
+    /** Give a video the fit (cover, contain) and corners of the video element in the page. */
+    function copyVideoFit(from, to) {
+        var style = window.getComputedStyle(from);
+        to.style.objectFit = style.objectFit;
+        to.style.objectPosition = style.objectPosition;
+        to.style.borderRadius = style.borderRadius;
     }
 
     /** Set the first rendition of the album's video-quality on a video that has not loaded yet. */
@@ -2395,7 +2272,7 @@
                 continue;
             }
             var parsed = parseGoogleVideoUrl(video.getAttribute('src') || '');
-            if (parsed && parsed.rendition !== 'dv' && video._jzsaWithoutReferrer &&
+            if (parsed && parsed.rendition !== 'dv' && video._jzsaRealVideo &&
                 !video._jzsaPrefetched && video.readyState === 0 && video.networkState !== 2) {
                 video._jzsaPrefetched = true;
                 video.preload = 'metadata';
@@ -2476,13 +2353,9 @@
 
         // The copy covers the player exactly, with the same fit (cover, contain) and corners.
         function matchCopyLayout() {
-            if (!copy) {
-                return;
+            if (copy) {
+                copyVideoFit(main, copy);
             }
-            var style = window.getComputedStyle(main);
-            copy.style.objectFit = style.objectFit;
-            copy.style.objectPosition = style.objectPosition;
-            copy.style.borderRadius = style.borderRadius;
         }
 
         function upgradeUrl() {
@@ -2525,7 +2398,6 @@
                     old.removeAttribute('src');
                     old.load();
                 } catch (e) { /* ignore */ }
-                releaseVideoReferrer(old);
                 if (old.parentNode) {
                     old.parentNode.removeChild(old);
                 }
@@ -2626,7 +2498,8 @@
 
         function start() {
             var url = upgradeUrl();
-            copy = document.createElement('video');
+            var real = main._jzsaRealVideo();
+            copy = real.ownerDocument.createElement('video');
             // Not a jzsa-video-player: code that walks the players (Plyr, URL refresh,
             // pausing) must not see the copy.
             copy.className = 'jzsa-video-upgrade';
@@ -2638,7 +2511,7 @@
             copy.muted = true;
             copy.preload = 'auto';
             copy.src = url;
-            main.parentNode.insertBefore(copy, main.nextSibling);
+            real.parentNode.insertBefore(copy, real.nextSibling);
             trace('quality-upgrade-start', { to: shortMediaUrl(url) });
 
             copy.addEventListener('loadedmetadata', function() {
@@ -2657,7 +2530,6 @@
                     stop('copy-slow', true);
                 }
             }, UPGRADE_READY_TIMEOUT_MS);
-            guardVideoReferrer(copy);
             document.addEventListener('visibilitychange', suspendInHiddenTab);
             copy.load();
         }
@@ -3511,7 +3383,7 @@
             }
             var wrapper = $(this).closest('.jzsa-video-wrapper')[0];
             applyVideoQuality(this);
-            guardVideoReferrer(this);
+            playInOwnFrame(this);
             if (this._jzsaVideoQuality === 'auto') {
                 attachQualityUpgrade(this, traceVideoHeal);
             }
@@ -3977,6 +3849,7 @@
                     videoEl.load();
                 }
                 var startSrc = videoEl.getAttribute('src') || '';
+                var startToken = healRunToken;
                 var playPromise;
                 try {
                     playPromise = plyrRef.play();
@@ -3993,7 +3866,8 @@
                 }
                 if (playPromise && typeof playPromise.catch === 'function') {
                     playPromise.catch(function(err) {
-                        if (!isStartingState()) {
+                        // The visitor may have left meanwhile, and even started the same video again.
+                        if (!isStartingState() || startToken !== healRunToken) {
                             return;
                         }
                         // Rejected because a rendition fallback replaced the source.
@@ -4076,13 +3950,41 @@
                 armStallWatchdog('native-stalled');
             });
 
-            this._jzsaPlyr.on('pause', function() {
-                // Dragging the progress bar pauses the video until the drag
-                // ends (Plyr marks the bar with play-on-seeked). Keep the
-                // controls, or the drag would end on the video and count as
-                // a click on it.
+            function showStopped(reason) {
+                healRunToken++;
+                setPlaybackState(VIDEO_STATE_IDLE);
+                autoHealAttempts = 0;
+                clearRecoveryTimers();
+                clearLoadingUi();
+                plyrContainer.hide();
+                $albumContainer.removeClass('jzsa-video-playing');
+                $albumContainer.trigger('jzsa:video-stopped');
+                trace(reason);
+            }
+
+            // Dragging the progress bar pauses the video until the drag
+            // ends (Plyr marks the bar with play-on-seeked). Keep the
+            // controls, or the drag would end on the video and count as
+            // a click on it.
+            function isPausedForSeek() {
                 var seekInput = $wrapper.find('.plyr__progress input[type="range"]')[0];
-                if (seekInput && seekInput.hasAttribute('play-on-seeked')) {
+                return !!seekInput && seekInput.hasAttribute('play-on-seeked');
+            }
+
+            // Whoever pauses the video also ends its recovery. The event alone does not
+            // tell: Chrome pauses a failed video by itself, and then a further pause()
+            // has no event at all.
+            var nativePause = videoEl.pause;
+            videoEl.pause = function() {
+                var silent = videoEl.paused || !!videoEl.error;
+                nativePause.apply(videoEl, arguments);
+                if (silent && isStartingState() && !isPausedForSeek()) {
+                    showStopped('pause-ends-recovery');
+                }
+            };
+
+            this._jzsaPlyr.on('pause', function() {
+                if (isPausedForSeek()) {
                     trace('plyr-pause-for-seek');
                     return;
                 }
@@ -4091,26 +3993,10 @@
                     trace('plyr-pause-after-error');
                     return;
                 }
-                healRunToken++;
-                setPlaybackState(VIDEO_STATE_IDLE);
-                autoHealAttempts = 0;
-                clearRecoveryTimers();
-                clearLoadingUi();
-                plyrContainer.hide();
-                $albumContainer.removeClass('jzsa-video-playing');
-                $albumContainer.trigger('jzsa:video-stopped');
-                trace('plyr-pause');
+                showStopped('plyr-pause');
             });
             this._jzsaPlyr.on('ended', function() {
-                healRunToken++;
-                setPlaybackState(VIDEO_STATE_IDLE);
-                autoHealAttempts = 0;
-                clearRecoveryTimers();
-                clearLoadingUi();
-                plyrContainer.hide();
-                $albumContainer.removeClass('jzsa-video-playing');
-                $albumContainer.trigger('jzsa:video-stopped');
-                trace('plyr-ended');
+                showStopped('plyr-ended');
             });
 
             // If the video URL has expired (HTTP 400), re-fetch fresh URLs
@@ -4193,6 +4079,7 @@
     function destroyVideoPlayer(videoEl) {
         if (videoEl._jzsaDisposePlayback) { videoEl._jzsaDisposePlayback(); }
         if (videoEl._jzsaDisposeUpgrade) { videoEl._jzsaDisposeUpgrade(); }
+        if (videoEl._jzsaCloseFrame) { videoEl._jzsaCloseFrame(); }
         if (videoEl._jzsaPlyr) {
             try { videoEl._jzsaPlyr.destroy(); } catch (e) { /* ignore */ }
             videoEl._jzsaPlyr = null;
@@ -4202,28 +4089,36 @@
                 videoEl.removeAttribute('src');
                 videoEl.load();
             } catch (e) { /* ignore */ }
-            releaseVideoReferrer(videoEl);
         }
     }
 
     // Players also leave the page in ways this script does not see: a page builder or an
     // admin preview replaces the album, or a Swiper gets new slides. The lightbox moves
     // albums within the page, and a builder may put one back at once, so a player is only
-    // discarded when it is still outside the page a moment later.
+    // discarded when it has been outside the page for a moment, counted from its own removal.
+    // An album that comes back even later gets new players.
     var REMOVED_PLAYER_GRACE_MS = 1000;
     var videoPlayers = [];
     var removedPlayersObserver = null;
-    var removedPlayersTimer = null;
 
-    function discardRemovedPlayers() {
-        removedPlayersTimer = null;
-        videoPlayers = videoPlayers.filter(function(videoEl) {
-            if (videoEl.isConnected) {
-                return true;
-            }
-            destroyVideoPlayer(videoEl);
-            return false;
-        });
+    function followRemovedPlayer(videoEl) {
+        if (videoEl.isConnected) {
+            clearTimeout(videoEl._jzsaDiscardTimer);
+            videoEl._jzsaDiscardTimer = null;
+        } else if (!videoEl._jzsaDiscardTimer) {
+            videoEl._jzsaDiscardTimer = setTimeout(function() {
+                videoEl._jzsaDiscardTimer = null;
+                if (videoEl.isConnected) {
+                    return;
+                }
+                videoPlayers.splice(videoPlayers.indexOf(videoEl), 1);
+                var wrapper = videoEl._jzsaPlyr && videoEl.closest('.jzsa-video-wrapper');
+                destroyVideoPlayer(videoEl);
+                if (wrapper) {
+                    wrapper.setAttribute('data-jzsa-player-discarded', '');
+                }
+            }, REMOVED_PLAYER_GRACE_MS);
+        }
     }
 
     function watchForRemoval(videoEl) {
@@ -4232,11 +4127,17 @@
             return;
         }
         removedPlayersObserver = new MutationObserver(function(records) {
-            for (var i = 0; i < records.length && !removedPlayersTimer; i++) {
-                if (records[i].removedNodes.length) {
-                    removedPlayersTimer = setTimeout(discardRemovedPlayers, REMOVED_PLAYER_GRACE_MS);
-                }
-            }
+            videoPlayers.forEach(followRemovedPlayer);
+            records.forEach(function(record) {
+                record.addedNodes.forEach(function(node) {
+                    if (node.isConnected && node.firstElementChild) {
+                        $(node).find('[data-jzsa-player-discarded]').addBack('[data-jzsa-player-discarded]').each(function() {
+                            this.removeAttribute('data-jzsa-player-discarded');
+                            initPlyrInContainer($(this));
+                        });
+                    }
+                });
+            });
         });
         removedPlayersObserver.observe(document.documentElement, { childList: true, subtree: true });
     }
@@ -4313,7 +4214,8 @@
     }
 
     function queueDurationPrefetch(src) {
-        if (!src || durationCache[src] || durationInFlight[src] || durationQueued[src]) {
+        // Google refuses its renditions to a request from the page itself.
+        if (!src || isGoogleRendition(src) || durationCache[src] || durationInFlight[src] || durationQueued[src]) {
             return;
         }
         durationQueued[src] = true;
@@ -4334,7 +4236,6 @@
             (function(videoSrc) {
                 var probe = document.createElement('video');
                 probe.preload = 'metadata';
-                probe.referrerPolicy = 'no-referrer';
                 var done = false;
 
                 function cleanup() {
@@ -8074,9 +7975,16 @@
         // Set initial state
         updateVideoActiveClass();
 
-        // On slide change: pause videos on previous slide, prep video on new slide
+        // On slide change: pause videos on previous slide, prep video on new slide.
+        // Swiper also reports a change when a new size only renumbers the slides, for
+        // example after the lightbox has closed on a phone. The video goes on then.
+        var activeSlide = swiper.slides[swiper.activeIndex];
         swiper.on('slideChange', function() {
             updateVideoActiveClass();
+            if (activeSlide === swiper.slides[swiper.activeIndex]) {
+                return;
+            }
+            activeSlide = swiper.slides[swiper.activeIndex];
             pauseAllVideos(null);
             videoAutoplayPaused = false;
 

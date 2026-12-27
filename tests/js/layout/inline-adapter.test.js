@@ -608,6 +608,41 @@ describe('inline progressive layout adapter', () => {
         }
     });
 
+    test('each host that leaves the page is given its own moment to come back', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const [stays, leaves] = [fixture().host, fixture().host];
+        // A controller asks for one frame at a time.
+        const waiting = [];
+        const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => waiting.push(callback));
+        const controllers = [stays, leaves].map((host) => adapter.createController(host, engine, true));
+        /** A disposed controller no longer asks for frames. */
+        const alive = (host) => {
+            waiting.splice(0).forEach((callback) => callback());
+            frames.mockClear();
+            host.dispatchEvent(new Event('pointerenter'));
+            return frames.mock.calls.length > 0;
+        };
+        const settle = () => new Promise((resolve) => { queueMicrotask(() => queueMicrotask(resolve)); });
+        try {
+            leaves.remove();
+            await settle();
+            vi.advanceTimersByTime(900);
+            stays.remove();
+            await settle();
+            vi.advanceTimersByTime(100);
+            vi.advanceTimersByTime(800);
+            document.body.append(stays);
+            await settle();
+            vi.advanceTimersByTime(5000);
+            expect([alive(stays), alive(leaves)]).toEqual([true, false]);
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            controllers.forEach((controller) => controller.dispose());
+            frames.mockRestore();
+            vi.useRealTimers();
+        }
+    });
+
     test('replans after touch reveal changes control visibility', () => {
         const { host } = fixture();
         const frames = [];

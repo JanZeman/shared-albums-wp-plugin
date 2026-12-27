@@ -1092,22 +1092,32 @@
     }
 
     // Swipers can be removed by page builders without receiving destroy().
-    // Share one observer per document rather than one per gallery.
+    // Share one observer per document rather than one per gallery. An album that is
+    // only moved, or put back soon, keeps its layout, just as it keeps its video players.
+    var REMOVED_HOST_GRACE_MS = 1000;
+
     function trackAttachment(host, dispose) {
         var doc = host.ownerDocument;
         var view = doc.defaultView;
         if (typeof view.MutationObserver !== 'function') return function () {};
         var registry = documents.get(doc);
         if (!registry) {
-            registry = { controllers: new Map(), observer: null };
+            registry = { controllers: new Map(), removals: new Map(), observer: null };
             registry.observer = new view.MutationObserver(function (records) {
-                if (!records.some(function (record) { return record.removedNodes.length > 0; })) return;
                 registry.controllers.forEach(function (stops, element) {
-                    if (!element.isConnected && records.some(function (record) {
+                    if (element.isConnected) {
+                        view.clearTimeout(registry.removals.get(element));
+                        registry.removals.delete(element);
+                    } else if (!registry.removals.has(element) && records.some(function (record) {
                         return Array.prototype.some.call(record.removedNodes, function (node) {
                             return node === element || (typeof node.contains === 'function' && node.contains(element));
                         });
-                    })) Array.from(stops).forEach(function (stop) { stop(); });
+                    })) {
+                        registry.removals.set(element, view.setTimeout(function () {
+                            registry.removals.delete(element);
+                            if (!element.isConnected) Array.from(stops).forEach(function (stop) { stop(); });
+                        }, REMOVED_HOST_GRACE_MS));
+                    }
                 });
             });
             registry.observer.observe(doc.documentElement, { childList: true, subtree: true });
@@ -1118,7 +1128,10 @@
         stops.add(dispose);
         return function () {
             stops.delete(dispose);
-            if (!stops.size) registry.controllers.delete(host);
+            if (stops.size) return;
+            registry.controllers.delete(host);
+            view.clearTimeout(registry.removals.get(host));
+            registry.removals.delete(host);
             if (!registry.controllers.size) {
                 registry.observer.disconnect();
                 documents.delete(doc);

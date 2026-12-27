@@ -1,4 +1,4 @@
-import { describe, test, expect, vi } from 'vitest';
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { loadHelpers } from '../helpers/loadFromSwiperInit.js';
 
 // Google videos play from Google's web renditions (video-quality picks the first one)
@@ -62,345 +62,113 @@ describe('Google video renditions', () => {
     });
 });
 
-describe('referrer-free rendition loading', () => {
-    /**
-     * A small browser: its requests follow the policy that is in force when they start,
-     * and Google refuses a video that is asked for with a Referer.
-     *
-     * @param {object}   page
-     * @param {string[]} page.metas        Policies in the page's own referrer meta tags.
-     * @param {string}   page.header       The page's Referrer-Policy header ('' when it sends none).
-     * @param {string}   page.href         Address of the page.
-     * @param {boolean}  page.googleDown   Google plays no video at all.
-     * @param {boolean}  page.frameBlocked The site forbids frames, even of itself.
-     */
-    function setup({ metas = [], header = '', href = 'https://site.test/album/?p=1', googleDown = false, frameBlocked = false } = {}) {
-        const tag = (content) => ({ content, getAttribute: () => content });
-        const pageTags = metas.map(tag);
-        const head = {
-            children: [],
-            appendChild(el) {
-                this.children = this.children.filter((child) => child !== el).concat(el);
-                el.parentNode = this;
-                inForce = el.content;
-            },
-        };
-        let inForce = metas.filter((value) => value !== 'nonsense').pop() || header || 'strict-origin-when-cross-origin';
-        const sendsNone = () => ['no-referrer', 'same-origin'].includes(inForce);
-        const pending = [];
-        const requests = [];
-        const elements = {
-            meta: () => ({ content: '', getAttribute() { return this.content; } }),
-            a: () => ({ set href(value) { this.pathname = new URL(value, href).pathname; } }),
-            video: () => ({
-                load() {
-                    if (!this.src) return;
-                    const loaded = sendsNone() && !googleDown;
-                    requests.push(['video', inForce]);
-                    pending.push(() => (loaded ? this.onloadedmetadata : this.onerror)?.({ type: loaded ? 'loadedmetadata' : 'error' }));
-                },
-                removeAttribute() { this.src = ''; },
-            }),
-            iframe: () => ({ style: {}, setAttribute() {} }),
-        };
-        const body = {
-            appendChild(frame) {
-                requests.push(['frame', frame.src]);
-                const own = /^(strict-)?origin$/.test(inForce) ? 'https://site.test/' : inForce === 'no-referrer' ? '' : href;
-                frame.parentNode = { removeChild() {} };
-                frame.contentDocument = frameBlocked ? null : { referrer: own };
-                pending.push(() => frame.onload());
-            },
-        };
-        const document = {
-            head,
-            body,
-            querySelectorAll: () => pageTags.concat(head.children),
-            createElement: (name) => elements[name](),
-        };
-        const timers = [];
-        const helpers = loadHelpers(
-            ['parseReferrerPolicy', 'readPageMetaPolicy', 'pageReferrerPolicy', 'tryGoogleVideo',
-                'observePolicyToOtherSites', 'confirmPolicyToOtherSites', 'observePolicyToOwnSite',
-                'applyReferrerPolicy', 'setReferrerFree', 'holdReferrerFree', 'releaseVideoReferrer',
-                'isGoogleRendition', 'parseGoogleVideoUrl', 'guardVideoReferrer'],
-            {
-                document,
-                jzsaAjax: { plyrSvgUrl: 'https://cdn.test/plugins/plyr.svg' },
-                window: { location: { origin: 'https://site.test', href } },
-                HTMLMediaElement: function HTMLMediaElement() {},
-                referrerFreeHolds: 0,
-                referrerMeta: null,
-                pageMetaPolicy: '',
-                toOwnSite: '',
-                toOtherSites: null,
-                refusedVideoUrl: '',
-                policyObserved: false,
-                setTimeout: (fn, ms) => { if (ms !== 15000) timers.push(fn); return timers.length; },
-                clearTimeout: () => {},
-            },
-            ['REFERRER_POLICIES', 'LEGACY_REFERRER_POLICIES', 'GOOGLE_VIDEO_URL_PATTERN']
+describe('playing in a frame of its own', () => {
+    /** The page's video in an album. The frames are real; jsdom only lacks the media functions. */
+    function setup(src) {
+        document.head.innerHTML = '';
+        document.body.innerHTML = '<div class="jzsa-video-wrapper"><video class="jzsa-video-player" preload="none"></video></div>';
+        const video = document.querySelector('video');
+        video.setAttribute('src', src);
+        // The only property of a media element that jsdom does not know.
+        Object.defineProperty(HTMLMediaElement.prototype, 'error', { configurable: true, get: () => null });
+        const { playInOwnFrame } = loadHelpers(
+            ['playInOwnFrame', 'isGoogleRendition', 'parseGoogleVideoUrl', 'copyVideoFit'],
+            { document, window, Event, Element, HTMLMediaElement, HTMLVideoElement },
+            ['GOOGLE_VIDEO_URL_PATTERN', 'MEDIA_SETTINGS', 'MEDIA_STATE', 'MEDIA_EVENTS']
         );
-        /** Let every request answer. */
-        const settle = () => { while (pending.length) pending.shift()(); };
-        return { ...helpers, head, timers, requests, pageTags, tag, settle };
+        playInOwnFrame(video);
+        const frame = () => document.querySelector('.jzsa-video-frame');
+        return { video, frame };
     }
 
-    /** A page on which a Google video has been set up, as initPlyrInContainer does. */
-    function readyPage(options) {
-        const page = setup(options);
-        page.guardVideoReferrer(video());
-        page.settle();
-        return page;
-    }
-
-    function video(playResult) {
-        const listeners = {};
-        return {
-            paused: true,
-            readyState: 0,
-            getAttribute: () => BASE + '=m22',
-            play() { this.paused = false; return playResult; },
-            load() { this.paused = true; },
-            addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
-            removeEventListener(type, fn) { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); },
-            fire(type) { (listeners[type] || []).slice().forEach((fn) => fn({ type })); },
-        };
-    }
-
-    const policy = (head) => head.children[0] && head.children[0].content;
-
-    test('sends no cross-site Referer while a rendition plays, then restores the browser default', () => {
-        const { holdReferrerFree, head, settle } = readyPage();
-        const el = video();
-        expect(head.children).toHaveLength(0);
-
-        holdReferrerFree(el, ['pause', 'ended', 'error'], 0);
-        settle();
-        expect(head.children).toHaveLength(1);
-        expect(head.children[0].name).toBe('referrer');
-        expect(policy(head)).toBe('same-origin');
-
-        el.fire('pause');
-        settle();
-        expect(policy(head)).toBe('strict-origin-when-cross-origin');
+    /** Media functions of the videos in the frames: note the calls. */
+    const calls = [];
+    beforeEach(() => {
+        calls.length = 0;
+        const insert = Node.prototype.insertBefore;
+        vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function insertBefore(node, before) {
+            const result = insert.call(this, node, before);
+            if (node.className === 'jzsa-video-frame') {
+                for (const name of ['play', 'pause', 'load']) {
+                    node.contentWindow.HTMLMediaElement.prototype[name] = () => { calls.push(name); return new node.contentWindow.Promise(() => {}); };
+                }
+            }
+            return result;
+        });
     });
+    afterEach(() => { vi.restoreAllMocks(); });
 
-    test.each([
-        ['its own meta tag', { metas: ['no-referrer-when-downgrade'] }, 'same-origin', 'no-referrer-when-downgrade'],
-        ['its last valid meta tag', { metas: ['origin', 'strict-origin', 'nonsense'] }, 'no-referrer', 'strict-origin'],
-        ['a meta tag with an old keyword', { metas: ['always'] }, 'same-origin', 'unsafe-url'],
-        ['a meta tag that overrides the header', { metas: ['strict-origin'], header: 'no-referrer' }, 'no-referrer', 'strict-origin'],
-        ['the header origin, without its downgrade case', { header: 'origin' }, 'no-referrer', 'strict-origin'],
-        ['the header strict-origin', { header: 'strict-origin' }, 'no-referrer', 'strict-origin'],
-        ['the header unsafe-url, without its path', { header: 'unsafe-url' }, 'same-origin', 'strict-origin-when-cross-origin'],
-        ['a header on the home page', { href: 'https://site.test/#a' }, 'same-origin', 'strict-origin-when-cross-origin'],
-    ])('restores the policy the page set in %s', (label, options, during, after) => {
-        const { holdReferrerFree, head, settle } = readyPage(options);
-        const el = video();
-
-        holdReferrerFree(el, ['seeked', 'error'], 10000);
-        settle();
-        expect(policy(head)).toBe(during);
-        el.fire('error');
-
-        settle();
-        expect(policy(head)).toBe(after);
-    });
-
-    test.each([
-        ['meta tag', 'no-referrer', { metas: ['no-referrer'] }],
-        ['meta tag', 'same-origin', { metas: ['same-origin'] }],
-        ['header', 'no-referrer', { header: 'no-referrer' }],
-        ['header', 'same-origin', { header: 'same-origin' }],
-        ['header', 'same-origin on the home page', { header: 'same-origin', href: 'https://site.test/' }],
-    ])('leaves a page alone whose %s says %s', (label, value, options) => {
-        const { holdReferrerFree, head, settle } = readyPage(options);
-        const el = video();
-
-        holdReferrerFree(el, ['pause'], 0);
-        settle();
-        el.fire('pause');
-
-        expect(head.children).toHaveLength(0);
-    });
-
-    const cost = {
-        'no-referrer': [0, 0], 'same-origin': [2, 0], 'strict-origin': [1, 1], origin: [1, 1],
-        'strict-origin-when-cross-origin': [2, 1], '': [2, 1], 'unsafe-url': [2, 2],
-    };
-    test.each(Object.keys(cost).flatMap((header) => [
-        [header, 'the visitor plays before anything is known', {}, false],
-        [header, 'Google plays no video', { googleDown: true }, true],
-        [header, 'the site forbids frames', { frameBlocked: true }, true],
-        [header, 'nothing can be observed', { googleDown: true, frameBlocked: true }, true],
-    ]))('never sends more than the header "%s" allows when %s', (header, label, options, wait) => {
-        const { guardVideoReferrer, head, settle } = setup({ header, ...options });
-        const el = video();
-        const allowed = cost[header];
-        const check = () => {
-            if (!head.children.length) return;
-            const [own, other] = cost[policy(head)];
-            expect(own, policy(head)).toBeLessThanOrEqual(allowed[0]);
-            expect(other, policy(head)).toBeLessThanOrEqual(allowed[1]);
-        };
-        guardVideoReferrer(el);
-        if (wait) settle();
-        el.play();
-        check();
-        settle();
-        check();
-        el.paused = true;
-        el.fire('pause');
-        check();
-        settle();
-        check();
-    });
-
-    test('asks nothing of the page again, and observes only once', () => {
-        const { guardVideoReferrer, settle, requests } = readyPage();
-        for (let i = 0; i < 3; i++) {
-            const el = video();
-            guardVideoReferrer(el);
-            el.play();
-            settle();
-            el.paused = true;
-            el.fire('pause');
+    test('leaves originals, iCloud and other videos in the page', () => {
+        for (const src of [BASE + '=dv', 'https://cvws.icloud-content.com/B/abc/video.mp4', 'https://example.com/a.mp4']) {
+            const { video } = setup(src);
+            expect(video._jzsaRealVideo).toBeUndefined();
+            expect(Object.hasOwn(video, 'play')).toBe(false);
         }
-
-        expect(requests).toEqual([
-            ['video', 'strict-origin-when-cross-origin'],
-            ['frame', 'https://site.test/plugins/plyr.svg'],
-            ['video', 'same-origin'],
-        ]);
     });
 
-    test('playing the refused video answers without another request', () => {
-        const { guardVideoReferrer, head, settle, requests } = setup();
-        const el = video();
-        el.currentSrc = BASE + '=m22';
-        guardVideoReferrer(el);
-        settle();
-        el.play();
-        el.fire('loadedmetadata');
-        settle();
-        el.paused = true;
-        el.fire('pause');
+    test('opens a frame that sends no Referer on the first play, and never changes the page', () => {
+        const { video, frame } = setup(BASE + '=m22');
+        expect(frame()).toBeNull();
+        video.volume = 0.4;
+        video.pause();
+        expect(frame()).toBeNull();
 
-        expect(policy(head)).toBe('strict-origin-when-cross-origin');
-        expect(requests.filter(([kind]) => kind === 'video')).toHaveLength(1);
+        expect(video.play()).toBeInstanceOf(Promise);
+        const inside = frame().contentDocument;
+        expect(inside.querySelector('meta[name="referrer"]').content).toBe('no-referrer');
+        const real = inside.querySelector('video');
+        expect([real.getAttribute('src'), real.volume, calls]).toEqual([BASE + '=m22', 0.4, ['play']]);
+        expect(document.querySelectorAll('meta')).toHaveLength(0);
+
+        video.play();
+        expect(document.querySelectorAll('.jzsa-video-frame')).toHaveLength(1);
+        expect(inside.querySelectorAll('video')).toHaveLength(1);
     });
 
-    test('follows a policy the page sets later', () => {
-        const { holdReferrerFree, head, pageTags, tag, settle } = readyPage();
-        const el = video();
+    test('hands over state, settings, a new source and events', () => {
+        const { video, frame } = setup(BASE + '=m22');
+        video.play();
+        const real = frame().contentDocument.querySelector('video');
+        Object.defineProperty(real, 'duration', { value: 12 });
+        const heard = [];
+        video.addEventListener('timeupdate', () => heard.push('timeupdate'));
+        real.dispatchEvent(new Event('timeupdate'));
+        video.muted = true;
+        video.setAttribute('src', BASE + '=m18');
 
-        holdReferrerFree(el, ['pause'], 0);
-        settle();
-        pageTags.push(tag('no-referrer'));
-        el.fire('pause');
-
-        expect(policy(head)).toBe('no-referrer');
+        expect([video.duration, real.muted, real.getAttribute('src'), heard]).toEqual([12, true, BASE + '=m18', ['timeupdate']]);
     });
 
-    test('takes over again when the page loosens its policy during playback', () => {
-        const { holdReferrerFree, head, pageTags, tag, settle } = readyPage();
-        holdReferrerFree(video(), ['pause'], 0);
-        settle();
-        const appended = vi.spyOn(head, 'appendChild');
-        pageTags.push(tag('unsafe-url'));
+    test('a frame that the browser empties stops the video, and the next play starts over', () => {
+        const { video, frame } = setup(BASE + '=m22');
+        video.play();
+        const heard = [];
+        for (const type of ['pause', 'emptied']) video.addEventListener(type, () => heard.push(type));
+        const empty = document.implementation.createHTMLDocument();
+        const old = frame();
+        Object.defineProperty(old, 'contentDocument', { configurable: true, value: empty });
+        old.dispatchEvent(new Event('load'));
+        old.dispatchEvent(new Event('load'));
+        expect([heard, video._jzsaRealVideo()]).toEqual([['pause', 'emptied'], null]);
 
-        holdReferrerFree(video(), ['seeked'], 10000);
-
-        expect(appended).toHaveBeenCalledOnce();
-        expect(policy(head)).toBe('same-origin');
+        delete old.contentDocument;
+        video.play();
+        expect(video._jzsaRealVideo()).not.toBeNull();
+        expect(document.querySelectorAll('.jzsa-video-frame')).toHaveLength(1);
     });
 
-    test('keeps the policy until the last hold is released', () => {
-        const { holdReferrerFree, head, settle } = readyPage();
-        const playing = video();
-        const seeking = video();
-
-        holdReferrerFree(playing, ['pause'], 0);
-        holdReferrerFree(seeking, ['seeked'], 10000);
-        settle();
-        seeking.fire('seeked');
-        expect(policy(head)).toBe('same-origin');
-
-        playing.fire('pause');
-        settle();
-        expect(policy(head)).toBe('strict-origin-when-cross-origin');
-    });
-
-    test('releases a hold only once, and after its timeout', () => {
-        const { holdReferrerFree, head, timers, settle } = readyPage();
-        const el = video();
-
-        const release = holdReferrerFree(el, ['loadedmetadata'], 10000);
-        settle();
-        timers.forEach((fn) => fn());
-        settle();
-        expect(policy(head)).toBe('strict-origin-when-cross-origin');
-
-        holdReferrerFree(video(), ['pause'], 0);
-        release();
-        el.fire('loadedmetadata');
-        expect(policy(head)).toBe('same-origin');
-    });
-
-    test('ends the playback hold when another source replaces a playing video', () => {
-        const { guardVideoReferrer, head, settle } = readyPage();
-        const el = video();
-        guardVideoReferrer(el);
-
-        el.play();
-        settle();
-        expect(policy(head)).toBe('same-origin');
-        // The browser drops the queued "pause" and only reports "emptied".
-        el.load();
-        el.fire('emptied');
-        el.fire('loadedmetadata');
-
-        settle();
-        expect(policy(head)).toBe('strict-origin-when-cross-origin');
-    });
-
-    test('a late event of an earlier playback does not end the current one', () => {
-        const { guardVideoReferrer, head, settle } = readyPage();
-        const el = video();
-        guardVideoReferrer(el);
-
-        el.play();
-        settle();
-        el.paused = true;
-        el.play();
-        el.fire('pause');
-        expect(policy(head)).toBe('same-origin');
-
-        el.paused = true;
-        el.fire('pause');
-        settle();
-        expect(policy(head)).toBe('strict-origin-when-cross-origin');
-    });
-
-    test('a rejected play and a discarded video hold nothing', async () => {
-        const { guardVideoReferrer, releaseVideoReferrer, head, settle } = readyPage();
-        const rejected = video(Promise.reject(new Error('NotAllowedError')));
-        guardVideoReferrer(rejected);
-        await rejected.play().catch(() => {});
-        await Promise.resolve();
-        settle();
-        settle();
-        expect(policy(head)).toBe('strict-origin-when-cross-origin');
-
-        const discarded = video();
-        guardVideoReferrer(discarded);
-        discarded.play();
-        discarded.load();
-        expect(policy(head)).toBe('same-origin');
-        releaseVideoReferrer(discarded);
-        settle();
-        expect(policy(head)).toBe('strict-origin-when-cross-origin');
+    test('closing the frame ends the video, and a later play opens a new one', () => {
+        const { video, frame } = setup(BASE + '=m22');
+        video.play();
+        video._jzsaCloseFrame();
+        expect([calls, frame(), video._jzsaRealVideo()]).toEqual([['play', 'pause'], null, null]);
+        // As Plyr does when it is destroyed.
+        video.setAttribute('src', 'https://cdn.plyr.io/static/blank.mp4');
+        video.load();
+        expect(frame()).toBeNull();
+        video.setAttribute('src', BASE + '=m22');
+        video.play();
+        expect(frame()).not.toBeNull();
     });
 });
 
@@ -434,22 +202,56 @@ describe('quality upgrade measurements', () => {
 });
 
 describe('discarding video players', () => {
-    test('ends retries, the 1080p copy, the download and the referrer hold', () => {
+    test('ends retries, the 1080p copy and the download', () => {
         const calls = [];
         const video = {
             _jzsaDisposePlayback: () => calls.push('playback'),
             _jzsaDisposeUpgrade: () => calls.push('upgrade'),
+            _jzsaCloseFrame: () => calls.push('frame'),
             _jzsaPlyr: { destroy: () => calls.push('plyr') },
-            _jzsaReferrerHolds: [() => calls.push('referrer')],
             pause: () => calls.push('pause'),
             removeAttribute: (name) => calls.push('remove ' + name),
             load: () => calls.push('load'),
         };
-        const { destroyPlyrInContainer } = loadHelpers(['releaseVideoReferrer', 'destroyVideoPlayer', 'destroyPlyrInContainer']);
+        const { destroyPlyrInContainer } = loadHelpers(['destroyVideoPlayer', 'destroyPlyrInContainer']);
 
         destroyPlyrInContainer({ find: () => ({ each: (fn) => fn.call(video) }) });
 
-        expect(calls).toEqual(['playback', 'upgrade', 'plyr', 'pause', 'remove src', 'load', 'referrer']);
+        expect(calls).toEqual(['playback', 'upgrade', 'frame', 'plyr', 'pause', 'remove src', 'load']);
         expect(video._jzsaPlyr).toBeNull();
+    });
+
+    test('counts the time outside the page for each player on its own', () => {
+        vi.useFakeTimers();
+        const discarded = [];
+        const videoPlayers = [];
+        const { followRemovedPlayer } = loadHelpers(['followRemovedPlayer'], {
+            videoPlayers,
+            setTimeout: (fn, ms) => setTimeout(fn, ms),
+            clearTimeout: (timer) => clearTimeout(timer),
+            destroyVideoPlayer: (video) => discarded.push(video.name),
+        }, ['REMOVED_PLAYER_GRACE_MS']);
+        const [stays, returns, leaves] = ['stays', 'returns', 'leaves'].map((name) => ({ name, isConnected: true }));
+        videoPlayers.push(stays, returns, leaves);
+        const change = (video, isConnected) => { video.isConnected = isConnected; videoPlayers.forEach(followRemovedPlayer); };
+
+        change(leaves, false);
+        vi.advanceTimersByTime(900);
+        change(returns, false); // Its own second starts now.
+        vi.advanceTimersByTime(99);
+        expect(discarded).toEqual([]);
+        vi.advanceTimersByTime(1);
+        expect(discarded).toEqual(['leaves']);
+        vi.advanceTimersByTime(800);
+        change(returns, true);
+        vi.advanceTimersByTime(5000);
+        expect(discarded).toEqual(['leaves']);
+        expect(videoPlayers).toEqual([stays, returns]);
+        expect(vi.getTimerCount()).toBe(0);
+
+        change(returns, false);
+        vi.advanceTimersByTime(1000);
+        expect(discarded).toEqual(['leaves', 'returns']);
+        vi.useRealTimers();
     });
 });

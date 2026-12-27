@@ -3231,6 +3231,32 @@ html.jzsa-lightbox-open body {
     object-fit: cover;
 }
 
+/* A Google video plays in a frame of its own, over the video element of the page. */
+.jzsa-video-wrapper .jzsa-video-frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    z-index: 11;
+    pointer-events: none;
+    color-scheme: light; /* Otherwise a dark page gets a white frame. */
+}
+
+/* WebKit hands touches to the frame in spite of pointer-events: none. This lies on top. */
+.jzsa-video-wrapper .jzsa-has-video-frame::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 12;
+}
+
 /* --- Plyr integration --- */
 
 /* Plyr container fills the video wrapper (inside the 16px padding) */
