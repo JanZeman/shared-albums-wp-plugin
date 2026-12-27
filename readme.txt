@@ -180,6 +180,7 @@ Contact: support@janzeman.com
 * Changed: In the lightbox and fullscreen, the counter, the play button and the bottom photo information now sit right under the photo when it leaves free space below, instead of at the bottom of the screen. A viewer mosaic is hidden when the viewer is less than 140 px across the strip.
 * Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
 * Changed: The play button of a video keeps its look while the video starts, with a thin spinning ring around it, and disappears once the video plays. The same ring shows while a playing video waits for data.
+* Changed: A video paused part way keeps its control bar, so pause and play stay on the same button. The big play button only starts a video, and comes back when the video is at its start again.
 * Fixed: Google Photos videos start on the first click: they play from Google's web versions instead of the original file, which can be hundreds of MB, and the next video starts loading while one plays. Downloads still give the original.
 * Fixed: When a video cannot be loaded, the plugin more reliably tries another version or a new address and continues where the video stopped. A video left behind while it was still loading no longer starts later. On small screens a video no longer stops by itself right after the lightbox closes.
 * Fixed: A large video no longer starts its download over every few seconds while it is still loading.

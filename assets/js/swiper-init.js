@@ -3848,6 +3848,7 @@
                 clearLoadingUi();
                 $playLarge.removeClass('jzsa-plyr-error');
                 plyrContainer.show();
+                showPausedControls(false);
                 $albumContainer.addClass('jzsa-video-playing');
                 trace('playback-confirmed');
                 prefetchNextVideo(videoEl);
@@ -3996,6 +3997,30 @@
                 }
             };
 
+            // A video the visitor paused part way keeps Plyr's control bar, so pause and
+            // play stay on the same button; the big play button is only for the start.
+            // Stopped (back at the start), ended or reset: the big button again.
+            function showPausedControls(paused) {
+                $wrapper.toggleClass('jzsa-video-paused', paused);
+                $albumContainer.toggleClass('jzsa-video-paused', paused);
+                if (paused) {
+                    plyrContainer.show();
+                }
+            }
+            function isPausedPartWay() {
+                return videoEl.paused && !videoEl.ended && !videoEl.error && videoEl.currentTime > 0.05;
+            }
+            ['seeked', 'emptied', 'ended'].forEach(function(type) {
+                videoEl.addEventListener(type, function() {
+                    if ($wrapper.hasClass('jzsa-video-paused') && !isPausedPartWay()) {
+                        showPausedControls(false);
+                        if (playbackState === VIDEO_STATE_IDLE) {
+                            plyrContainer.hide();
+                        }
+                    }
+                });
+            });
+
             this._jzsaPlyr.on('pause', function() {
                 if (isPausedForSeek()) {
                     trace('plyr-pause-for-seek');
@@ -4007,6 +4032,9 @@
                     return;
                 }
                 showStopped('plyr-pause');
+                if (isPausedPartWay()) {
+                    showPausedControls(true);
+                }
             });
             this._jzsaPlyr.on('ended', function() {
                 showStopped('plyr-ended');

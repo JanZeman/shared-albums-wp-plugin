@@ -3383,6 +3383,37 @@ html.jzsa-lightbox-open body {
     opacity: 1 !important;
 }
 
+/* Paused part way: the control bar's button plays and pauses. The big button stays
+   invisible but clickable in the middle, as while playing, and the length is hidden. */
+.jzsa-video-wrapper.jzsa-video-paused .plyr__control--overlaid {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 0.01 !important;
+    pointer-events: auto !important;
+}
+
+.jzsa-video-wrapper.jzsa-video-paused > .jzsa-video-duration {
+    display: none;
+}
+
+/* Going on after such a pause: only the thin ring shows the wait, not the big button. */
+.jzsa-video-wrapper.jzsa-video-paused .plyr__control--overlaid.jzsa-plyr-loading {
+    opacity: 1 !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.jzsa-video-wrapper.jzsa-video-paused .plyr__control--overlaid.jzsa-plyr-loading svg,
+.jzsa-video-wrapper.jzsa-video-paused .plyr__control--overlaid.jzsa-plyr-loading::before {
+    visibility: hidden;
+}
+
+.jzsa-video-wrapper.jzsa-video-paused .plyr__control--overlaid.jzsa-plyr-loading::after {
+    border-color: rgba(0, 0, 0, 0.25);
+    border-top-color: #fff;
+}
+
 /* Error state - blue button stays, triangle turns red so user can retry */
 .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error {
     visibility: visible !important;
@@ -3561,7 +3592,9 @@ html.jzsa-lightbox-open body {
    - Video slide, not playing: album controls visible, Plyr bar hidden, play button + duration shown
    - Video playing: album controls fade out, Plyr bar shown */
 .jzsa-album.jzsa-video-playing .swiper-pagination,
-.jzsa-album.jzsa-video-playing .swiper-button-play-pause {
+.jzsa-album.jzsa-video-playing .swiper-button-play-pause,
+.jzsa-album.jzsa-video-paused .swiper-pagination,
+.jzsa-album.jzsa-video-paused .swiper-button-play-pause {
     opacity: 0 !important;
     pointer-events: none !important;
     transition: opacity 0.3s ease;
@@ -4353,7 +4386,8 @@ html.jzsa-lightbox-open body {
 .jzsa-info-stack-top ~ .jzsa-activity-container.jzsa-activity-at-top { top: 52px; }
 /* A playing video in a viewer or slider has its control bar at the bottom: sit above it.
    (Otherwise bottom-left and bottom-right sit on the counter's row, placed by the script.) */
-.jzsa-album.jzsa-video-playing > .jzsa-activity-container[class*="jzsa-activity-at-bottom"] { bottom: 64px; }
+.jzsa-album.jzsa-video-playing > .jzsa-activity-container[class*="jzsa-activity-at-bottom"],
+.jzsa-album.jzsa-video-paused > .jzsa-activity-container[class*="jzsa-activity-at-bottom"] { bottom: 64px; }
 /* Too little room next to the counter: icons only. */
 .jzsa-activity-compact .jzsa-activity-count { display: none; }
 .jzsa-gallery-item:has(.plyr:not(.plyr--stopped)) > .jzsa-activity-tile[class*="jzsa-activity-at-bottom"],
