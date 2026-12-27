@@ -169,7 +169,7 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.1.0 =
-* New: `video-quality` for Google Photos videos. "auto" (default) starts in 720p and switches to 1080p while playing when the connection and player size allow it; "720p", "1080p" and "original" stay at that quality.
+* New: `video-quality` for Google Photos videos. "auto" (default) tries 720p first and can switch to 1080p while playing when the connection and player size allow it. "720p" and "1080p" prefer the selected rendition without an adaptive upgrade, but may fall back to another rendition on failure; "original" uses the uploaded file.
 * New: Choose from four control styles - Classic, Soft, Circular, and Outline. Set a site-wide default in Settings or override it per gallery with `controls-style`. New installations start with Outline; existing installations keep Classic unless changed.
 * Changed: Controls and photo information no longer overlap. When space is short they move, get smaller, or long text ends with "..."; on very small photos or tiles some are hidden, and administrators see a notice. Photo information now uses the free space beside the buttons (for example the title in the row of the top buttons), also with Classic controls, so existing galleries may look slightly different.
 * Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
@@ -184,7 +184,7 @@ Contact: support@janzeman.com
 * Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.
 * Fixed: After clicking through photos in the lightbox or fullscreen, the slideshow countdown ring no longer stays on screen while the slideshow is running.
 * Fixed: Galleries can continue loading photos and refreshing expired media URLs after cache eviction.
-* Hardened: Public album requests are restricted to albums previously rendered or cached by the site.
+* Changed: Album chunk and refresh requests support signed, album-specific access tokens as an alternative to valid action-specific nonces, so cached pages can recover after album cache eviction. Legacy nonce-based requests remain supported.
 
 = 3.0.32 =
 * Fixed: with a transparent info background, the comment and reaction icons and the video length now get the same dark halo as the info boxes, so they stay readable on light photos.

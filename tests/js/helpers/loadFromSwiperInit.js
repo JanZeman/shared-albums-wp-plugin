@@ -45,6 +45,30 @@ function findFunctionSources(names) {
     return names.map((name) => found.get(name));
 }
 
+/** Extract uniquely named initialized variables instead of duplicating production constants in tests. */
+function findVariableSources(names) {
+    if (!names.length) return [];
+    const { source, ast } = loadAst();
+    const wanted = new Set(names);
+    const found = new Map();
+    walk.simple(ast, {
+        VariableDeclarator(node) {
+            if (node.id.type !== 'Identifier' || !wanted.has(node.id.name)) return;
+            const name = node.id.name;
+            if (!node.init || found.has(name)) {
+                throw new Error(`Variable "${name}" must have one initializer in swiper-init.js`);
+            }
+            found.set(name, `const ${source.slice(node.start, node.end)};`);
+        },
+    });
+    for (const name of names) {
+        if (!found.has(name)) {
+            throw new Error(`Variable "${name}" not found in swiper-init.js`);
+        }
+    }
+    return names.map((name) => found.get(name));
+}
+
 /**
  * Load named helper functions from assets/js/swiper-init.js without modifying
  * the production file. Functions are extracted from the IIFE by AST parsing
@@ -53,15 +77,18 @@ function findFunctionSources(names) {
  *
  * @param {string[]} names         Helper function names to extract, in dependency order.
  * @param {object}   [scope]       Optional outer-scope bindings (e.g. { $: stub, jzsaAjax: {...} }).
+ * @param {string[]} [variableNames] Production variable declarations to extract, in dependency order.
  * @returns {object}               Map of helper name → callable function.
  */
-export function loadHelpers(names, scope = {}) {
+export function loadHelpers(names, scope = {}, variableNames = []) {
+    const variables = findVariableSources(variableNames);
     const sources = findFunctionSources(names);
     const scopeKeys = Object.keys(scope);
     const scopeValues = scopeKeys.map((key) => scope[key]);
 
     const body = [
         '"use strict";',
+        ...variables,
         ...sources,
         `return { ${names.join(', ')} };`,
     ].join('\n');

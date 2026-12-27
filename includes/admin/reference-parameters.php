@@ -494,7 +494,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							</tr>
 							<tr>
 								<td><code>video-quality</code></td>
-								<td><?php esc_html_e( 'Quality Google Photos videos play in. "auto" starts in 720p, so a video starts quickly on any connection, and switches to 1080p while playing when the connection keeps up and the player is big enough. "720p" and "1080p" stay at that quality. "original" plays the uploaded file, which can be very large and must load completely before it starts; some browsers cannot play every original (8K or HEVC, for example). Videos missing a quality play in the next available one. Downloads always give the original. iCloud videos are not affected.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td><?php esc_html_e( 'Quality Google Photos videos play in. "auto" tries 720p first for faster startup and can switch to 1080p while playing when the connection keeps up and the player is big enough. "720p" and "1080p" prefer the selected rendition without an adaptive upgrade, but may fall back to another rendition on failure. "original" plays the uploaded file, which can be very large and may need to load completely before it starts; some browsers cannot play every original (8K or HEVC, for example). Downloads always give the original. iCloud videos are not affected.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 								<td><code>auto</code>, <code>720p</code>, <code>1080p</code>, <code>original</code></td>
 								<td>auto</td>
 							</tr>
