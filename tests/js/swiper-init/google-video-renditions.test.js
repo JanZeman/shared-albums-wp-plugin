@@ -72,9 +72,9 @@ describe('playing in a frame of its own', () => {
         // The only property of a media element that jsdom does not know.
         Object.defineProperty(HTMLMediaElement.prototype, 'error', { configurable: true, get: () => null });
         const { playInOwnFrame } = loadHelpers(
-            ['playInOwnFrame', 'isGoogleRendition', 'parseGoogleVideoUrl', 'copyVideoFit'],
+            ['playInOwnFrame', 'isGoogleRendition', 'parseGoogleVideoUrl', 'copyVideoFit', 'keepWatchedFrame', 'isStillLoading'],
             { document, window, Event, Element, HTMLMediaElement, HTMLVideoElement },
-            ['GOOGLE_VIDEO_URL_PATTERN', 'MEDIA_SETTINGS', 'MEDIA_STATE', 'MEDIA_EVENTS']
+            ['GOOGLE_VIDEO_URL_PATTERN', 'MEDIA_SETTINGS', 'MEDIA_STATE', 'MEDIA_EVENTS', 'WATCHED_FRAMES_KEPT', 'watchedFrames']
         );
         playInOwnFrame(video);
         const frame = () => document.querySelector('.jzsa-video-frame');
@@ -253,5 +253,52 @@ describe('discarding video players', () => {
         vi.advanceTimersByTime(1000);
         expect(discarded).toEqual(['leaves', 'returns']);
         vi.useRealTimers();
+    });
+});
+
+describe('frames kept for watched videos', () => {
+    /** A page video whose frame holds this real video. */
+    function watched(name, real) {
+        const video = { name, released: 0, _jzsaRealVideo: () => (video.released ? null : real) };
+        video._jzsaReleaseFrame = () => { video.released++; };
+        return video;
+    }
+    const idle = (extra = {}) => ({ paused: true, networkState: 1, NETWORK_LOADING: 2, duration: 14,
+        buffered: { length: 1, start: () => 0, end: () => 14 }, ...extra });
+
+    function load() {
+        return loadHelpers(['keepWatchedFrame', 'isStillLoading'], {}, ['WATCHED_FRAMES_KEPT', 'watchedFrames']);
+    }
+
+    test('keeps the one playing and the one before; an older one gives up its frame', () => {
+        const { keepWatchedFrame } = load();
+        const [a, b, c] = ['a', 'b', 'c'].map((name) => watched(name, idle()));
+        keepWatchedFrame(a);
+        keepWatchedFrame(b);
+        expect([a.released, b.released]).toEqual([0, 0]);
+        keepWatchedFrame(c);
+        expect([a.released, b.released, c.released]).toEqual([1, 0, 0]);
+        keepWatchedFrame(b); // Back to the one before: nothing more goes.
+        expect([a.released, b.released, c.released]).toEqual([1, 0, 0]);
+    });
+
+    test('lets the one before go while it still downloads, never one that plays', () => {
+        const { keepWatchedFrame } = load();
+        const loading = idle({ networkState: 2, buffered: { length: 1, start: () => 0, end: () => 3 } });
+        const before = watched('before', loading);
+        const playing = watched('playing', idle({ paused: false }));
+        const older = watched('older', idle({ paused: false }));
+        keepWatchedFrame(older);
+        keepWatchedFrame(playing);
+        keepWatchedFrame(before);
+        keepWatchedFrame(watched('now', idle()));
+        expect([before.released, playing.released, older.released]).toEqual([1, 0, 0]);
+    });
+
+    test('counts a video loaded to its end as done, even while the browser says it loads', () => {
+        const { isStillLoading } = load();
+        expect(isStillLoading(idle({ networkState: 2 }))).toBe(false);
+        expect(isStillLoading(idle({ networkState: 2, duration: NaN, buffered: { length: 0 } }))).toBe(true);
+        expect(isStillLoading(idle({ networkState: 1, buffered: { length: 0 } }))).toBe(false);
     });
 });

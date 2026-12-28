@@ -2099,6 +2099,36 @@
         'loadeddata', 'canplay', 'canplaythrough', 'playing', 'waiting', 'seeking', 'seeked', 'ended',
         'durationchange', 'timeupdate', 'play', 'pause', 'ratechange', 'volumechange'];
 
+    // The page keeps the frames of the video being watched and of the one watched before it
+    // (for a quick return), most recent first. Older frames are closed, and so is the one
+    // before whenever it still downloads while another video starts, which some browsers
+    // (Firefox) do for a paused video. A video that only loaded ahead (prefetchNextVideo)
+    // has a frame of its own that is not counted here.
+    var WATCHED_FRAMES_KEPT = 2;
+    var watchedFrames = [];
+
+    function keepWatchedFrame(videoEl) {
+        var index = watchedFrames.indexOf(videoEl);
+        if (index >= 0) {
+            watchedFrames.splice(index, 1);
+        }
+        watchedFrames.unshift(videoEl);
+        watchedFrames.slice(1).forEach(function(other, i) {
+            var real = other._jzsaRealVideo();
+            // Never the one playing: only a second video playing at once (pauseAllPageVideos
+            // stops the others) could be that.
+            if (real && real.paused && (i + 1 >= WATCHED_FRAMES_KEPT || isStillLoading(real))) {
+                other._jzsaReleaseFrame();
+            }
+        });
+    }
+
+    function isStillLoading(video) {
+        var buffered = video.buffered;
+        var loadedToEnd = buffered.length > 0 && buffered.end(buffered.length - 1) >= video.duration - 0.5;
+        return video.networkState === video.NETWORK_LOADING && !loadedToEnd;
+    }
+
     function playInOwnFrame(videoEl) {
         if (videoEl._jzsaRealVideo || !isGoogleRendition(videoEl.getAttribute('src'))) {
             return;
@@ -2106,6 +2136,7 @@
         var frame = null;
         var real = null;
         var preload = videoEl.preload;
+        var startAt = 0; // Where a video paused part way was when its frame was released.
         videoEl._jzsaRealVideo = function() { return real; };
 
         function openFrame() {
@@ -2148,6 +2179,10 @@
                 video[name] = videoEl[name];
             });
             video.src = videoEl.getAttribute('src');
+            if (startAt) {
+                video.currentTime = startAt; // Where it starts once it has loaded.
+                startAt = 0;
+            }
             MEDIA_EVENTS.forEach(function(type) {
                 video.addEventListener(type, function() {
                     if (video === real) {
@@ -2165,10 +2200,17 @@
                 Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, name);
             Object.defineProperty(videoEl, name, {
                 configurable: true,
-                get: function() { return real ? real[name] : own.get.call(videoEl); },
+                get: function() {
+                    if (real) {
+                        return real[name];
+                    }
+                    return name === 'currentTime' && startAt ? startAt : own.get.call(videoEl);
+                },
                 set: own.set && function(value) {
                     if (real) {
                         real[name] = value;
+                    } else if (name === 'currentTime') {
+                        startAt = value; // Rewound (Plyr.stop) or moved while it has no frame.
                     }
                     if (!real || MEDIA_SETTINGS.indexOf(name) >= 0) {
                         own.set.call(videoEl, value); // A setting also counts for the next real video.
@@ -2198,6 +2240,7 @@
             }
             var video = openRealVideo();
             copyVideoFit(videoEl, video);
+            keepWatchedFrame(videoEl);
             return Promise.resolve(video.play()); // Plyr only knows promises of the page itself.
         };
         videoEl.pause = function() {
@@ -2220,6 +2263,18 @@
                 frame.remove(); // Ends every download in it.
                 frame = null;
             }
+            var index = watchedFrames.indexOf(videoEl);
+            if (index >= 0) {
+                watchedFrames.splice(index, 1);
+            }
+        };
+        // The page keeps too many frames: close this one, but keep the player. A video paused
+        // part way stays paused there; the next play() opens a new frame and goes on from there.
+        videoEl._jzsaReleaseFrame = function() {
+            var position = real && !real.ended && real.currentTime > 0.05 ? real.currentTime : 0;
+            videoEl._jzsaCloseFrame();
+            startAt = position;
+            videoEl.dispatchEvent(new Event('emptied'));
         };
     }
 
@@ -3926,6 +3981,10 @@
                 armStallWatchdog('initial-click');
                 requestPlaybackStart('play-click');
             });
+
+            // However it starts (the big button, the control bar, a click on the video),
+            // only one video plays on the page.
+            this._jzsaPlyr.on('play', pauseAllPageVideos);
 
             // timeupdate fires when frames are actively rendering.
             // Wait until currentTime > 0.1s to be sure a real frame has

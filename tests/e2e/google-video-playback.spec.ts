@@ -639,4 +639,176 @@ test.describe('Google video renditions - playback', () => {
         await expect.poll(() => last.evaluate((video: any) =>
             [!!video._jzsaPlyr, !!video._jzsaRealVideo(), !!video._jzsaDisposePlayback])).toEqual([false, false, false]);
     });
+
+    // The page keeps at most two frames of watched videos: the one playing and the one
+    // before it. A frame that only loaded the next video ahead is not counted.
+    test.describe('kept frames', () => {
+        const OTHER = '#jzsa-e2e-video-lightbox';
+        const big = (page: Page, album: string) => page.locator(`${album} .swiper-slide-active .plyr__control--overlaid`);
+        const playerIn = (page: Page, album: string) => page.locator(`${album} .swiper-slide-active video.jzsa-video-player`);
+        const timeIn = (page: Page, album: string) => playerIn(page, album).evaluate((video: HTMLVideoElement) => video.currentTime);
+        /** Frames on the whole page that hold a video that has played. */
+        const watchedFrames = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll<HTMLIFrameElement>('.jzsa-video-frame'))
+            .filter((frame) => Array.from(frame.contentDocument?.querySelectorAll('video') || []).some((video) => video.played.length > 0))
+            .map((frame) => `${frame.closest('.jzsa-album')!.id} ${frame.closest('.swiper-slide')!.querySelector('video.jzsa-video-player')!.getAttribute('src')!.replace(/.*jzsa-e2e-video-(\w+).*/, '$1')}`)
+            .sort());
+        const allFrames = (page: Page) => page.locator('.jzsa-video-frame').count();
+
+        async function startIn(page: Page, album: string): Promise<void> {
+            await page.locator(album).scrollIntoViewIfNeeded();
+            await expect(page.locator(album)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+            await big(page, album).click();
+            await expect(page.locator(album)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+            await expect.poll(() => timeIn(page, album), { timeout: 10_000 }).toBeGreaterThan(0.3);
+        }
+
+        async function slideTo(page: Page, album: string, video: 'one' | 'two'): Promise<void> {
+            await page.locator(album).evaluate((element: any, index) => element.swiper.slideToLoop(index, 0), video === 'one' ? 0 : 2);
+            await expect(playerIn(page, album)).toHaveAttribute('src', new RegExp(`video-${video}`));
+        }
+
+        test('many videos one after another keep two frames, the newest ones @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            const order: Array<[string, 'one' | 'two']> = [[ALBUM, 'one'], [ALBUM, 'two'], [OTHER, 'one'], [OTHER, 'two'], [ALBUM, 'one'], [OTHER, 'one']];
+            const seen: string[] = [];
+            for (const [album, video] of order) {
+                await slideTo(page, album, video);
+                await startIn(page, album);
+                const name = `${album.slice(1)} ${video}`;
+                seen.splice(seen.indexOf(name) >= 0 ? seen.indexOf(name) : seen.length, seen.indexOf(name) >= 0 ? 1 : 0);
+                seen.unshift(name);
+                expect(await watchedFrames(page)).toEqual(seen.slice(0, 2).sort());
+                // Plus at most one video loaded ahead.
+                expect(await allFrames(page)).toBeLessThanOrEqual(3);
+            }
+        });
+
+        test('the video before comes back at once, in the frame it had @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            const frame = (await page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`).elementHandle())!;
+            await frame.evaluate((element: any) => { element._jzsaTestMark = true; });
+            await startIn(page, OTHER);
+            const requests = google.requests.length;
+            await big(page, ALBUM).click();
+            await expect.poll(() => timeIn(page, ALBUM), { timeout: 10_000 }).toBeGreaterThan(0.3);
+            expect(await frame.evaluate((element: any) => element.isConnected && element._jzsaTestMark)).toBe(true);
+            expect(google.requests.slice(requests).filter((name) => name === 'jzsa-e2e-video-one=m22')).toEqual([]);
+        });
+
+        test('an older video loses its frame, keeps its player, and plays again in a new one @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            await startIn(page, OTHER);
+            await slideTo(page, OTHER, 'two');
+            await startIn(page, OTHER);
+            expect(await watchedFrames(page)).not.toContain(`${ALBUM.slice(1)} one`);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
+            expect(await playerIn(page, ALBUM).evaluate((video: any) => [!!video._jzsaPlyr, video.paused, video.currentTime])).toEqual([true, true, 0]);
+            await expect(big(page, ALBUM)).toBeVisible();
+
+            await startIn(page, ALBUM);
+            expect(await watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${OTHER.slice(1)} two`].sort());
+        });
+
+        test('a video paused part way stays paused there without its frame, and goes on from there @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            await playerIn(page, ALBUM).evaluate((video: HTMLVideoElement) => { video.currentTime = 6; });
+            await expect.poll(() => timeIn(page, ALBUM)).toBeGreaterThan(6.2);
+            await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+            await expect(playerIn(page, ALBUM)).toHaveJSProperty('paused', true);
+            const pausedAt = await timeIn(page, ALBUM);
+
+            await startIn(page, OTHER);
+            await slideTo(page, OTHER, 'two');
+            await startIn(page, OTHER);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
+            expect(await timeIn(page, ALBUM)).toBeCloseTo(pausedAt, 1);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).toHaveClass(/jzsa-video-paused/);
+
+            await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+            await expect.poll(() => timeIn(page, ALBUM), { timeout: 10_000 }).toBeGreaterThan(pausedAt + 0.3);
+            expect(await timeIn(page, ALBUM)).toBeLessThan(pausedAt + 5);
+            expect(await playerIn(page, OTHER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+        });
+
+        test('a video that still downloads loses its frame once another one starts @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            // Some browsers (Firefox) go on loading a paused video. Pretend this one does.
+            await page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`).evaluate((frame: HTMLIFrameElement) => {
+                const video = frame.contentDocument!.querySelector('video')!;
+                Object.defineProperty(video, 'networkState', { get: () => 2 });
+                Object.defineProperty(video, 'buffered', { get: () => ({ length: 1, start: () => 0, end: () => 3 }) });
+            });
+            await startIn(page, OTHER);
+            expect(await watchedFrames(page)).toEqual([`${OTHER.slice(1)} one`]);
+            await expect(big(page, ALBUM)).toBeVisible();
+        });
+
+        test('a video without its frame never hears from its old one @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            const old = (await page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`).evaluateHandle((frame: HTMLIFrameElement) =>
+                frame.contentDocument!.querySelector('video')!))!;
+            await startIn(page, OTHER);
+            await slideTo(page, OTHER, 'two');
+            await startIn(page, OTHER);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
+            await old.evaluate((video: HTMLVideoElement) => ['playing', 'timeupdate', 'error', 'ended'].forEach((type) => video.dispatchEvent(new Event(type))));
+            await page.waitForTimeout(300);
+            await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-video-playing|jzsa-video-loading/);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`)).not.toHaveClass(/jzsa-plyr-error|jzsa-plyr-loading/);
+            await expect(page.locator(OTHER)).toHaveClass(/jzsa-video-playing/);
+        });
+
+        test('the lightbox there and back keeps the count @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            const album = page.locator(OTHER);
+            await album.scrollIntoViewIfNeeded();
+            await album.hover();
+            await album.locator('.swiper-button-lightbox').click();
+            await expect(album).toHaveClass(/jzsa-lightbox-active/);
+            await big(page, OTHER).click();
+            await expect.poll(() => timeIn(page, OTHER), { timeout: 10_000 }).toBeGreaterThan(0.3);
+            expect(await watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${OTHER.slice(1)} one`].sort());
+            await page.keyboard.press('Escape');
+            await expect(album).not.toHaveClass(/jzsa-lightbox-active/);
+            await page.waitForTimeout(1000);
+            await startIn(page, ALBUM);
+            expect(await watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${OTHER.slice(1)} one`].sort());
+            await slideTo(page, ALBUM, 'two');
+            await startIn(page, ALBUM);
+            expect(await watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${ALBUM.slice(1)} two`].sort());
+        });
+
+        test('a discarded album gives up its frame; one out of the page for a moment keeps its player @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, OTHER);
+            await startIn(page, ALBUM);
+            await page.locator(OTHER).evaluate((album) => album.remove());
+            await page.waitForTimeout(1300);
+            expect(await watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`]);
+
+            // Alone on the page (another album would drop a slider that is out of the page).
+            await page.locator('.jzsa-album, .jzsa-gallery-album').evaluateAll((albums, own) => albums.forEach((album) => {
+                if (album.id !== own) album.remove();
+            }), ALBUM.slice(1));
+            const player = (await playerIn(page, ALBUM).elementHandle())!;
+            await page.locator(ALBUM).evaluate((album) => new Promise<void>((resolve) => {
+                const parent = album.parentNode!;
+                album.remove();
+                setTimeout(() => { parent.appendChild(album); resolve(); }, 100);
+            }));
+            await page.waitForTimeout(1300);
+            expect(await player.evaluate((video: any) => !!video._jzsaPlyr)).toBe(true);
+            await slideTo(page, ALBUM, 'two');
+            await startIn(page, ALBUM);
+            await slideTo(page, ALBUM, 'one');
+            await startIn(page, ALBUM);
+            expect(await watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${ALBUM.slice(1)} two`].sort());
+        });
+    });
 });
