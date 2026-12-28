@@ -3246,6 +3246,33 @@ html.jzsa-lightbox-open body {
     color-scheme: light; /* Otherwise a dark page gets a white frame. */
 }
 
+/* A stopped video (at its start, not playing) shows its poster, not its frame: on Android
+   the frame of a rewound video can go black for a moment, also only in part. */
+.jzsa-video-wrapper .plyr--stopped .jzsa-video-frame {
+    visibility: hidden;
+}
+
+/* A video paused part way shows a still of its picture, not its frame (playInOwnFrame). */
+.jzsa-video-wrapper .jzsa-video-still {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 11;
+    pointer-events: none;
+    display: none;
+}
+
+.jzsa-video-wrapper .jzsa-video-shows-still > .jzsa-video-still {
+    display: block;
+}
+
+.jzsa-video-wrapper .jzsa-video-shows-still > .jzsa-video-frame,
+.jzsa-video-wrapper .plyr--stopped .jzsa-video-still {
+    visibility: hidden;
+}
+
 /* WebKit hands touches to the frame in spite of pointer-events: none. This lies on top. */
 .jzsa-video-wrapper .jzsa-has-video-frame::after {
     content: "";

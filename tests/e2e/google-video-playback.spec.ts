@@ -220,6 +220,29 @@ test.describe('Google video renditions - playback', () => {
         await expect(page.locator('.jzsa-video-frame')).toHaveCount(2);
     });
 
+    test('a stopped video shows its poster, not its frame @cross-browser', async ({ page }) => {
+        const frameShown = (wrapper: string) => page.locator(`${wrapper} .jzsa-video-frame`).evaluate((frame) => getComputedStyle(frame).visibility === 'visible');
+        await gotoFixture(page, FIXTURE_URL);
+        await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.3);
+        await expect(page.locator('.jzsa-video-frame')).toHaveCount(2);
+        // The one that plays shows its frame; the next one, ready but not started, its poster.
+        expect(await frameShown(`${ALBUM} .swiper-slide-active`)).toBe(true);
+        expect(await frameShown(`${ALBUM} .swiper-slide:has(video[src*="jzsa-e2e-video-two"])`)).toBe(false);
+
+        // Leaving the video stops and rewinds it: its frame stays, out of sight.
+        await page.locator(`${ALBUM} > .swiper-button-next`).click();
+        const previous = `${ALBUM} .swiper-slide-prev`;
+        await expect(page.locator(`${previous} .jzsa-video-frame`)).toHaveCount(1);
+        await expect.poll(() => frameShown(previous)).toBe(false);
+        // Played again, it shows its frame again.
+        await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.3);
+        expect(await frameShown(`${ALBUM} .swiper-slide-active`)).toBe(true);
+    });
+
     test('an original plays in the page itself, without a frame @cross-browser', async ({ page }) => {
         await page.addInitScript(() => {
             document.addEventListener('readystatechange', () => {
@@ -1101,7 +1124,7 @@ test.describe('Google video renditions - playback', () => {
         }
 
         for (const control of ['big button', 'control bar', 'script'] as const) {
-            test(`a start from the ${control} stops the video playing in another album and takes it back to the start @cross-browser`, async ({ page }) => {
+            test(`a start from the ${control} pauses the video playing in another album where it is @cross-browser`, async ({ page }) => {
                 await gotoFixture(page, FIXTURE_URL);
                 await ready(page, ALBUM);
                 if (control === 'control bar') {
@@ -1125,7 +1148,14 @@ test.describe('Google video renditions - playback', () => {
                 await expect(page.locator(OTHER)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
                 await expect.poll(() => timeIn(page, OTHER), { timeout: 10_000 }).toBeGreaterThan(pausedAt + 0.3);
                 await expect(playerIn(page, ALBUM)).toHaveJSProperty('paused', true);
-                expect(await timeIn(page, ALBUM)).toBe(0);
+                // It keeps its moment and its picture there, with its control bar.
+                const heldAt = await timeIn(page, ALBUM);
+                expect(heldAt).toBeGreaterThan(0.3);
+                await page.waitForTimeout(500);
+                expect(await timeIn(page, ALBUM)).toBe(heldAt);
+                await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).toHaveClass(/jzsa-video-paused/);
+                // Its picture there is a still, not its frame (Android paints a paused frame black).
+                await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-still`)).toBeVisible();
                 await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-video-playing/);
                 expect(await sounding(page)).toBe(1);
             });

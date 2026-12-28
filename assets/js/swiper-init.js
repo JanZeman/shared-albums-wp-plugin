@@ -910,14 +910,22 @@
         });
     }
 
-    // Only one video plays on the page. Every other one that plays or still starts
-    // stops; one that the visitor paused part way keeps its moment.
+    // Only one video plays on the page. Every other one pauses where it is, as if the
+    // visitor had paused it, and a start still pending ends.
     function stopOtherVideos(current) {
         $('video.jzsa-video-player').not(current).each(function() {
             if (this.paused) {
                 cancelVideoStart(this);
             } else {
-                stopVideo(this);
+                // Its pause also ends a recovery under way; cancelling the start would
+                // take it back to the beginning.
+                try {
+                    if (this._jzsaPlyr) {
+                        this._jzsaPlyr.pause();
+                    } else {
+                        this.pause();
+                    }
+                } catch (e) { /* ignore */ }
             }
         });
     }
@@ -2219,9 +2227,67 @@
                     }
                 });
             });
+            ['pause', 'seeked'].forEach(function(type) {
+                video.addEventListener(type, function() {
+                    if (video === real && video.paused) {
+                        showStill();
+                    }
+                });
+            });
+            // The still stays until the video shows its picture again: a new frame is empty
+            // at first, and Android paints it black or from the start.
+            ['playing', 'timeupdate'].forEach(function(type) {
+                video.addEventListener(type, function() {
+                    if (video === real && !video.paused && video.readyState >= 3) {
+                        hideStill();
+                    }
+                });
+            });
             doc.body.appendChild(video);
             real = video;
             return real;
+        }
+
+        // Android can paint a paused video in a frame black, in part, or with the picture of
+        // another video. A video paused part way shows a still of its picture instead, and its
+        // frame only while it plays. One back at the start shows its poster (CSS).
+        var still = null;
+        function showStill() {
+            if (!real || !frame || real.ended || real.currentTime < 0.05) {
+                hideStill();
+                return;
+            }
+            var copy = frame.contentDocument && frame.contentDocument.querySelector('video.jzsa-video-upgrade');
+            var source = copy && copy.readyState >= 2 && window.getComputedStyle(copy).opacity === '1' ? copy : real;
+            if (source.readyState < 2 || !source.videoWidth) {
+                return;
+            }
+            if (!still) {
+                still = document.createElement('canvas');
+                still.className = 'jzsa-video-still';
+                still.setAttribute('aria-hidden', 'true');
+            }
+            // Only as many pixels as the screen shows: a gallery tile needs a small picture.
+            var box = videoEl.parentNode.getBoundingClientRect();
+            var dpr = window.devicePixelRatio || 1;
+            var scale = Math.min(1, Math.max(box.width * dpr / source.videoWidth, box.height * dpr / source.videoHeight));
+            still.width = Math.max(1, Math.round(source.videoWidth * scale));
+            still.height = Math.max(1, Math.round(source.videoHeight * scale));
+            try {
+                still.getContext('2d').drawImage(source, 0, 0, still.width, still.height);
+            } catch (e) {
+                return;
+            }
+            copyVideoFit(videoEl, still);
+            if (still.parentNode !== videoEl.parentNode) {
+                videoEl.parentNode.insertBefore(still, frame.nextSibling);
+            }
+            videoEl.parentNode.classList.add('jzsa-video-shows-still');
+        }
+        function hideStill() {
+            if (videoEl.parentNode) {
+                videoEl.parentNode.classList.remove('jzsa-video-shows-still');
+            }
         }
 
         MEDIA_STATE.concat(MEDIA_SETTINGS).forEach(function(name) {
@@ -2302,8 +2368,17 @@
         // part way stays paused there; the next play() opens a new frame and goes on from there.
         videoEl._jzsaReleaseFrame = function() {
             var position = real && !real.ended && real.currentTime > 0.05 ? real.currentTime : 0;
+            // Paused just now or still playing: the frame's own pause would come too late.
+            var hadVideo = !!real && !real.ended;
+            if (hadVideo) {
+                real.pause();
+            }
+            showStill(); // Its picture stays where it stopped.
             videoEl._jzsaCloseFrame();
             startAt = position;
+            if (hadVideo) {
+                videoEl.dispatchEvent(new Event('pause'));
+            }
             videoEl.dispatchEvent(new Event('emptied'));
         };
     }
@@ -3655,9 +3730,11 @@
 
             function setPlaybackState(nextState) {
                 playbackState = nextState;
-                // The duration stays with the triangle: also while the video starts, until it plays.
+                // The duration stays with the triangle at the start: also while the video
+                // starts, until it plays. Going on after a pause shows no duration.
+                var partWay = videoEl.currentTime > 0.05 && !videoEl.ended;
                 if ((nextState === VIDEO_STATE_IDLE || nextState === VIDEO_STATE_STARTING) &&
-                    !$playLarge.hasClass('jzsa-plyr-error')) {
+                    !partWay && !$playLarge.hasClass('jzsa-plyr-error')) {
                     $wrapper.addClass('jzsa-show-duration');
                 } else {
                     $wrapper.removeClass('jzsa-show-duration');
