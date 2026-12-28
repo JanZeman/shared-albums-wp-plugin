@@ -341,6 +341,7 @@ $pages = array(
 			array(
 				'[jzsa-album link="' . JZSA_E2E_VIDEO_GALLERY_URL . '" mode="gallery" gallery-rows="1"]',
 				'[jzsa-album link="' . JZSA_E2E_VIDEO_GALLERY_URL . '" mode="slider" width="400" height="300"]',
+				'[jzsa-album link="' . JZSA_E2E_VIDEO_GALLERY_URL . '" mode="carousel" viewer-video-autoplay="true"]',
 			)
 		),
 	),

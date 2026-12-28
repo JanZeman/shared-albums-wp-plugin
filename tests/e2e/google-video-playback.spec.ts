@@ -480,6 +480,7 @@ test.describe('Google video renditions - playback', () => {
         await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
         const button = page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`);
         await page.locator(PLAYER).evaluate((video: any) => {
+            video.load(); // Its player comes first; the start below is that player's.
             let starts = 0;
             // Neither start gets going, and the first one is refused only during the second.
             video.play = () => new Promise((resolve, reject) => {
@@ -1064,7 +1065,8 @@ test.describe('Google video renditions - playback', () => {
         const sounding = (page: Page) => page.evaluate(() => [
             ...Array.from(document.querySelectorAll<HTMLIFrameElement>('.jzsa-video-frame'))
                 .flatMap((frame) => Array.from(frame.contentDocument?.querySelectorAll('video') || [])),
-            ...Array.from(document.querySelectorAll<HTMLVideoElement>('video.jzsa-video-player')).filter((video: any) => !video._jzsaRealVideo()),
+            // A video without a player has not played.
+            ...Array.from(document.querySelectorAll<HTMLVideoElement>('video.jzsa-video-player')).filter((video: any) => video._jzsaRealVideo && !video._jzsaRealVideo()),
         ].filter((video) => !video.paused && !video.muted).length);
 
         async function ready(page: Page, album: string): Promise<void> {
@@ -1252,7 +1254,7 @@ test.describe('Google video renditions - playback', () => {
             });
 
             test('the endless slider takes a video round the end and back, and plays it again from the start @cross-browser', async ({ page }) => {
-                const SLIDER = '.jzsa-album.swiper:not(.jzsa-gallery-slideshow)';
+                const SLIDER = '.jzsa-album[data-mode="slider"]:not(.jzsa-gallery-slideshow)';
                 await gotoFixture(page, GALLERY_URL);
                 await startIn(page, SLIDER);
                 const player = (await playerIn(page, SLIDER).elementHandle())!;

@@ -125,8 +125,12 @@ test.describe('Video - deterministic browser behavior', () => {
         await expect(video).toHaveAttribute('disablepictureinpicture', '');
         // Google videos play in Google's 720p rendition, not as the original file.
         await expect(video).toHaveAttribute('src', /jzsa-e2e-video-one=m22$/);
+        // The player comes with the first play; until then only its play button.
         await expect(activeVideo.locator('.plyr__control--overlaid')).toBeAttached();
+        await expect(activeVideo.locator('.plyr__controls')).toHaveCount(0);
+        await activeVideo.locator('.plyr__control--overlaid').click({ force: true });
         await expect(activeVideo.locator('.plyr__controls')).toBeAttached();
+        await expect(activeVideo.locator('.plyr__control--overlaid')).toHaveCount(1);
     });
 
     test('modern style skins the video overlay play control without changing playback', async ({ page }) => {

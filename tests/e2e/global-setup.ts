@@ -115,8 +115,8 @@ const FIXTURES: FixtureSpec[] = [
     {
         slug: 'video-gallery-fixture',
         selector: 'data-album-title="JZSA E2E Video Gallery"',
-        expectedMin: 2,
-        description: 'seeded video gallery and endless slider (video tests)',
+        expectedMin: 3,
+        description: 'seeded video gallery, endless slider and carousel (video tests)',
     },
 ];
 

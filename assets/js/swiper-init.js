@@ -765,8 +765,9 @@
     // plugin's and Plyr's handlers each run once (a jQuery trigger would also replay
     // the native click, which the plugin reads as "pause").
     function startActiveSlideVideo($slideshowEl, attempt, startAt) {
-        var $play = $slideshowEl.find('.swiper-slide-active .plyr__control--overlaid').first();
         var video = $slideshowEl.find('.swiper-slide-active video')[0];
+        ensureVideoPlayer(video);
+        var $play = $slideshowEl.find('.swiper-slide-active .plyr__control--overlaid').first();
         if ($play.length && video) {
             if (startAt > 0) {
                 seekVideoWhenReady(video, startAt);
@@ -832,6 +833,7 @@
         if (!video) {
             return;
         }
+        ensureVideoPlayer(video);
         try {
             var unlock = video.play();
             if (unlock && typeof unlock.catch === 'function') {
@@ -2354,6 +2356,10 @@
             if (!video) {
                 continue;
             }
+            // Its player first: it picks the rendition and gives the video its frame.
+            if (parseGoogleVideoUrl(video.getAttribute('src') || '')) {
+                ensureVideoPlayer(video);
+            }
             var parsed = parseGoogleVideoUrl(video.getAttribute('src') || '');
             if (parsed && parsed.rendition !== 'dv' && video._jzsaRealVideo &&
                 !video._jzsaPrefetched && video.readyState === 0 && video.networkState !== 2) {
@@ -3445,25 +3451,102 @@
         swiper.on('reachEnd', ensureBuffer);
     }
 
+    // A video gets its player (Plyr and everything around it) only when it is to play:
+    // Plyr builds about 240 elements and 150 listeners per video, which every page with a
+    // large album paid for on load. Until then the video shows a play button of its own.
+    // It copies Plyr's markup around the video, so the same styles apply to it and
+    // nothing moves when Plyr takes over. A player stays until destroyVideoPlayer.
+    var PLAY_BUTTON_HTML = '<button type="button" class="plyr__control plyr__control--overlaid" data-plyr="play" aria-pressed="false" aria-label="Play">' +
+        '<svg aria-hidden="true" focusable="false" viewBox="0 0 18 18"><path d="M15.562 8.1L3.87.225c-.818-.562-1.87 0-1.87.9v15.75c0 .9 1.052 1.462 1.87.9L15.563 9.9c.584-.45.584-1.35 0-1.8z"/></svg>' +
+        '<span class="plyr__sr-only">Play</span></button>';
+
     /**
-     * Initialise Plyr on all uninitialised .jzsa-video-player elements
-     * inside the given container.
+     * Give every video in the container without a player its play button.
      *
      * @param {jQuery} $container Parent element to search within.
      */
-    function initPlyrInContainer($container) {
+    function prepareVideoPlayers($container) {
         if (typeof Plyr === 'undefined') {
-            // console.warn('⚠️ Plyr not loaded');
             return;
         }
-        var $album = $container.closest('.jzsa-album, .jzsa-gallery');
-        var autohide = $album.length ? $album.attr('data-video-controls-autohide') === 'true' : false;
-        var videos = $container.find('video.jzsa-video-player');
-        // console.log('🎬 initPlyrInContainer: found', videos.length, 'videos');
-        videos.each(function() {
+        $container.find('video.jzsa-video-player').each(function() {
+            if (this._jzsaPlyr || this.closest('.jzsa-plyr-pending')) {
+                return;
+            }
+            var shell = document.createElement('div');
+            shell.className = 'plyr plyr--full-ui plyr--video plyr--html5 plyr--paused plyr--stopped jzsa-plyr-pending';
+            shell.innerHTML = '<div class="plyr__video-wrapper"></div>' + PLAY_BUTTON_HTML;
+            this.parentNode.insertBefore(shell, this);
+            shell.firstChild.appendChild(this);
+            $(this).closest('.jzsa-video-wrapper').addClass('jzsa-show-duration');
+            // Code that plays or loads the video itself (another script on the page) gets
+            // the player first, or the video would load in the page, without its frame.
+            var videoEl = this;
+            videoEl.play = function() {
+                ensureVideoPlayer(videoEl);
+                return videoEl.play();
+            };
+            videoEl.load = function() {
+                ensureVideoPlayer(videoEl);
+                return videoEl.load();
+            };
+        });
+    }
+
+    /**
+     * The one way a video gets its player, before anything plays or loads it. Does
+     * nothing for a video that already has one.
+     *
+     * @param {Element} videoEl Page video element.
+     */
+    function ensureVideoPlayer(videoEl) {
+        if (!videoEl || videoEl._jzsaPlyr || typeof Plyr === 'undefined') {
+            return;
+        }
+        delete videoEl.play;
+        delete videoEl.load;
+        var shell = videoEl.closest('.jzsa-plyr-pending');
+        if (shell) {
+            shell.parentNode.insertBefore(videoEl, shell);
+            shell.parentNode.removeChild(shell);
+        }
+        createVideoPlayers($(videoEl));
+    }
+
+    // A click on the play button (also Enter or Space on it, and a click from code) makes
+    // the player and passes the click on to its own button, still within the visitor's
+    // click: browsers allow a video with sound to start only from there.
+    document.addEventListener('click', function(e) {
+        var button = e.target && e.target.closest ? e.target.closest('.jzsa-plyr-pending > .plyr__control--overlaid') : null;
+        if (!button) {
+            return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var videoEl = button.parentNode.querySelector('video.jzsa-video-player');
+        var focused = document.activeElement === button;
+        ensureVideoPlayer(videoEl);
+        var play = videoEl && videoEl._jzsaPlyr ? $(videoEl).closest('.jzsa-video-wrapper').find('.plyr__control--overlaid')[0] : null;
+        if (play) {
+            if (focused) {
+                play.focus();
+            }
+            play.click();
+        }
+    }, true);
+
+    /**
+     * Make the player of each given video that has none: its rendition, its frame and Plyr.
+     *
+     * @param {jQuery} $videos Page video elements.
+     */
+    function createVideoPlayers($videos) {
+        $videos.each(function() {
             if (this._jzsaPlyr) {
                 return;
             }
+            var $album = $(this).closest('.jzsa-album, .jzsa-gallery');
+            var autohide = $album.length ? $album.attr('data-video-controls-autohide') === 'true' : false;
             var wrapper = $(this).closest('.jzsa-video-wrapper')[0];
             applyVideoQuality(this);
             playInOwnFrame(this);
@@ -4250,7 +4333,7 @@
                     if (node.isConnected && node.firstElementChild) {
                         $(node).find('[data-jzsa-player-discarded]').addBack('[data-jzsa-player-discarded]').each(function() {
                             this.removeAttribute('data-jzsa-player-discarded');
-                            initPlyrInContainer($(this));
+                            prepareVideoPlayers($(this));
                         });
                     }
                 });
@@ -10142,7 +10225,7 @@
             // ------------------------------------------------------------------------
 
             setupVideoHandling(swiper, $container, fullscreenChangeParams);
-            initPlyrInContainer($container);
+            prepareVideoPlayers($container);
             scheduleDurationPrefetch($container);
             scheduleExifPrefetch($container, zoneFormats);
             setupProgressiveSliderChunkLoading(swiper, $container, {
@@ -10765,7 +10848,7 @@
             $container.html(html);
         }
         watchGalleryTilesNearScreen($container);
-        initPlyrInContainer($container);
+        prepareVideoPlayers($container);
         scheduleDurationPrefetch($container);
         showGalleryThumbsWhenLoaded($container);
         if (window.JZSALayoutInlineAdapter && window.JZSALayoutEngine) {
@@ -12652,6 +12735,7 @@
                 if (!tileVideo || !tileVideo.paused) {
                     return;
                 }
+                ensureVideoPlayer(tileVideo);
                 var $play = $(tileVideo).closest('.jzsa-video-wrapper').find('.plyr__control--overlaid').first();
                 if (!$play.length) {
                     return;
