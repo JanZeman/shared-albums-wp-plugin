@@ -112,6 +112,12 @@ const FIXTURES: FixtureSpec[] = [
         expectedMin: 2,
         description: '2 cached video albums (video tests)',
     },
+    {
+        slug: 'video-gallery-fixture',
+        selector: 'data-album-title="JZSA E2E Video Gallery"',
+        expectedMin: 2,
+        description: 'seeded video gallery and endless slider (video tests)',
+    },
 ];
 
 function runFixtureSetup(): void {

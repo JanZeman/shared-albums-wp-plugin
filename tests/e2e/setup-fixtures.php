@@ -173,6 +173,43 @@ function jzsa_e2e_video_album_markup( string $id, string $lightbox_toggle, strin
 	return $html;
 }
 
+const JZSA_E2E_VIDEO_GALLERY_URL = 'https://photos.google.com/share/JZSA_E2E_VIDEO_GALLERY?key=fixture123';
+
+/**
+ * An album of two Google videos and two photos, seeded into the album cache, so the
+ * page renders it without asking Google. With four items its viewer and slider are
+ * endless (Swiper's loop). The videos are answered by the tests. Seed it
+ * after the pages are saved: saving a page clears the album cache.
+ */
+function jzsa_e2e_seed_video_gallery(): void {
+	$album_url = JZSA_E2E_VIDEO_GALLERY_URL;
+	$hours     = 168;
+	$photos    = array();
+	foreach ( array( 'video-one', 'image-one', 'video-two', 'image-two' ) as $i => $name ) {
+		$video    = 0 === strpos( $name, 'video' );
+		$photos[] = array_filter(
+			array(
+				'url'       => 'https://lh3.googleusercontent.com/jzsa-e2e-' . $name,
+				'type'      => $video ? 'video' : 'image',
+				'duration'  => $video ? 14 : null,
+				'id'        => 'JZSA_E2E_GALLERY_' . $i,
+				'timestamp' => 1767225600000 - $i * 1000,
+				'width'     => 1280,
+				'height'    => 720,
+			)
+		);
+	}
+	$data = array(
+		'title'            => 'JZSA E2E Video Gallery',
+		'is_deprecated'    => false,
+		'total_count'      => count( $photos ),
+		'retry_incomplete' => false,
+		'photos'           => $photos,
+	);
+	set_transient( 'jzsa_album_' . md5( $album_url ), $data, $hours * HOUR_IN_SECONDS );
+	update_option( 'jzsa_expiry_' . md5( $album_url ), $hours * HOUR_IN_SECONDS, false );
+}
+
 $pages = array(
 	'lightbox-fixture'  => array(
 		'title'   => 'JZSA Lightbox E2E Fixtures',
@@ -297,6 +334,16 @@ $pages = array(
 		'title'   => 'Layout Degradation Fixture',
 		'content' => '[jzsa-album link="' . $album_link . '" mode="slider" controls-style="outline" viewer="both" width="70" height="70" show-navigation="true" info-top="Album title" info-bottom="{item} / {items}"]',
 	),
+	'video-gallery-fixture' => array(
+		'title'   => 'Video Gallery Fixture',
+		'content' => implode(
+			"\n\n",
+			array(
+				'[jzsa-album link="' . JZSA_E2E_VIDEO_GALLERY_URL . '" mode="gallery" gallery-rows="1"]',
+				'[jzsa-album link="' . JZSA_E2E_VIDEO_GALLERY_URL . '" mode="slider" width="400" height="300"]',
+			)
+		),
+	),
 	'video-fixture'     => array(
 		'title'   => 'Video Fixture',
 		'content' => implode(
@@ -317,6 +364,7 @@ foreach ( $pages as $slug => $page ) {
 	$id = jzsa_e2e_upsert_page( $slug, $page['title'], $page['content'] );
 	echo "Upserted page {$slug} (#{$id})\n";
 }
+jzsa_e2e_seed_video_gallery();
 
 $admin_user = jzsa_e2e_env( 'JZSA_E2E_ADMIN_USER', 'dev' );
 $admin_pass = jzsa_e2e_env( 'JZSA_E2E_ADMIN_PASS', 'test123' );
