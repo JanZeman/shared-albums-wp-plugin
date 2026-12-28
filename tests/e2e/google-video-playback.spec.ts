@@ -790,7 +790,8 @@ test.describe('Google video renditions - playback', () => {
             await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).toHaveClass(/jzsa-video-paused/);
 
             await startIn(page, ALBUM);
-            expect(await watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${OTHER.slice(1)} two`].sort());
+            // It goes on from its moment: poll until its new frame has played.
+            await expect.poll(() => watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${OTHER.slice(1)} two`].sort());
         });
 
         test('a video paused part way stays paused there without its frame, and goes on from there @cross-browser', async ({ page }) => {
