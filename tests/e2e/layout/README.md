@@ -34,6 +34,12 @@ from lightbox`.
 | MIN-WIDTH | Visible text is at least about three characters wide. |
 | COMPACT | The open and download buttons stay side by side, as the CSS places them. |
 | EDGE | Left or right aligned text with no button on its side starts at the edge inset. |
+| ZOOM | The layout is the same at every browser zoom and display scale. |
+
+ZOOM is checked by `tests/js/layout/layout-subpixel.test.js`, not by these
+Playwright tests. At a zoom other than 100 % the browser reports fractional
+boxes, so every comparison in the layout code allows `EPSILON` (0.01 px) of
+rounding. A new comparison of edges or sizes has to allow it too.
 
 ## What is tested
 
