@@ -265,8 +265,14 @@ describe('frames kept for watched videos', () => {
         video._jzsaReleaseFrame = () => { video.released++; list.splice(list.indexOf(video), 1); };
         return video;
     }
-    const idle = (extra = {}) => ({ paused: true, networkState: 1, NETWORK_LOADING: 2, duration: 14,
+    const media = (extra = {}) => ({ paused: true, networkState: 1, NETWORK_LOADING: 2, duration: 14,
         buffered: { length: 1, start: () => 0, end: () => 14 }, ...extra });
+    /** A real video in its frame, with the other videos of that frame (the 1080p copy). */
+    const idle = (extra = {}, others = []) => {
+        const video = media(extra);
+        video.ownerDocument = { querySelectorAll: () => [video, ...others] };
+        return video;
+    };
 
     function load() {
         list = [];
@@ -298,11 +304,23 @@ describe('frames kept for watched videos', () => {
         expect([before.released, playing.released, older.released]).toEqual([1, 0, 0]);
     });
 
+    test('lets the one before go while its 1080p copy still downloads, though the video itself is loaded', () => {
+        const { keepWatchedFrame } = load();
+        const copy = media({ networkState: 2, buffered: { length: 1, start: () => 0, end: () => 9 } });
+        const before = watched('before', idle({}, [copy]));
+        keepWatchedFrame(before);
+        keepWatchedFrame(watched('now', idle()));
+        expect(before.released).toBe(1);
+    });
+
     test('counts a video loaded to its end as done, even while the browser says it loads', () => {
         const { isStillLoading } = load();
         expect(isStillLoading(idle({ networkState: 2 }))).toBe(false);
         expect(isStillLoading(idle({ networkState: 2, duration: NaN, buffered: { length: 0 } }))).toBe(true);
         expect(isStillLoading(idle({ networkState: 1, buffered: { length: 0 } }))).toBe(false);
+        // Up to its end, but with a gap (a 1080p copy starts a few seconds ahead).
+        const ends = [3, 14]; const starts = [0, 6];
+        expect(isStillLoading(idle({ networkState: 2, buffered: { length: 2, start: (i) => starts[i], end: (i) => ends[i] } }))).toBe(true);
     });
 
     test('closes a frame the browser emptied once it is too old, and keeps one that is only the one before', () => {

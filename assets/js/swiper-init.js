@@ -2117,7 +2117,9 @@
         watchedFrames.slice(1).forEach(function(other, i) {
             var real = other._jzsaRealVideo();
             // Never one that plays. No real video: the browser emptied the frame (moved).
-            if ((!real || real.paused) && (i + 1 >= WATCHED_FRAMES_KEPT || (real && isStillLoading(real)))) {
+            // The frame also holds the 1080p copy (attachQualityUpgrade), which loads on its own.
+            var loading = real && Array.prototype.some.call(real.ownerDocument.querySelectorAll('video'), isStillLoading);
+            if ((!real || real.paused) && (i + 1 >= WATCHED_FRAMES_KEPT || loading)) {
                 other._jzsaReleaseFrame();
             }
         });
@@ -2125,8 +2127,9 @@
 
     function isStillLoading(video) {
         var buffered = video.buffered;
-        var loadedToEnd = buffered.length > 0 && buffered.end(buffered.length - 1) >= video.duration - 0.5;
-        return video.networkState === video.NETWORK_LOADING && !loadedToEnd;
+        // All of it, in one piece: a copy that started ahead (or a seek) leaves gaps.
+        var loadedInFull = buffered.length === 1 && buffered.start(0) <= 0.5 && buffered.end(0) >= video.duration - 0.5;
+        return video.networkState === video.NETWORK_LOADING && !loadedInFull;
     }
 
     function playInOwnFrame(videoEl) {

@@ -919,6 +919,27 @@ test.describe('Google video renditions - playback', () => {
             expect(await timeIn(page, ALBUM)).toBeLessThan(4);
         });
 
+        test('a loaded video whose 1080p copy still downloads loses its frame once another one starts @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            await waitForCopyPlaying(page);
+            const frame = page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`);
+            // The video itself is loaded to its end and does not count as loading.
+            await expect.poll(() => frame.evaluate((element: HTMLIFrameElement) => {
+                const video = element.contentDocument!.querySelector('video:not(.jzsa-video-upgrade)') as HTMLVideoElement;
+                return video.buffered.length > 0 && video.buffered.end(video.buffered.length - 1) >= video.duration - 0.5;
+            }), { timeout: 10_000 }).toBe(true);
+            // Its copy goes on loading, as Firefox does with a paused one. Pretend it does here.
+            await frame.evaluate((element: HTMLIFrameElement) => {
+                const copy = element.contentDocument!.querySelector('video.jzsa-video-upgrade')!;
+                Object.defineProperty(copy, 'networkState', { get: () => 2 });
+                Object.defineProperty(copy, 'buffered', { get: () => ({ length: 1, start: () => 0, end: () => 3 }) });
+            });
+            await startIn(page, OTHER);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
+            expect(await keptFrames(page)).toBe(1);
+        });
+
         test('a video without its frame never hears from its old one @cross-browser', async ({ page }) => {
             await gotoFixture(page, FIXTURE_URL);
             await startIn(page, ALBUM);
