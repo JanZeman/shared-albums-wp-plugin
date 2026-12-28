@@ -136,11 +136,13 @@ test.describe('Several videos on a page', () => {
         await playsPast(tile(page, 1), 1);
         await start(sliderVideo(page));
         await playsPast(sliderVideo(page), 0.3);
-        // At most two frames: the first video has lost its frame by now.
+        // Scrolled away, the oldest one loses its frame (the page keeps two).
+        await page.setViewportSize({ width: 1280, height: 400 });
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await expect(tile(page, 0).locator('.jzsa-video-frame')).toHaveCount(0);
+        await tile(page, 0).scrollIntoViewIfNeeded();
         await expectPausedAt(tile(page, 0), 1);
         await expectPausedAt(tile(page, 1), 1);
-        expect(await page.locator('.jzsa-video-frame').count()).toBeLessThanOrEqual(2);
     });
 
     test('R4: a video still loading when another starts pauses where it is too @cross-browser', async ({ page }) => {
@@ -177,7 +179,7 @@ test.describe('Several videos on a page', () => {
 
     for (const others of [1, 2]) {
         for (const control of ['bar', 'video'] as const) {
-            test(`R6: going on after ${others} other video${others > 1 ? 's' : ''} never shows an earlier picture (${control}) @cross-browser`, async ({ page }) => {
+            test(`R6: going on ${others > 1 ? 'without its frame' : 'with its frame'} never shows an earlier picture (${control}) @cross-browser`, async ({ page }) => {
                 await start(tile(page, 0));
                 await playsPast(tile(page, 0), 2);
                 await start(tile(page, 1));
@@ -186,8 +188,14 @@ test.describe('Several videos on a page', () => {
                     await start(sliderVideo(page));
                     await playsPast(sliderVideo(page), 0.3);
                 }
-                const pausedAt = (await expectPausedAt(tile(page, 0), 2)).time;
+                if (others > 1) {
+                    // Scrolled away and back: it has lost its frame meanwhile.
+                    await page.setViewportSize({ width: 1280, height: 400 });
+                    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+                    await expect(tile(page, 0).locator('.jzsa-video-frame')).toHaveCount(0);
+                }
                 await tile(page, 0).scrollIntoViewIfNeeded();
+                const pausedAt = (await expectPausedAt(tile(page, 0), 2)).time;
                 // What the tile shows on every painted frame until it plays on.
                 await tile(page, 0).evaluate((element) => {
                     const seen: string[] = [];
@@ -216,6 +224,44 @@ test.describe('Several videos on a page', () => {
             });
         }
     }
+
+    test('R11: paused videos on the screen keep their frames and go on at once @cross-browser', async ({ page }) => {
+        await page.setViewportSize({ width: 1400, height: 1600 });
+        const three = [tile(page, 0), tile(page, 1), sliderVideo(page)];
+        for (const video of three) {
+            await start(video);
+            await playsPast(video, 1.5);
+        }
+        // Three frames: more than the two kept otherwise, because all three are on the screen.
+        for (const video of three) {
+            await expect(video.locator('.jzsa-video-frame')).toHaveCount(1);
+        }
+        await expectPausedAt(tile(page, 0), 1.5);
+        const pausedAt = (await look(tile(page, 0))).time;
+        await tile(page, 0).locator('.plyr__controls [data-plyr="play"]').click();
+        // At once: it has what it needs in its frame.
+        await expect.poll(async () => (await look(tile(page, 0))).time, { timeout: 1000 }).toBeGreaterThan(pausedAt + 0.1);
+        await expectPlaying(tile(page, 0));
+    });
+
+    test('R12: paused videos scrolled away lose their frames beyond the two kept @cross-browser', async ({ page }) => {
+        await page.setViewportSize({ width: 1400, height: 1600 });
+        const three = [tile(page, 0), tile(page, 1), sliderVideo(page)];
+        for (const video of three) {
+            await start(video);
+            await playsPast(video, 1.5);
+        }
+        await three[2].click(); // Paused by the visitor.
+        await expect.poll(async () => (await look(three[2])).paused).toBe(true);
+        await page.setViewportSize({ width: 1400, height: 400 });
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        // The two most recent keep theirs, the oldest one loses it.
+        await expect(tile(page, 0).locator('.jzsa-video-frame')).toHaveCount(0);
+        await expect(three[2].locator('.jzsa-video-frame')).toHaveCount(1);
+        // Back on the screen: still its picture and moment.
+        await tile(page, 0).scrollIntoViewIfNeeded();
+        await expectPausedAt(tile(page, 0), 1.5);
+    });
 
     test('R7: a start still pending ends once another video starts @cross-browser', async ({ page }) => {
         // The first video gets nothing yet: its start stays pending.

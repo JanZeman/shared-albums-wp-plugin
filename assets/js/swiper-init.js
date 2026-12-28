@@ -2133,11 +2133,15 @@
     // The page keeps the frames of the video being watched and of the one watched before it
     // (for a quick return), most recent first. Older frames are closed, and so is the one
     // before whenever it still downloads while another video starts, which some browsers
-    // (Firefox) do for a paused video. A video that only loaded ahead (prefetchNextVideo)
-    // has a frame of its own that is not counted here. Checked on play() and again once the
-    // video has started ('play'), when the player has stopped the others.
+    // (Firefox) do for a paused video. A video paused part way that is on the screen keeps
+    // its frame too, so it goes on at once, up to WATCHED_FRAMES_MAX frames, until it is
+    // scrolled away. A video that only loaded ahead (prefetchNextVideo) has a frame of its
+    // own that is not counted here. Checked on play() and again once the video has started
+    // ('play'), when the player has stopped the others.
     var WATCHED_FRAMES_KEPT = 2;
+    var WATCHED_FRAMES_MAX = 7;
     var watchedFrames = [];
+    var framesOnScreen = null;
 
     function keepWatchedFrame(videoEl) {
         var index = watchedFrames.indexOf(videoEl);
@@ -2145,15 +2149,51 @@
             watchedFrames.splice(index, 1);
         }
         watchedFrames.unshift(videoEl);
+        if (!framesOnScreen && window.IntersectionObserver) {
+            // Scrolled away: a paused video there no longer needs its frame.
+            framesOnScreen = new IntersectionObserver(function(entries) {
+                if (entries.some(function(entry) { return !entry.isIntersecting; })) {
+                    trimWatchedFrames();
+                }
+            });
+        }
+        if (framesOnScreen && videoEl.parentNode) {
+            framesOnScreen.observe(videoEl.parentNode);
+        }
+        trimWatchedFrames();
+    }
+
+    function trimWatchedFrames() {
         watchedFrames.slice(1).forEach(function(other, i) {
             var real = other._jzsaRealVideo();
-            // Never one that plays. No real video: the browser emptied the frame (moved).
+            if (real && !real.paused) {
+                return; // Never one that plays.
+            }
+            var kept = watchedFrames.indexOf(other);
+            if (kept >= WATCHED_FRAMES_MAX) {
+                other._jzsaReleaseFrame();
+                return;
+            }
+            if (real && !real.ended && real.currentTime > 0.05 && isOnScreen(other)) {
+                return;
+            }
+            // No real video: the browser emptied the frame (moved).
             // The frame also holds the 1080p copy (attachQualityUpgrade), which loads on its own.
             var loading = real && Array.prototype.some.call(real.ownerDocument.querySelectorAll('video'), isStillLoading);
-            if ((!real || real.paused) && (i + 1 >= WATCHED_FRAMES_KEPT || loading)) {
+            if (!real || kept >= WATCHED_FRAMES_KEPT || loading) {
                 other._jzsaReleaseFrame();
             }
         });
+    }
+
+    function isOnScreen(videoEl) {
+        var wrapper = videoEl.parentNode;
+        if (!wrapper || !wrapper.isConnected) {
+            return false;
+        }
+        var box = wrapper.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && box.bottom > 0 && box.right > 0 &&
+            box.top < window.innerHeight && box.left < window.innerWidth;
     }
 
     function isStillLoading(video) {
@@ -2362,6 +2402,9 @@
             var index = watchedFrames.indexOf(videoEl);
             if (index >= 0) {
                 watchedFrames.splice(index, 1);
+            }
+            if (framesOnScreen && videoEl.parentNode) {
+                framesOnScreen.unobserve(videoEl.parentNode);
             }
         };
         // The page keeps too many frames: close this one, but keep the player. A video paused
