@@ -24,6 +24,9 @@ import { execFileSync } from 'child_process';
  *   the fullscreen button of a viewer without one). A small video tile is the exception:
  *   its play button may leave no room for another button.
  * - EMPTIED: a surface of at least 200x200 px never loses all its buttons and text.
+ * - ZOOM: the layout is the same at every browser zoom and display scale: the same items
+ *   are shown, in the same places. Differences under 0.01 px (EPSILON in geometry.js) never
+ *   decide anything. Checked by tests/js/layout/layout-subpixel.test.js, not by this file.
  * - EDGE: left or right aligned text with no button on its side of the row
  *   starts at most 10 px from that edge.
  */

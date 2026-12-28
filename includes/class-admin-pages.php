@@ -2768,7 +2768,7 @@ class JZSA_Admin_Pages {
 						<h3 data-jzsa-anchor="video-default-look"><?php echo 'Sample 60: ' . esc_html__( 'Video - Default Look', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'A video album in slider mode with no style or color settings. This is how videos look out of the box on your site.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" limit="8" corner-radius="16"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" limit="8" order="newest" corner-radius="16"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2786,7 +2786,7 @@ class JZSA_Admin_Pages {
 						<h3 data-jzsa-anchor="video-classic-controls-with-color"><?php echo 'Sample 61: ' . esc_html__( 'Video - Classic Controls with a Color', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'The same sample with controls-style="classic". The color applies to the progress and volume sliders; the buttons stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="classic" limit="8" corner-radius="16" video-controls-color="#FF6B35"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="classic" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2804,7 +2804,7 @@ class JZSA_Admin_Pages {
 						<h3 data-jzsa-anchor="video-outline-controls-with-color"><?php echo 'Sample 62: ' . esc_html__( 'Video - Outline Controls with a Color', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'The same sample with controls-style="outline". The color applies to the progress and volume sliders; the buttons stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="outline" limit="8" corner-radius="16" video-controls-color="#FF6B35"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="outline" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2822,7 +2822,7 @@ class JZSA_Admin_Pages {
 						<h3 data-jzsa-anchor="video-soft-controls-with-color"><?php echo 'Sample 63: ' . esc_html__( 'Video - Soft Controls with a Color', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'The same sample with controls-style="soft". The color applies to the progress and volume sliders; the buttons stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="soft" limit="8" corner-radius="16" video-controls-color="#FF6B35"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="soft" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2840,7 +2840,7 @@ class JZSA_Admin_Pages {
 							<h3 data-jzsa-anchor="video-in-carousel-auto-hide-controls"><?php echo 'Sample 64: ' . esc_html__( 'Video in Carousel (Auto-Hide Controls)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Demonstrates carousel mode with video controls auto-hiding after inactivity.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="carousel" viewer="lightbox" limit="8" corner-radius="16" video-controls-autohide="true"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="carousel" viewer="lightbox" limit="8" order="newest" corner-radius="16" video-controls-autohide="true"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2858,7 +2858,7 @@ class JZSA_Admin_Pages {
 							<h3 data-jzsa-anchor="video-in-gallery-button-only-to-fullscreen"><?php echo 'Sample 65: ' . esc_html__( 'Video in Gallery', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Gallery mode with videos included. Fullscreen opens via the fullscreen button only. Once in fullscreen, click left or right to navigate between items.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="gallery" viewer="fullscreen" limit="6" width="800" gallery-layout="grid" gallery-gap="8" corner-radius="16"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="gallery" viewer="fullscreen" limit="6" order="newest" width="800" gallery-layout="grid" gallery-gap="8" corner-radius="16"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2876,7 +2876,7 @@ class JZSA_Admin_Pages {
 							<h3 data-jzsa-anchor="video-thumbnails-in-gallery"><?php echo 'Sample 66: ' . esc_html__( 'Video Thumbnails in Gallery', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Uses gallery-video-inline="false": videos do not play right in the gallery. Each video shows as a plain thumbnail with its length in the bottom-right corner and opens in the viewer like a photo. Press play there to start it.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="gallery" viewer="lightbox" viewer-trigger="click" limit="6" width="800" gallery-layout="grid" gallery-gap="8" gallery-video-inline="false" corner-radius="16"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="gallery" viewer="lightbox" viewer-trigger="click" limit="6" order="newest" width="800" gallery-layout="grid" gallery-gap="8" gallery-video-inline="false" corner-radius="16"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2892,9 +2892,9 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 							<h3 data-jzsa-anchor="video-autoplay-in-slider-viewer"><?php echo 'Sample 67: ' . esc_html__( 'Video Autoplay in Slider Viewer', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'With viewer-video-autoplay="true", videos start playing by themselves in the viewer: the one it opens on, and each one you browse to. It works the same in slider, carousel and gallery albums. A video already playing on the page always carries on in the viewer from the same moment, and back after closing.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+							<p><?php esc_html_e( 'With viewer-video-autoplay="true", videos start playing by themselves in the viewer: the one it opens on, and each one you browse to. This sample uses start-at="7" to open on a different video. It works the same in slider, carousel and gallery albums. A video already playing on the page always carries on in the viewer from the same moment, and back after closing.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" limit="8" corner-radius="16" viewer-video-autoplay="true"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" limit="8" order="newest" start-at="7" corner-radius="16" viewer-video-autoplay="true"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2912,7 +2912,7 @@ class JZSA_Admin_Pages {
 							<h3 data-jzsa-anchor="photos-only-sample-videos-disabled"><?php echo 'Sample 68: ' . esc_html__( 'Photos-Only Sample (Videos Disabled)', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
 							<p><?php esc_html_e( 'Uses show-videos="false" to filter out videos from the same mixed album.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" viewer="lightbox" limit="6" show-videos="false" width="800" gallery-gap="8" corner-radius="16"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" viewer="lightbox" limit="6" order="newest" show-videos="false" width="800" gallery-gap="8" corner-radius="16"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
