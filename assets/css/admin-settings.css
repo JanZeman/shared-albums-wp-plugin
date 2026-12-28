@@ -1352,7 +1352,7 @@
 .jzsa-guide-video-launch__play::after { content:''; position:absolute; inset:-2px; border:2px solid #fff; border-radius:50%; opacity:0; pointer-events:none; }
 .jzsa-guide-video-launch.is-introducing .jzsa-guide-video-launch__play::after { animation:jzsa-guide-video-pulse 1.65s ease-out 1s 3; }
 @keyframes jzsa-guide-video-pulse { 0% { opacity:.65; transform:scale(1); } 100% { opacity:0; transform:scale(1.5); } }
-.jzsa-guide-video-launch__play svg { width:48%; height:48%; margin-left:3px; }
+.jzsa-guide-video-launch__play svg { width:48%; height:48%; }
 .jzsa-guide-video-launch__label { position:absolute; left:50%; top:68%; transform:translateX(-50%); padding:4px 7px; border-radius:4px; background:rgba(24,26,29,.82); color:#fff; white-space:nowrap; font:700 clamp(11px,3.2cqw,14px)/1.3 'JZSA Lato',Arial,sans-serif; }
 .jzsa-guide-video-launch__privacy { display:block; font-size:max(10px,.75em); font-weight:400; }
 .jzsa-guide-video-launch:hover .jzsa-guide-video-launch__play, .jzsa-guide-video-launch:focus-visible .jzsa-guide-video-launch__play { background:rgba(24,26,29,.95); transform:translate(-50%,-50%) scale(1.08); }
