@@ -354,6 +354,45 @@ test.describe('Google video renditions - playback', () => {
         expect(continuedAt).toBeGreaterThan(3.5);
     });
 
+    for (const how of ['its lightbox', 'its video'] as const) {
+    test(`a video that breaks part way after another album played ${how} still continues @cross-browser`, async ({ page }) => {
+        // A viewer switch stops every video on the page, a start every other one. The
+        // error that a later playback reports is a real one and must reach the recovery.
+        const other = page.locator('#jzsa-e2e-video-lightbox');
+        await gotoFixture(page, FIXTURE_URL);
+        if (how === 'its video') {
+            await play(page);
+        }
+        await other.scrollIntoViewIfNeeded();
+        await expect(other).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+        if (how === 'its lightbox') {
+            await other.hover();
+            await other.locator('.swiper-button-lightbox').click();
+            await expect(other).toHaveClass(/jzsa-lightbox-active/);
+            await page.keyboard.press('Escape');
+            await expect(other).not.toHaveClass(/jzsa-lightbox-active/);
+        } else {
+            await other.locator('.swiper-slide-active .plyr__control--overlaid').click();
+            await expect(other).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+            await expect(page.locator(PLAYER)).toHaveJSProperty('paused', true);
+        }
+        await page.locator(ALBUM).scrollIntoViewIfNeeded();
+        await play(page);
+        const player = page.locator(PLAYER);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(4);
+        const continuedAt = await player.evaluate((video: HTMLVideoElement) => new Promise<number>((resolve) => {
+            const error = Object.getOwnPropertyDescriptor(video, 'error')!;
+            Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 2, message: 'network' }) });
+            video.dispatchEvent(new Event('error'));
+            Object.defineProperty(video, 'error', error);
+            video.addEventListener('playing', () => resolve(video.currentTime), { once: true });
+            setTimeout(() => resolve(-1), 8000);
+        }));
+
+        expect(continuedAt).toBeGreaterThan(3.5);
+    });
+    }
+
     test('a video that stalls after a pause continues from the same moment @cross-browser', async ({ page }) => {
         await gotoFixture(page, FIXTURE_URL);
         await refreshFirstVideoTo(page, 'jzsa-e2e-video-fresh');

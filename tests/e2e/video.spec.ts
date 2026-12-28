@@ -160,7 +160,8 @@ test.describe('Video - deterministic browser behavior', () => {
         const activeIndex = await album.locator('.swiper-slide-active').getAttribute('data-swiper-slide-index');
         expect(activeIndex).not.toBe('0');
         const events = await page.evaluate(() => window.__jzsaVideoEvents.map((event: { type: string }) => event.type));
-        expect(events).toContain('native-pause');
+        // Plyr's stop: a pause and a return to the beginning.
+        expect(events).toContain('stop');
     });
 
     test('entering native fullscreen stops inline video playback first', async ({ page }) => {

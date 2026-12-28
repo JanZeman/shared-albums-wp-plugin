@@ -761,8 +761,6 @@
 		}
 	}
 
-    // Stop and reset all managed videos on the page. Used when switching
-    // between inline and fullscreen so no hidden/orphan playback continues.
     // Press the active slide's play button as a user would: one native click, so the
     // plugin's and Plyr's handlers each run once (a jQuery trigger would also replay
     // the native click, which the plugin reads as "pause").
@@ -873,28 +871,51 @@
         $(element).data('jzsaPlayingVideo', { index: index, time: video.currentTime, at: Date.now() });
     }
 
-    function stopAllManagedVideos() {
-        $('video.jzsa-video-player').each(function() {
-            var videoEl = this;
-            var $video = $(videoEl);
-            var $album = $video.closest('.jzsa-album, .jzsa-gallery-album');
-
-            // Abort any in-flight loading attempt first.
-            if (typeof videoEl._jzsaCancelLoading === 'function') {
-                try { videoEl._jzsaCancelLoading(); } catch (e) { /* ignore */ }
-            }
-
+    // How every video stops: a start still pending ends together with its recovery
+    // (_jzsaCancelLoading), then the video pauses and goes back to the beginning. Only
+    // the visitor's own pause keeps the moment. A viewer switch notes the moment of the
+    // video that plays beforehand and starts it there again (noteAlbumViewerSwitch,
+    // rememberPlayingViewerVideo).
+    function stopVideo(videoEl) {
+        cancelVideoStart(videoEl);
+        try {
             if (videoEl._jzsaPlyr) {
-                videoEl._jzsaSuppressNextError = true;
-                try { videoEl._jzsaPlyr.stop(); } catch (e) { /* ignore */ }
+                videoEl._jzsaPlyr.stop();
             } else {
-                try { videoEl.pause(); } catch (e) { /* ignore */ }
-                try { videoEl.currentTime = 0; } catch (e) { /* ignore */ }
+                videoEl.pause();
             }
+            // Plyr leaves the moment of a video it knows no length of, such as one
+            // paused part way that has lost its frame (_jzsaReleaseFrame).
+            if (videoEl.currentTime) {
+                videoEl.currentTime = 0;
+            }
+        } catch (e) { /* ignore */ }
+        // Plyr reports no pause for a video already paused (as for a drag on its bar).
+        $(videoEl).closest('.jzsa-album, .jzsa-gallery-album').removeClass('jzsa-video-playing').trigger('jzsa:video-stopped');
+    }
 
-            if ($album.length) {
-                $album.removeClass('jzsa-video-playing');
-                $album.trigger('jzsa:video-stopped');
+    function cancelVideoStart(videoEl) {
+        if (typeof videoEl._jzsaCancelLoading === 'function') {
+            try { videoEl._jzsaCancelLoading(); } catch (e) { /* ignore */ }
+        }
+    }
+
+    // The visitor leaves these videos: the whole page on a switch between inline,
+    // lightbox and fullscreen, so no hidden playback goes on; an album on a slide change.
+    function stopVideosIn(scope) {
+        $(scope).find('video.jzsa-video-player').each(function() {
+            stopVideo(this);
+        });
+    }
+
+    // Only one video plays on the page. Every other one that plays or still starts
+    // stops; one that the visitor paused part way keeps its moment.
+    function stopOtherVideos(current) {
+        $('video.jzsa-video-player').not(current).each(function() {
+            if (this.paused) {
+                cancelVideoStart(this);
+            } else {
+                stopVideo(this);
             }
         });
     }
@@ -910,7 +931,7 @@
         var showHintsFn = showHints;
         rememberPlayingViewerVideo(element);
         noteAlbumViewerSwitch(element, !isFullscreen(element) || isLightboxPresentationActive(element));
-        stopAllManagedVideos();
+        stopVideosIn(document);
         // When already in the lightbox, isFullscreen() treats lightbox-active as
         // fullscreen, which would wrongly prevent entering native fullscreen from
         // within the lightbox. Use the native API directly for the check instead.
@@ -1204,7 +1225,7 @@
             closeLightbox(_jzsaLightboxActiveEl);
         }
         noteAlbumViewerSwitch(element, true);
-        stopAllManagedVideos();
+        stopVideosIn(document);
 
         var $el = $(element);
         var backdrop = getLightboxBackdrop();
@@ -1426,7 +1447,7 @@
         }
         rememberPlayingViewerVideo(element);
         noteAlbumViewerSwitch(element, false);
-        stopAllManagedVideos();
+        stopVideosIn(document);
 
         var $el = $(element);
         var backdrop = _jzsaLightboxBackdrop;
@@ -3889,19 +3910,6 @@
                 videoEl._jzsaDisposePlayback = null;
             };
 
-            function pauseAllPageVideos() {
-                document.querySelectorAll('video.jzsa-video-player').forEach(function(v) {
-                    if (v === videoEl) { return; }
-                    // Cancel buffering if still loading
-                    if (v._jzsaCancelLoading) { v._jzsaCancelLoading(); }
-                    // Stop (reset to start) if already playing
-                    if (v._jzsaPlyr && v._jzsaPlyr.playing) {
-                        v._jzsaSuppressNextError = true;
-                        v._jzsaPlyr.stop();
-                    }
-                });
-            }
-
             function showPlaying() {
                 healRunToken++;
                 setPlaybackState(VIDEO_STATE_PLAYING);
@@ -3976,7 +3984,7 @@
                 $playLarge.removeClass('jzsa-plyr-error');
                 forgetPosition();
                 // Stop all other videos immediately on click
-                pauseAllPageVideos();
+                stopOtherVideos(videoEl);
                 setPlaybackState(VIDEO_STATE_STARTING);
                 autoHealAttempts = 0;
                 showLoadingUi();
@@ -3991,7 +3999,9 @@
 
             // However it starts (the big button, the control bar, a click on the video),
             // only one video plays on the page.
-            this._jzsaPlyr.on('play', pauseAllPageVideos);
+            this._jzsaPlyr.on('play', function() {
+                stopOtherVideos(videoEl);
+            });
 
             // timeupdate fires when frames are actively rendering.
             // Wait until currentTime > 0.1s to be sure a real frame has
@@ -6715,7 +6725,7 @@
             // Ensure video playback is stopped consistently on fullscreen exit.
             rememberPlayingViewerVideo(containerElement);
             noteAlbumViewerSwitch(containerElement, false);
-            stopAllManagedVideos();
+            stopVideosIn(document);
 
             // In carousel mode, restore the original multi-slide layout
             // but keep the same logical photo index the user was viewing in
@@ -8011,24 +8021,6 @@
 
         }, true);
 
-
-        // Pause all videos in the gallery except the one in the active slide
-        function pauseAllVideos(exceptSlide) {
-            $container.find('.jzsa-video-player').each(function() {
-                var videoEl = this;
-                if (exceptSlide && $(videoEl).closest('.swiper-slide')[0] === exceptSlide) {
-                    return;
-                }
-                // Also one that is still starting: a failed video counts as paused.
-                if (videoEl._jzsaCancelLoading) {
-                    videoEl._jzsaCancelLoading();
-                }
-                if (!videoEl.paused) {
-                    videoEl.pause();
-                }
-            });
-        }
-
         // When a video starts playing, pause slider autoplay (no inactivity timer -
         // autoplay stays paused for the entire duration of playback)
         // Use capture phase because media events don't bubble
@@ -8092,18 +8084,8 @@
                 return;
             }
             activeSlide = swiper.slides[swiper.activeIndex];
-            pauseAllVideos(null);
+            stopVideosIn($container);
             videoAutoplayPaused = false;
-
-            // Pause and reset all video slides
-            $container.find('.jzsa-slide-video').each(function() {
-                var $video = $(this).find('.jzsa-video-player');
-                var videoEl = $video[0];
-                if (videoEl && videoEl.src) {
-                    videoEl.pause();
-                    videoEl.currentTime = 0;
-                }
-            });
         });
 
         // viewer-video-autoplay: a video reached by browsing in the viewer starts too.
