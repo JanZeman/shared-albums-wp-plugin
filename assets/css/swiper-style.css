@@ -3279,7 +3279,8 @@ html.jzsa-lightbox-open body {
     z-index: 15;
 }
 
-/* Play-large button: dark see-through circle with the triangle in the video color.
+/* Play-large button: dark see-through circle with a white triangle.
+   The video color applies to the Plyr control bar only.
    Force full opacity so Plyr's default semi-transparent bg doesn't leak the
    native play triangle through. Instant hide (no transition) so it
    disappears in sync with the duration label. */
@@ -3294,7 +3295,7 @@ html.jzsa-lightbox-open body {
 
 .jzsa-video-wrapper .plyr__control--overlaid svg {
     transform: scale(0.8);
-    color: var(--jzsa-video-controls-color, #fff);
+    color: #fff;
 }
 
 /* Duration badge on the video wrapper - independent of the player so it

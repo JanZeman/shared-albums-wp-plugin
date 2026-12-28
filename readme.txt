@@ -172,7 +172,7 @@ Contact: support@janzeman.com
 = 3.1.0 =
 * New: `video-quality` for Google Photos videos. "auto" (default) tries 720p first and can switch to 1080p while playing when the connection and player size allow it. "720p" and "1080p" prefer the selected rendition without an adaptive upgrade, but may fall back to another rendition on failure; "original" uses the uploaded file.
 * New: Choose from four control styles - Classic, Soft, Circular, and Outline. Set a site-wide default in Settings or override it per gallery with `controls-style`. New installations start with Outline; existing installations keep Classic unless changed.
-* Changed: Video controls are no longer blue by default. In every style the play button and control bar follow controls-color (white unless changed); set video-controls-color="#00b2ff" to keep the old blue.
+* Changed: Video controls are no longer blue by default. In every style the control bar follows controls-color (white unless changed) and the big play button stays white; set video-controls-color="#00b2ff" for a blue control bar.
 * Changed: Controls and photo information no longer overlap. When space is short they move, get smaller, or long text ends with "..."; on very small photos or tiles some are hidden, and administrators see a notice. Photo information now uses the free space beside the buttons (for example the title in the row of the top buttons), also with Classic controls, so existing galleries may look slightly different.
 * Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
 * Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
