@@ -258,16 +258,19 @@ describe('discarding video players', () => {
 
 describe('frames kept for watched videos', () => {
     /** A page video whose frame holds this real video. */
+    let list;
     function watched(name, real) {
         const video = { name, released: 0, _jzsaRealVideo: () => (video.released ? null : real) };
-        video._jzsaReleaseFrame = () => { video.released++; };
+        // As _jzsaReleaseFrame does through _jzsaCloseFrame: the frame goes, and so does its entry.
+        video._jzsaReleaseFrame = () => { video.released++; list.splice(list.indexOf(video), 1); };
         return video;
     }
     const idle = (extra = {}) => ({ paused: true, networkState: 1, NETWORK_LOADING: 2, duration: 14,
         buffered: { length: 1, start: () => 0, end: () => 14 }, ...extra });
 
     function load() {
-        return loadHelpers(['keepWatchedFrame', 'isStillLoading'], {}, ['WATCHED_FRAMES_KEPT', 'watchedFrames']);
+        list = [];
+        return loadHelpers(['keepWatchedFrame', 'isStillLoading'], { watchedFrames: list }, ['WATCHED_FRAMES_KEPT']);
     }
 
     test('keeps the one playing and the one before; an older one gives up its frame', () => {
@@ -300,5 +303,17 @@ describe('frames kept for watched videos', () => {
         expect(isStillLoading(idle({ networkState: 2 }))).toBe(false);
         expect(isStillLoading(idle({ networkState: 2, duration: NaN, buffered: { length: 0 } }))).toBe(true);
         expect(isStillLoading(idle({ networkState: 1, buffered: { length: 0 } }))).toBe(false);
+    });
+
+    test('closes a frame the browser emptied once it is too old, and keeps one that is only the one before', () => {
+        const { keepWatchedFrame } = load();
+        const emptied = { name: 'emptied', released: 0, _jzsaRealVideo: () => null };
+        emptied._jzsaReleaseFrame = () => { emptied.released++; list.splice(list.indexOf(emptied), 1); };
+        keepWatchedFrame(emptied);
+        keepWatchedFrame(watched('b', idle()));
+        expect(emptied.released).toBe(0);
+        keepWatchedFrame(watched('c', idle()));
+        expect(emptied.released).toBe(1);
+        expect(list.map((video) => video.name)).toEqual(['c', 'b']);
     });
 });

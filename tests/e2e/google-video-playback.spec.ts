@@ -653,6 +653,14 @@ test.describe('Google video renditions - playback', () => {
             .map((frame) => `${frame.closest('.jzsa-album')!.id} ${frame.closest('.swiper-slide')!.querySelector('video.jzsa-video-player')!.getAttribute('src')!.replace(/.*jzsa-e2e-video-(\w+).*/, '$1')}`)
             .sort());
         const allFrames = (page: Page) => page.locator('.jzsa-video-frame').count();
+        /** Every video frame on the page except one that only loaded a video ahead and never played it. */
+        const keptFrames = (page: Page) => page.evaluate(() => Array.from(document.querySelectorAll<HTMLIFrameElement>('.jzsa-video-frame'))
+            .filter((frame) => {
+                const owner = frame.closest('.swiper-slide')!.querySelector('video.jzsa-video-player') as any;
+                const real = owner && owner._jzsaRealVideo && owner._jzsaRealVideo();
+                // Loaded ahead and never played (the browser may have emptied it since, by a move).
+                return !(owner && owner._jzsaPrefetched && (!real || real.played.length === 0));
+            }).length);
 
         async function startIn(page: Page, album: string): Promise<void> {
             await page.locator(album).scrollIntoViewIfNeeded();
@@ -678,6 +686,7 @@ test.describe('Google video renditions - playback', () => {
                 seen.splice(seen.indexOf(name) >= 0 ? seen.indexOf(name) : seen.length, seen.indexOf(name) >= 0 ? 1 : 0);
                 seen.unshift(name);
                 expect(await watchedFrames(page)).toEqual(seen.slice(0, 2).sort());
+                expect(await keptFrames(page)).toBe(2 - (seen.length === 1 ? 1 : 0));
                 // Plus at most one video loaded ahead.
                 expect(await allFrames(page)).toBeLessThanOrEqual(3);
             }
@@ -745,6 +754,169 @@ test.describe('Google video renditions - playback', () => {
             await startIn(page, OTHER);
             expect(await watchedFrames(page)).toEqual([`${OTHER.slice(1)} one`]);
             await expect(big(page, ALBUM)).toBeVisible();
+        });
+
+        test('resumed from the control bar, it closes the video before once that one has stopped and still downloads @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+            await expect(playerIn(page, ALBUM)).toHaveJSProperty('paused', true);
+            await startIn(page, OTHER);
+            await page.locator(`${OTHER} .swiper-slide-active .jzsa-video-frame`).evaluate((frame: HTMLIFrameElement) => {
+                const video = frame.contentDocument!.querySelector('video')!;
+                Object.defineProperty(video, 'networkState', { get: () => 2 });
+                Object.defineProperty(video, 'buffered', { get: () => ({ length: 1, start: () => 0, end: () => 3 }) });
+            });
+            // Another way to start than the big button: the other video is still playing at play().
+            await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+            await expect.poll(() => playerIn(page, OTHER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+            await expect(page.locator(`${OTHER} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
+            expect(await keptFrames(page)).toBe(1);
+        });
+
+        test('a frame the browser emptied counts, and goes once it is too old @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            // What a move within the page does to a frame: a new, empty document (the player starts over).
+            await page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`).evaluate((frame: HTMLIFrameElement) => new Promise<void>((resolve) => {
+                frame.addEventListener('load', () => resolve(), { once: true });
+                frame.src = 'about:blank';
+            }));
+            await startIn(page, OTHER);
+            await slideTo(page, OTHER, 'two');
+            await startIn(page, OTHER);
+            expect(await keptFrames(page)).toBe(2);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
+        });
+
+        test('quick clicks on three videos leave one playing and two frames @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            for (const album of [ALBUM, OTHER]) {
+                await page.locator(album).scrollIntoViewIfNeeded();
+                await expect(page.locator(album)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+            }
+            // Each click comes before the video before it has started.
+            await big(page, ALBUM).click();
+            await big(page, OTHER).click();
+            await slideTo(page, ALBUM, 'two');
+            await big(page, ALBUM).click();
+            await expect.poll(() => timeIn(page, ALBUM), { timeout: 10_000 }).toBeGreaterThan(0.3);
+            await page.waitForTimeout(500);
+            expect(await page.evaluate(() => Array.from(document.querySelectorAll<HTMLVideoElement>('video.jzsa-video-player'))
+                .filter((video) => !video.paused).length)).toBe(1);
+            expect(await keptFrames(page)).toBeLessThanOrEqual(2);
+
+            // The same video again and again, and pause and play in quick turns.
+            for (let i = 0; i < 5; i++) {
+                await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+            }
+            await expect(playerIn(page, ALBUM)).toHaveJSProperty('paused', true);
+            await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+            await expect.poll(() => playerIn(page, ALBUM).evaluate((video: HTMLVideoElement) => video.paused)).toBe(false);
+            expect(await keptFrames(page)).toBeLessThanOrEqual(2);
+        });
+
+        test('a video that fails to play keeps the one watched before @cross-browser', async ({ page }) => {
+            for (const rendition of ['m22', 'm37', 'm18', 'dv']) google.missing.add(`jzsa-e2e-video-two=${rendition}`);
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            await startIn(page, OTHER);
+            await slideTo(page, OTHER, 'two');
+            await page.locator(OTHER).scrollIntoViewIfNeeded();
+            await big(page, OTHER).click();
+            await expect(big(page, OTHER)).toHaveClass(/jzsa-plyr-error/, { timeout: 40_000 });
+            expect(await keptFrames(page)).toBeLessThanOrEqual(2);
+            // The one watched before is still there and comes back at once.
+            await slideTo(page, OTHER, 'one');
+            await expect(page.locator(`${OTHER} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(1);
+            await startIn(page, OTHER);
+        });
+
+        test('a gallery that redraws its markup gives up its frames @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, OTHER);
+            await startIn(page, ALBUM);
+            // As the admin preview and page builders do.
+            await page.locator(OTHER).evaluate((album) => { album.outerHTML = '<div id="jzsa-e2e-redrawn"></div>'; });
+            await page.waitForTimeout(1300);
+            await slideTo(page, ALBUM, 'two');
+            await startIn(page, ALBUM);
+            expect(await watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${ALBUM.slice(1)} two`].sort());
+            expect(await keptFrames(page)).toBe(2);
+        });
+
+        test('a video playing into the lightbox and back plays on in its own frame @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            await startIn(page, OTHER);
+            const frame = (await page.locator(`${OTHER} .swiper-slide-active .jzsa-video-frame`).elementHandle())!;
+            const album = page.locator(OTHER);
+            await album.hover();
+            await album.locator('.swiper-button-lightbox').click();
+            await expect(album).toHaveClass(/jzsa-lightbox-active/);
+            await page.waitForTimeout(800);
+            let time = await timeIn(page, OTHER);
+            await expect.poll(() => timeIn(page, OTHER), { timeout: 10_000 }).toBeGreaterThan(time + 0.5);
+            await page.keyboard.press('Escape');
+            await expect(album).not.toHaveClass(/jzsa-lightbox-active/);
+            await page.waitForTimeout(800);
+            time = await timeIn(page, OTHER);
+            await expect.poll(() => timeIn(page, OTHER), { timeout: 10_000 }).toBeGreaterThan(time + 0.5);
+            expect(await keptFrames(page)).toBe(2);
+            expect(await frame.evaluate((element) => element.isConnected)).toBe(true);
+        });
+
+        test('a video playing into fullscreen and back plays on in its own frame', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, OTHER);
+            await startIn(page, ALBUM);
+            const frame = (await page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`).elementHandle())!;
+            await page.locator(ALBUM).hover();
+            await page.locator(`${ALBUM} .swiper-button-fullscreen`).click();
+            await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+            await page.waitForTimeout(800);
+            let time = await timeIn(page, ALBUM);
+            await expect.poll(() => timeIn(page, ALBUM), { timeout: 10_000 }).toBeGreaterThan(time + 0.5);
+            await page.evaluate(() => document.exitFullscreen()); // What Escape does.
+            await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+            await page.waitForTimeout(800);
+            time = await timeIn(page, ALBUM);
+            await expect.poll(() => timeIn(page, ALBUM), { timeout: 10_000 }).toBeGreaterThan(time + 0.5);
+            expect(await keptFrames(page)).toBe(2);
+            expect(await frame.evaluate((element) => element.isConnected)).toBe(true);
+        });
+
+        test('without its frame, a paused video still goes back to the start when the visitor moves on @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+            await expect(playerIn(page, ALBUM)).toHaveJSProperty('paused', true);
+            await startIn(page, OTHER);
+            await slideTo(page, OTHER, 'two');
+            await startIn(page, OTHER);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
+            expect(await timeIn(page, ALBUM)).toBeGreaterThan(0.3);
+
+            await page.locator(`${ALBUM} > .swiper-button-next`).click();
+            await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+            await expect(playerIn(page, ALBUM)).toHaveAttribute('src', /video-one/);
+            expect(await timeIn(page, ALBUM)).toBe(0);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).not.toHaveClass(/jzsa-video-paused/);
+            await expect(big(page, ALBUM)).toBeVisible();
+        });
+
+        test('an ended video without its frame plays again from the start @cross-browser', async ({ page }) => {
+            await gotoFixture(page, FIXTURE_URL);
+            await startIn(page, ALBUM);
+            await playerIn(page, ALBUM).evaluate((video: HTMLVideoElement) => { video.currentTime = video.duration - 0.5; });
+            // At its end the player goes back to its start button.
+            await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+            await startIn(page, OTHER);
+            await slideTo(page, OTHER, 'two');
+            await startIn(page, OTHER);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
+            await startIn(page, ALBUM);
+            expect(await timeIn(page, ALBUM)).toBeLessThan(4);
         });
 
         test('a video without its frame never hears from its old one @cross-browser', async ({ page }) => {

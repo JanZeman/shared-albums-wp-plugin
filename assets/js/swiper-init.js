@@ -2103,7 +2103,8 @@
     // (for a quick return), most recent first. Older frames are closed, and so is the one
     // before whenever it still downloads while another video starts, which some browsers
     // (Firefox) do for a paused video. A video that only loaded ahead (prefetchNextVideo)
-    // has a frame of its own that is not counted here.
+    // has a frame of its own that is not counted here. Checked on play() and again once the
+    // video has started ('play'), when the player has stopped the others.
     var WATCHED_FRAMES_KEPT = 2;
     var watchedFrames = [];
 
@@ -2115,9 +2116,8 @@
         watchedFrames.unshift(videoEl);
         watchedFrames.slice(1).forEach(function(other, i) {
             var real = other._jzsaRealVideo();
-            // Never the one playing: only a second video playing at once (pauseAllPageVideos
-            // stops the others) could be that.
-            if (real && real.paused && (i + 1 >= WATCHED_FRAMES_KEPT || isStillLoading(real))) {
+            // Never one that plays. No real video: the browser emptied the frame (moved).
+            if ((!real || real.paused) && (i + 1 >= WATCHED_FRAMES_KEPT || (real && isStillLoading(real)))) {
                 other._jzsaReleaseFrame();
             }
         });
@@ -2187,6 +2187,9 @@
                 video.addEventListener(type, function() {
                     if (video === real) {
                         videoEl.dispatchEvent(new Event(type));
+                        if (type === 'play') {
+                            keepWatchedFrame(videoEl);
+                        }
                     }
                 });
             });
@@ -2209,8 +2212,9 @@
                 set: own.set && function(value) {
                     if (real) {
                         real[name] = value;
-                    } else if (name === 'currentTime') {
+                    } else if (name === 'currentTime' && value !== startAt) {
                         startAt = value; // Rewound (Plyr.stop) or moved while it has no frame.
+                        videoEl.dispatchEvent(new Event('seeked'));
                     }
                     if (!real || MEDIA_SETTINGS.indexOf(name) >= 0) {
                         own.set.call(videoEl, value); // A setting also counts for the next real video.
