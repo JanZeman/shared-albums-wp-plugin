@@ -66,6 +66,16 @@ class LegacyViewerCompatibilityTest extends TestCase {
 			$config['limit'] = 300;
 		}
 
+		// 3.1.0 intentionally draws the video controls in controls-color instead of
+		// Plyr's blue. The fingerprints were taken before that.
+		foreach ( array( 'video-controls-color', 'fullscreen-video-controls-color', 'lightbox-video-controls-color' ) as $key ) {
+			$set = array_key_exists( $key, $atts ) || ( 'video-controls-color' !== $key && array_key_exists( 'video-controls-color', $atts ) );
+			if ( ! $set && isset( $config[ $key ] ) ) {
+				$this->assertSame( $config['controls-color'], $config[ $key ], $case_name . ' ' . $key . ' should follow controls-color' );
+				$config[ $key ] = '#00b2ff';
+			}
+		}
+
 		$legacy_projection = array();
 		foreach ( $legacy_keys as $key ) {
 			$this->assertArrayHasKey( $key, $config, $case_name . ' lost legacy key ' . $key );

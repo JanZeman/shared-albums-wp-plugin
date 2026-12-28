@@ -632,7 +632,7 @@ class JZSA_Shortcode_Tools {
 			array( 'fullscreen-source-height', 'lightbox-source-height', '1440' ),
 			array( 'fullscreen-image-fit', 'lightbox-image-fit', 'contain' ),
 			array( 'fullscreen-controls-color', 'lightbox-controls-color', self::first_attribute_value( $attributes, array( 'controls-color' ), '#ffffff' ) ),
-			array( 'fullscreen-video-controls-color', 'lightbox-video-controls-color', self::first_attribute_value( $attributes, array( 'video-controls-color' ), '#00b2ff' ) ),
+			array( 'fullscreen-video-controls-color', 'lightbox-video-controls-color', self::first_attribute_value( $attributes, array( 'video-controls-color', 'controls-color' ), '#ffffff' ) ),
 			array( 'fullscreen-video-controls-autohide', 'lightbox-video-controls-autohide', self::first_attribute_value( $attributes, array( 'video-controls-autohide' ), 'false' ) ),
 			array( 'fullscreen-show-navigation', 'lightbox-show-navigation', self::first_attribute_value( $attributes, array( 'show-navigation' ), 'true' ) ),
 			array( 'fullscreen-show-link-button', 'lightbox-show-link-button', self::first_attribute_value( $attributes, array( 'show-link-button' ), 'false' ) ),

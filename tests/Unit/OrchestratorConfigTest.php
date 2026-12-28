@@ -247,7 +247,7 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertFalse( $from_fullscreen['lightbox-show-link-button'] );
         $this->assertFalse( $from_fullscreen['lightbox-show-download-button'] );
         $this->assertSame( '#ffffff', $from_fullscreen['lightbox-controls-color'] );
-        $this->assertSame( '#00b2ff', $from_fullscreen['lightbox-video-controls-color'] );
+        $this->assertSame( '#ffffff', $from_fullscreen['lightbox-video-controls-color'] );
         $this->assertFalse( $from_fullscreen['lightbox-video-controls-autohide'] );
 
         $from_lightbox = $this->config(
@@ -264,12 +264,8 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertSame( '#ffffff', $from_lightbox['fullscreen-controls-color'] );
     }
 
-    public function test_video_controls_color_defaults_to_blue_only_for_classic(): void {
-        $classic = $this->config( array( 'controls-style' => 'classic' ) );
-        $this->assertSame( '#00b2ff', $classic['video-controls-color'] );
-        $this->assertSame( '#00b2ff', $classic['lightbox-video-controls-color'] );
-
-        foreach ( array( 'soft', 'circular', 'outline' ) as $style ) {
+    public function test_video_controls_color_defaults_to_controls_color(): void {
+        foreach ( array( 'classic', 'soft', 'circular', 'outline' ) as $style ) {
             $neutral = $this->config( array( 'controls-style' => $style ) );
             $this->assertSame( '#ffffff', $neutral['video-controls-color'], $style );
             $this->assertSame( '#ffffff', $neutral['fullscreen-video-controls-color'], $style );

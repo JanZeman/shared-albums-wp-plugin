@@ -508,7 +508,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<td><code>video-controls-color</code></td>
 									<td><?php esc_html_e( 'Accent color for video play button and control bar in inline mode. Any valid CSS hex color (e.g. "#00b2ff", "#FF69B4"). Use viewer-video-controls-color for Lightbox and Fullscreen, then use mode-specific overrides only when one viewer mode needs a different color.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 								<td><code>#RRGGBB</code>, <code>rgb()</code>, <code>rgba()</code>, <code>hsl()</code>, <code>hsla()</code>, <code>transparent</code></td>
-								<td><?php esc_html_e( '#00b2ff with Classic controls, otherwise controls-color', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+								<td><?php esc_html_e( 'controls-color', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 							</tr>
 						</tbody>
 					</table>
