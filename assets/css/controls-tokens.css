@@ -32,7 +32,6 @@
   --jzsa-new-control-disabled-opacity: .40;
   --jzsa-new-control-transition: 160ms ease;
   --jzsa-new-control-color: var(--jzsa-controls-color, #fff);
-  --jzsa-new-control-video-accent: var(--jzsa-video-controls-color, var(--jzsa-new-control-color));
 }
 [data-jzsa-controls-style="circular"] {
   --jzsa-new-control-surface: rgba(24,26,29,.57);
@@ -47,4 +46,5 @@
   --jzsa-new-control-radius: 8px;
   --jzsa-new-control-video-surface: transparent;
   --jzsa-new-control-video-border: rgba(255,255,255,.50);
+  --jzsa-new-control-video-radius: 10px;
 }
