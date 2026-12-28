@@ -1033,7 +1033,9 @@ class JZSA_Shared_Albums {
 		if ( ! in_array( $controls_style, array( 'classic', 'soft', 'circular', 'outline' ), true ) ) {
 			$controls_style = jzsa_get_default_controls_style();
 		}
-		$video_controls_color = $this->parse_color( $atts, 'video-controls-color', '#00b2ff' );
+		// Classic keeps Plyr's blue; the other styles draw the video controls like the
+		// album's own buttons (controls-color) unless a color is set.
+		$video_controls_color = $this->parse_color( $atts, 'video-controls-color', 'classic' === $controls_style ? '#00b2ff' : $controls_color );
 		$video_controls_autohide = $this->parse_bool( $atts, 'video-controls-autohide', false );
 		$info_font_size       = $this->parse_info_font_size( $atts, 'info-font-size', 12 );
 		$info_font_family     = $this->parse_info_font_family( $atts, 'info-font-family', '' );

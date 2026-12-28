@@ -264,6 +264,25 @@ class OrchestratorConfigTest extends TestCase {
         $this->assertSame( '#ffffff', $from_lightbox['fullscreen-controls-color'] );
     }
 
+    public function test_video_controls_color_defaults_to_blue_only_for_classic(): void {
+        $classic = $this->config( array( 'controls-style' => 'classic' ) );
+        $this->assertSame( '#00b2ff', $classic['video-controls-color'] );
+        $this->assertSame( '#00b2ff', $classic['lightbox-video-controls-color'] );
+
+        foreach ( array( 'soft', 'circular', 'outline' ) as $style ) {
+            $neutral = $this->config( array( 'controls-style' => $style ) );
+            $this->assertSame( '#ffffff', $neutral['video-controls-color'], $style );
+            $this->assertSame( '#ffffff', $neutral['fullscreen-video-controls-color'], $style );
+            $this->assertSame( '#ffffff', $neutral['lightbox-video-controls-color'], $style );
+        }
+
+        $dark = $this->config( array( 'controls-style' => 'outline', 'controls-color' => '#222222' ) );
+        $this->assertSame( '#222222', $dark['video-controls-color'] );
+
+        $chosen = $this->config( array( 'controls-style' => 'outline', 'video-controls-color' => '#ff6b35' ) );
+        $this->assertSame( '#ff6b35', $chosen['video-controls-color'] );
+    }
+
     public function test_paired_values_keep_primary_when_both_are_set(): void {
         $config = $this->config(
             array(

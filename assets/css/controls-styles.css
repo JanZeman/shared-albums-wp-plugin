@@ -437,10 +437,11 @@
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause .jzsa-countdown-ring circle:first-child { opacity: var(--jzsa-new-control-ring-track-opacity); }
 
 /* Existing Plyr actions only; no vendor source or playback logic is changed. */
-[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__control--overlaid {
-	border: 1px solid rgba(255,255,255,.75);
+/* The big play button looks like the album's own buttons; its triangle takes the video color. */
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-video-wrapper .plyr__control--overlaid {
+	border: 1px solid var(--jzsa-new-control-border);
 	border-radius: 50%;
-	background: var(--jzsa-new-control-video-accent);
+	background: var(--jzsa-new-control-surface) !important;
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__control--overlaid svg { display: none; }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__control--overlaid:before {
@@ -452,13 +453,16 @@
 	-webkit-mask: url('../images/controls/play.svg') center / contain no-repeat;
 	mask: url('../images/controls/play.svg') center / contain no-repeat;
 }
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-video-wrapper .plyr__control--overlaid:before {
+	background: var(--jzsa-new-control-video-accent);
+}
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control:not(.plyr__control--overlaid) {
-	border: 1px solid var(--jzsa-new-control-video-border);
+	border: 1px solid var(--jzsa-new-control-border);
 	border-radius: var(--jzsa-new-control-video-radius);
-	background-color: var(--jzsa-new-control-video-surface);
+	background-color: var(--jzsa-new-control-surface);
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control:not(.plyr__control--overlaid):hover {
-	background-color: var(--jzsa-new-control-video-hover);
+	background-color: var(--jzsa-new-control-hover);
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="play"] svg,
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control[data-plyr="pause"] svg,
