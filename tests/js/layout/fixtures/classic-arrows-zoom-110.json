@@ -1,0 +1,127 @@
+{
+  "stage": {
+    "x": 227.7982940673828,
+    "y": 989.7584838867188,
+    "width": 360,
+    "height": 239.99998474121094
+  },
+  "obstacles": [],
+  "items": [
+    {
+      "id": "action-0",
+      "kind": "control",
+      "priority": 90,
+      "role": "arrow",
+      "bottomRow": false,
+      "pinned": false,
+      "anchor": "left",
+      "preferredX": 227.7982940673828,
+      "y": 1087.7698974609375,
+      "order": 2.5,
+      "minWidth": 43.99147415161133,
+      "wrap": false,
+      "allowVerticalShift": true,
+      "measurement": {
+        "state": "known",
+        "width": 43.99147415161133,
+        "height": 43.99147415161133
+      },
+      "lockX": true,
+      "group": "arrows"
+    },
+    {
+      "id": "action-1",
+      "kind": "control",
+      "priority": 90,
+      "role": "arrow",
+      "bottomRow": false,
+      "pinned": false,
+      "anchor": "left",
+      "preferredX": 543.8068237304688,
+      "y": 1087.7698974609375,
+      "order": 2.501,
+      "minWidth": 43.99147415161133,
+      "wrap": false,
+      "allowVerticalShift": true,
+      "measurement": {
+        "state": "known",
+        "width": 43.99147415161133,
+        "height": 43.99147415161133
+      },
+      "lockX": true,
+      "group": "arrows"
+    },
+    {
+      "id": "action-2",
+      "kind": "control",
+      "priority": 100,
+      "role": "button",
+      "bottomRow": false,
+      "pinned": false,
+      "anchor": "left",
+      "preferredX": 546.8025608062744,
+      "y": 989.7584838867188,
+      "order": 2,
+      "minWidth": 38,
+      "wrap": false,
+      "allowVerticalShift": true,
+      "measurement": {
+        "state": "known",
+        "width": 38,
+        "height": 43.99147415161133
+      },
+      "fixed": true
+    },
+    {
+      "id": "info.pagination",
+      "kind": "info",
+      "priority": 20,
+      "anchor": "center",
+      "y": 1194.786865234375,
+      "order": 3,
+      "minWidth": 46,
+      "wrap": false,
+      "ellipsisFirst": true,
+      "ellipsisHeight": 25.980112075805664,
+      "allowVerticalShift": true,
+      "measurement": {
+        "state": "known",
+        "width": 47.35795211791992,
+        "height": 25.980112075805664
+      },
+      "ellipsisWidth": 47.35795211791992,
+      "shiftUp": true,
+      "edgeInset": 4,
+      "flexCenter": true
+    },
+    {
+      "id": "info.top.primary",
+      "kind": "info",
+      "priority": 60,
+      "anchor": "center",
+      "y": 998.7499389648438,
+      "order": 4,
+      "minWidth": 46,
+      "wrap": false,
+      "ellipsisFirst": true,
+      "ellipsisHeight": 25.980112075805664,
+      "allowVerticalShift": true,
+      "measurement": {
+        "state": "known",
+        "width": 102.13067626953125,
+        "height": 25.980112075805664
+      },
+      "ellipsisWidth": 102.13067626953125,
+      "alternativeY": [],
+      "rowBand": {
+        "y": 998.7570709625244,
+        "height": 25.994299999999953
+      },
+      "edgeInset": 4,
+      "flexCenter": true
+    }
+  ],
+  "gap": 6,
+  "controlsStyle": "classic",
+  "degradationSteps": []
+}

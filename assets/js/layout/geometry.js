@@ -10,6 +10,14 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
+    /**
+     * The layout must be the same at every browser zoom and display scale. There
+     * the browser reports fractional boxes, so an element sitting exactly on an
+     * edge can stick out, or touch its neighbour, by a few millionths or a few
+     * hundredths of a pixel. Differences this small never decide anything.
+     */
+    var EPSILON = 0.01;
+
     function validNumber(value) {
         return typeof value === 'number' && Number.isFinite(value);
     }
@@ -25,8 +33,8 @@
             throw new TypeError('Expected finite rectangles with nonnegative dimensions.');
         }
         return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
-            a.x < b.x + b.width && b.x < a.x + a.width &&
-            a.y < b.y + b.height && b.y < a.y + a.height;
+            a.x < b.x + b.width - EPSILON && b.x < a.x + a.width - EPSILON &&
+            a.y < b.y + b.height - EPSILON && b.y < a.y + a.height - EPSILON;
     }
 
     /** The usable portion shared by two rectangles, including an empty result. */
@@ -52,7 +60,7 @@
         var end = bounds.x + bounds.width;
         var cuts = obstacles.filter(function (rect) {
             return rect.width > 0 && rect.height > 0 &&
-                rect.y - gap < band.y + band.height && rect.y + rect.height + gap > band.y;
+                rect.y - gap < band.y + band.height - EPSILON && rect.y + rect.height + gap > band.y + EPSILON;
         }).map(function (rect) {
             return { start: Math.max(start, rect.x - gap), end: Math.min(end, rect.x + rect.width + gap) };
         }).filter(function (cut) { return cut.start < cut.end; });
@@ -67,5 +75,5 @@
         return result;
     }
 
-    return Object.freeze({ validRect: validRect, intersects: intersects, intersection: intersection, freeIntervals: freeIntervals });
+    return Object.freeze({ EPSILON: EPSILON, validRect: validRect, intersects: intersects, intersection: intersection, freeIntervals: freeIntervals });
 }));

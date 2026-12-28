@@ -8,6 +8,8 @@
     'use strict';
     var documents = new WeakMap();
     var degradedSurfaces = new WeakMap();
+    // The same rounding tolerance as in geometry.js: browser zoom never changes the layout.
+    var EPSILON = 0.01;
     var CONTROL_SELECTOR = ':scope > .swiper-button-prev, :scope > .swiper-button-next, ' +
         ':scope > .swiper-button-fullscreen, :scope > .swiper-button-lightbox, :scope > .swiper-button-external-link, ' +
         ':scope > .swiper-button-download, :scope > .swiper-button-play-pause, ' +
@@ -464,11 +466,11 @@
             // leaves room for the controls on that side. Wrapped text keeps its
             // authored lines; single-line text is ellipsized at that width.
             var cornerMaxWidth = null;
-            if (align !== 'center' && naturalWidth > r.width && r.width > 0) {
+            if (align !== 'center' && naturalWidth > r.width + EPSILON && r.width > 0) {
                 if (style.whiteSpace === 'nowrap') {
                     // Single-line corner text may use the whole free rest of its
                     // row, like centered text; only the free space limits it.
-                } else if (r.height <= stage.height) {
+                } else if (r.height <= stage.height + EPSILON) {
                     naturalWidth = r.width;
                     measurement = { state: 'known', width: r.width, height: r.height, measuredAtWidth: r.width };
                 }
@@ -489,7 +491,7 @@
                 if (previousTop) item.after = previousTop;
                 previousTop = item.id;
                 item.alternativeY = obstacles.map(function (obstacle) { return obstacle.y + obstacle.height + 6; })
-                    .filter(function (y) { return y > r.y && y + r.height <= stage.y + stage.height; })
+                    .filter(function (y) { return y > r.y + EPSILON && y + r.height <= stage.y + stage.height + EPSILON; })
                     .sort(function (a, b) { return a - b; }).slice(0, 8);
             } else {
                 // Bottom text may move up above an obstacle, such as the control bar of a playing video.
@@ -592,7 +594,7 @@
         actionItems.forEach(function (item) {
             var height = item.measurement.height;
             var out = Math.max(input.stage.y - item.y, item.y + height - input.stage.y - input.stage.height);
-            if (item.role === 'arrow' || !(out > 0) || height > input.stage.height) return;
+            if (item.role === 'arrow' || !(out > EPSILON) || height > input.stage.height + EPSILON) return;
             if (controlsStyle === 'classic' && out <= height / 4) {
                 item.y += out;
                 item.measurement = { state: 'known', width: item.measurement.width, height: height - 2 * out };
@@ -659,7 +661,7 @@
             var rowBottom = Math.max(item.rowBand ? item.rowBand.y + item.rowBand.height : 0, item.y + item.measurement.height);
             var sideButton = actionItems.some(function (action) {
                 return action.role !== 'arrow' && action.anchor === item.anchor &&
-                    action.y < rowBottom && action.y + action.measurement.height > rowTop;
+                    action.y < rowBottom - EPSILON && action.y + action.measurement.height > rowTop + EPSILON;
             });
             if (sideButton) return;
             if (item.anchor === 'left' && Number.isFinite(item.preferredX)) {
@@ -1153,8 +1155,8 @@
         var collides = Array.prototype.some.call(host.querySelectorAll(SLIDER_ACTION_SELECTOR), function (control) {
             if (!measurable(control)) return false;
             var other = rect(control);
-            return bar.x < other.x + other.width && other.x < bar.x + bar.width &&
-                bar.y < other.y + other.height && other.y < bar.y + bar.height;
+            return bar.x < other.x + other.width - EPSILON && other.x < bar.x + bar.width - EPSILON &&
+                bar.y < other.y + other.height - EPSILON && other.y < bar.y + bar.height - EPSILON;
         });
         if (!collides) return null;
         var value = progress.style.getPropertyValue('visibility');
@@ -1400,8 +1402,8 @@
                 var r = rect(tile);
                 var near = { x: r.x - 6, y: r.y - 6, width: r.width + 12, height: r.height + 12 };
                 var hit = shared.some(function (obstacle) {
-                    return near.x < obstacle.x + obstacle.width && obstacle.x < near.x + near.width &&
-                        near.y < obstacle.y + obstacle.height && obstacle.y < near.y + near.height;
+                    return near.x < obstacle.x + obstacle.width - EPSILON && obstacle.x < near.x + near.width - EPSILON &&
+                        near.y < obstacle.y + obstacle.height - EPSILON && obstacle.y < near.y + near.height - EPSILON;
                 });
                 if (hit || obstructedTiles.has(tile)) scheduleTile(tile);
                 if (hit) obstructedTiles.add(tile);
