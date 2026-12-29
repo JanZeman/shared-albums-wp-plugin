@@ -400,6 +400,14 @@ test.describe('Video recovery', () => {
         expect(together).toBe(true);
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-slow/);
         await expect(page.locator(NOTE)).toHaveText('Low connectivity');
+        // Plyr's own bar waits with the same glint, not its diagonal stripes.
+        const stripes = await page.locator(WRAPPER).evaluate((wrapper) => {
+            wrapper.querySelector('.plyr')!.classList.add('plyr--loading'); // As Plyr marks a wait.
+            const buffer = wrapper.querySelector('.plyr__progress__buffer')!;
+            return [getComputedStyle(buffer).animationName, getComputedStyle(buffer).backgroundImage];
+        });
+        expect(stripes[0]).toBe('jzsa-video-bar-glint');
+        expect(stripes[1]).toMatch(/^linear-gradient\(90deg/);
         // A glint runs round the ring (it keeps trying) in every style, and the button
         // itself stays as it is (no pulse).
         for (const style of CONTROLS_STYLES) {

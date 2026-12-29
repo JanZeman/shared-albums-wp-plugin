@@ -3514,6 +3514,24 @@ html.jzsa-lightbox-open body {
     to { --jzsa-video-glint: 1; }
 }
 
+/* Plyr's bar waits for data with the same motion as the ring of the big button, not its
+   own diagonal stripes: a soft glint runs along the part not loaded yet, in the rhythm
+   of the ring's glint and in the controls color. The loaded part shows as always. */
+.jzsa-video-wrapper .plyr--loading .plyr__progress__buffer {
+    color: var(--plyr-video-progress-buffered-background, rgba(255, 255, 255, 0.25)) !important;
+    background-color: transparent !important;
+    background-image: linear-gradient(90deg, transparent,
+        color-mix(in srgb, var(--jzsa-video-controls-color, #fff) 90%, transparent), transparent) !important;
+    background-size: 22% 100% !important;
+    background-repeat: no-repeat !important;
+    animation: jzsa-video-bar-glint 2.6s ease-in-out infinite !important;
+}
+
+@keyframes jzsa-video-bar-glint {
+    from { background-position: -25% 0; }
+    to { background-position: 125% 0; }
+}
+
 /* No dashed keyboard focus ring of Plyr on the video's buttons and sliders: the
    album's own buttons have none either. */
 .jzsa-video-wrapper .plyr .plyr__control:focus-visible,
@@ -3613,6 +3631,7 @@ html.jzsa-lightbox-open body {
 
 @media (prefers-reduced-motion: reduce) {
     .jzsa-video-wrapper.jzsa-video-wait-stuck .plyr__control--overlaid::after,
+    .jzsa-video-wrapper .plyr--loading .plyr__progress__buffer,
     .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error .jzsa-video-retry-icon {
         animation: none !important;
     }
