@@ -112,6 +112,37 @@ test.describe('Video recovery', () => {
         expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(false);
     });
 
+    test('a video paused part way that fails as it goes on keeps its rendition and its moment @cross-browser', async ({ page }) => {
+        await ready(page);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(4);
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.pause());
+        const before = google.requests.length;
+        // Going on, the connection breaks before the first new frame.
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
+            const nativePlay = video.play;
+            const nativeLoad = video.load;
+            let loadedAgain = false;
+            video.load = () => {
+                loadedAgain = true;
+                return nativeLoad.call(video);
+            };
+            video.play = () => {
+                if (loadedAgain) {
+                    return nativePlay.call(video);
+                }
+                video.dispatchEvent(new Event('play'));
+                return new Promise(() => {});
+            };
+        });
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).first().click();
+        await breakConnection(page);
+
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(5);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m22$/);
+        expect(google.requests.slice(before).filter((request) => /video-one=(m18|dv)$/.test(request))).toEqual([]);
+    });
+
     test('a start the visitor left does not swallow the next real failure (roadmap 053) @cross-browser', async ({ page }) => {
         await ready(page);
         const refresh = await refreshFirstVideoTo(page, 'jzsa-e2e-video-fresh');

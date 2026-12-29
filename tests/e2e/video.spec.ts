@@ -1,7 +1,10 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { gotoFixture } from './support/navigation';
 
 const FIXTURE_URL = '/?pagename=video-fixture';
+const VIDEO = readFileSync(resolve(__dirname, 'fixtures/video-14s.mp4'));
 
 async function installPlyrStub(page: Page): Promise<void> {
     await page.route('**/assets/vendor/plyr/plyr.min.js?**', async (route) => {
@@ -39,7 +42,9 @@ async function installPlyrStub(page: Page): Promise<void> {
                             controls.style.height = '24px';
                             wrapper.appendChild(controls);
                         }
+                        const mediaPause = media.pause;
                         media.pause = () => {
+                            mediaPause.call(media);
                             this.playing = false;
                             this.currentTime = 0;
                             window.__jzsaVideoEvents.push({ type: 'native-pause', src: media.getAttribute('src') });
@@ -91,6 +96,27 @@ async function installPlyrStub(page: Page): Promise<void> {
     });
 }
 
+/** Google's video URLs, with byte ranges, so the video element itself plays. */
+async function serveGoogleVideos(page: Page): Promise<void> {
+    await page.route(/googleusercontent\.com\/.*=(dv|m\d+)$/, async (route) => {
+        const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || 'bytes=0-')!;
+        const from = Number(range[1]);
+        const to = range[2] ? Number(range[2]) : VIDEO.length - 1;
+        await route.fulfill({
+            status: 206,
+            body: VIDEO.subarray(from, to + 1),
+            contentType: 'video/mp4',
+            headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${VIDEO.length}` },
+        }).catch(() => {});
+    });
+}
+
+/** Stopped: paused and back at the start (the recovery talks to the video element, not to Plyr). */
+async function expectStopped(album: Locator): Promise<void> {
+    await expect.poll(() => album.locator('video.jzsa-video-player').evaluateAll((videos: HTMLVideoElement[]) =>
+        videos.length > 0 && videos.every((element) => element.paused && element.currentTime === 0))).toBe(true);
+}
+
 async function waitForAlbum(page: Page, index: number): Promise<Locator> {
     const album = page.locator('.jzsa-album.swiper:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)').nth(index);
     await album.scrollIntoViewIfNeeded();
@@ -109,6 +135,7 @@ async function playActiveVideo(album: Locator): Promise<void> {
 test.describe('Video - deterministic browser behavior', () => {
     test.beforeEach(async ({ page }) => {
         await installPlyrStub(page);
+        await serveGoogleVideos(page);
         await gotoFixture(page, FIXTURE_URL);
     });
 
@@ -150,8 +177,7 @@ test.describe('Video - deterministic browser behavior', () => {
 
         await playActiveVideo(album);
 
-        const events = await page.evaluate(() => window.__jzsaVideoEvents);
-        expect(events.some((event: { type: string }) => event.type === 'play')).toBe(true);
+        await expect(album.locator('.swiper-slide-active video.jzsa-video-player')).toHaveJSProperty('paused', false);
     });
 
     test('navigating away from a playing video stops and resets it', async ({ page }) => {
@@ -163,9 +189,8 @@ test.describe('Video - deterministic browser behavior', () => {
         await expect(album).not.toHaveClass(/jzsa-video-playing/);
         const activeIndex = await album.locator('.swiper-slide-active').getAttribute('data-swiper-slide-index');
         expect(activeIndex).not.toBe('0');
-        const events = await page.evaluate(() => window.__jzsaVideoEvents.map((event: { type: string }) => event.type));
-        // Plyr's stop: a pause and a return to the beginning.
-        expect(events).toContain('stop');
+        // Stopped: a pause and a return to the beginning.
+        await expectStopped(album);
     });
 
     test('entering native fullscreen stops inline video playback first', async ({ page }) => {
@@ -175,13 +200,12 @@ test.describe('Video - deterministic browser behavior', () => {
         await album.locator('.swiper-button-fullscreen:not(.jzsa-gallery-thumb-fs-btn)').click({ force: true });
 
         await expect(album).not.toHaveClass(/jzsa-video-playing/);
-        const events = await page.evaluate(() => window.__jzsaVideoEvents.map((event: { type: string }) => event.type));
-        expect(events).toContain('stop');
+        await expectStopped(album);
 
         await page.keyboard.press('Escape');
     });
 
-    test('closing lightbox stops video playback inside the overlay', async ({ page }) => {
+    test('closing lightbox leaves nothing playing inside the overlay, and the video carries on in the page', async ({ page }) => {
         const album = await waitForAlbum(page, 1);
         await album.locator('.swiper-button-lightbox:not(.jzsa-gallery-thumb-fs-btn)').click({ force: true });
 
@@ -192,7 +216,10 @@ test.describe('Video - deterministic browser behavior', () => {
         await page.locator('.jzsa-lightbox-close').click();
 
         await expect(page.locator('.jzsa-lightbox-backdrop')).not.toBeVisible();
-        const events = await page.evaluate(() => window.__jzsaVideoEvents.map((event: { type: string }) => event.type));
-        expect(events).toContain('stop');
+        // The video moves back into the page and goes on there (3.0.8): one video plays,
+        // none of them inside the closed overlay.
+        await expect.poll(() => page.evaluate(() => Array.from(document.querySelectorAll('video.jzsa-video-player'))
+            .filter((video) => !(video as HTMLVideoElement).paused)
+            .map((video) => !!video.closest('.jzsa-lightbox-backdrop')))).toEqual([false]);
     });
 });

@@ -424,15 +424,23 @@ test.describe('Google video renditions - playback', () => {
         await play(page);
         await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(4);
         await pause(page);
-        // The address has expired meanwhile: the browser waits for data and reports no error.
+        // The address has expired meanwhile. The first play waits for data and reports no
+        // error (as Safari does); loaded again, the expired address answers with an error.
+        for (const rendition of ['m22', 'm37', 'm18', 'dv']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
         await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
             const nativePlay = video.play;
-            const expired = video.src;
-            video.play = () => (video.src === expired ? new Promise(() => {}) : nativePlay.call(video));
+            const nativeLoad = video.load;
+            let loadedAgain = false;
+            video.load = () => {
+                loadedAgain = true;
+                return nativeLoad.call(video);
+            };
+            video.play = () => (loadedAgain ? nativePlay.call(video) : new Promise(() => {}));
         });
         await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
 
-        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-fresh/, { timeout: 10_000 });
+        // No data for the stall limit (10 s): the same address again, then fresh ones.
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-fresh/, { timeout: 16_000 });
         await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(3.9);
         await expect(page.locator(PLAYER)).toHaveJSProperty('paused', false);
     });

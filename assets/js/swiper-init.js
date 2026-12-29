@@ -3672,6 +3672,12 @@
                 return session;
             }
 
+            // A video that has played (in this session, or before it was paused part way)
+            // keeps its source: no other rendition, its own moment, the stall limit.
+            function hasPlayed(s) {
+                return s.started || s.position > 0.05;
+            }
+
             function endSession() {
                 if (session) {
                     clearTimeout(session.deadline);
@@ -3682,21 +3688,24 @@
             }
 
             // No data for too long: a start gives up, a video part way loads again.
-            // Data that keeps coming, however slowly, moves the limit on.
+            // Data that keeps coming, however slowly, moves the limit on. A source that loads
+            // from scratch (nothing known about it yet) gets the start limit, also part way:
+            // an original without byte ranges must arrive whole before it can go on.
             function armDeadline() {
                 var s = session;
+                var fromScratch = !hasPlayed(s) || videoEl.readyState === 0;
                 clearTimeout(s.deadline);
                 s.deadline = setTimeout(function() {
                     if (session === s) {
                         s.deadline = null;
                         trace('no-data', { started: s.started });
-                        if (s.started) {
+                        if (hasPlayed(s)) {
                             recover('no-data');
                         } else {
                             failPlayback('start-timeout');
                         }
                     }
-                }, s.started ? STALL_LIMIT_MS : START_LIMIT_MS);
+                }, fromScratch ? START_LIMIT_MS : STALL_LIMIT_MS);
             }
             videoEl.addEventListener('progress', function() {
                 if (session && session.deadline) {
@@ -3732,7 +3741,7 @@
                 clearTimeout(s.deadline);
                 s.deadline = null;
                 var src = videoEl.getAttribute('src') || '';
-                var next = !s.started && reason === 'error' ? nextVideoPlaybackUrl(src, videoEl._jzsaVideoQuality) : '';
+                var next = !hasPlayed(s) && reason === 'error' ? nextVideoPlaybackUrl(src, videoEl._jzsaVideoQuality) : '';
                 if (next) {
                     trace('rendition-fallback', { from: shortMediaUrl(src), to: shortMediaUrl(next) });
                     switchSource(videoEl, next, 0);
@@ -3750,7 +3759,7 @@
                     $wrapper.addClass('jzsa-video-buffering');
                 }
                 // A start begins again with the first rendition; a video part way keeps its own.
-                var again = s.started ? src : videoPlaybackUrl(src, videoEl._jzsaVideoQuality);
+                var again = hasPlayed(s) ? src : videoPlaybackUrl(src, videoEl._jzsaVideoQuality);
                 trace('heal-start', { reason: reason, attempt: s.retries });
                 function load(url) {
                     switchSource(videoEl, url, s.position);
@@ -3792,7 +3801,7 @@
 
             function failPlayback(reason, extra) {
                 var s = session;
-                resumeAt = s && s.started ? s.position : 0;
+                resumeAt = s && hasPlayed(s) ? s.position : 0;
                 endSession();
                 trace('playback-failed', $.extend({ reason: reason }, extra || {}));
                 // Nothing plays under the error, not even a start that is still under way.
