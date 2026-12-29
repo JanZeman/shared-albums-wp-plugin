@@ -320,9 +320,20 @@ test.describe('Video recovery', () => {
         const breaks = await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => new Promise<number>((done) => {
             let count = 0;
             (window as any).jzsaE2eBreaking = true;
+            // A broken source stands still until it is loaded again (a stubbed error alone
+            // would let the old one play on from its buffer).
+            const own = Object.getOwnPropertyDescriptor(video, 'currentTime')!;
+            const thaw = () => Object.defineProperty(video, 'currentTime', own);
+            const freeze = () => {
+                const at = video.currentTime;
+                Object.defineProperty(video, 'currentTime', { configurable: true, get: () => at, set: (value) => own.set!.call(video, value) });
+            };
+            video.addEventListener('loadstart', thaw);
+            (window as any).jzsaE2eThaw = thaw;
             const fail = () => {
                 if (!(window as any).jzsaE2eBreaking) return;
                 count++;
+                freeze();
                 const error = Object.getOwnPropertyDescriptor(video, 'error')!;
                 Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 2, message: 'network' }) });
                 video.dispatchEvent(new Event('error'));
@@ -342,7 +353,7 @@ test.describe('Video recovery', () => {
         expect(Math.abs((await timeOf(page)) - failedAt)).toBeLessThan(0.2);
 
         // The connection is back.
-        await page.evaluate(() => { (window as any).jzsaE2eBreaking = false; });
+        await page.evaluate(() => { (window as any).jzsaE2eBreaking = false; (window as any).jzsaE2eThaw(); });
         await page.locator(BIG).click();
         await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-error/);
         await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).not.toHaveClass(/jzsa-video-note-on/);
@@ -518,6 +529,56 @@ test.describe('Video recovery', () => {
         await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-note-on/, { timeout: 8_000 });
         await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/);
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-stuck/);
+    });
+
+    test('a start the browser calls playing but that never moves still gives up at its start limit, loads nothing ahead, and never counts as started @cross-browser', async ({ page }) => {
+        test.setTimeout(90_000);
+        const heal: string[] = [];
+        page.on('console', async (message) => {
+            if (!message.text().includes('[JZSA_HEAL_TRACE]')) return;
+            const [, payload] = await Promise.all(message.args().map((arg) => arg.jsonValue().catch(() => null)));
+            heal.push(`${message.text()} ${JSON.stringify(payload)}`);
+        });
+        await ready(page);
+        // A fixed rendition: no change to 360p, the start limit alone decides.
+        await page.evaluate(() => document.getElementById('jzsa-e2e-video-inline')!.setAttribute('data-video-quality', '720p'));
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await page.waitForTimeout(1000);
+        // As Safari on a slow line: 'playing' with nothing to play, and then no other event.
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.dispatchEvent(new Event('playing')));
+        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 40_000 });
+        expect(heal.filter((line) => line.includes('playback-failed')).join(' ')).toContain('start-timeout');
+        expect(google.requests.filter((name) => name.startsWith('jzsa-e2e-video-two'))).toEqual([]);
+        expect(await timeOf(page)).toBe(0);
+    });
+
+    test('a playing video that stands still while the browser goes on saying playing loads again after its stall limit, and goes on from its moment @cross-browser', async ({ page }) => {
+        test.setTimeout(90_000);
+        const heal: string[] = [];
+        page.on('console', async (message) => {
+            if (!message.text().includes('[JZSA_HEAL_TRACE]')) return;
+            const [, payload] = await Promise.all(message.args().map((arg) => arg.jsonValue().catch(() => null)));
+            heal.push(`${message.text()} ${JSON.stringify(payload)}`);
+        });
+        await ready(page);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(2);
+        // The picture stops; the browser says it plays, and sends nothing else.
+        const frozenAt = await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
+            const own = Object.getOwnPropertyDescriptor(video, 'currentTime')!;
+            const at = video.currentTime;
+            (window as any).jzsaE2eThaw = () => Object.defineProperty(video, 'currentTime', own);
+            Object.defineProperty(video, 'currentTime', { configurable: true, get: () => at, set: (value) => own.set!.call(video, value) });
+            video.dispatchEvent(new Event('playing'));
+            return at;
+        });
+        await expect.poll(() => heal.some((line) => line.includes('heal-start')), { timeout: 16_000 }).toBe(true);
+        expect(heal.find((line) => line.includes('heal-start'))).toContain('no-data');
+        await page.evaluate(() => (window as any).jzsaE2eThaw());
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(frozenAt + 0.5);
+        expect(await timeOf(page)).toBeGreaterThan(frozenAt - 0.5);
+        await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-error/);
     });
 
     test('the line under the button shows only where it fits and covers nothing, else the glint alone tells it @cross-browser', async ({ page }) => {

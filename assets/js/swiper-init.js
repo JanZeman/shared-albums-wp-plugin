@@ -3706,7 +3706,6 @@
                     position: resumeAt || videoEl.currentTime || 0,
                     deadline: null,
                     retry: null,
-                    watch: null,
                     look: null
                 };
                 resumeAt = 0;
@@ -3725,7 +3724,6 @@
                 if (session) {
                     clearTimeout(session.deadline);
                     clearTimeout(session.retry);
-                    clearInterval(session.watch);
                     clearInterval(session.look);
                     clearWaitLook();
                     window.removeEventListener('online', session.retryNow);
@@ -3801,6 +3799,10 @@
                 }
                 s.retries++;
                 s.recovering = true;
+                // Its moment: only a picture that moves on past it confirms the recovery.
+                if (hasPlayed(s)) {
+                    s.position = Math.max(s.position, videoEl.currentTime || 0);
+                }
                 if (s.started && !$playLarge.hasClass('jzsa-plyr-loading')) {
                     $wrapper.addClass('jzsa-video-buffering');
                 }
@@ -3813,7 +3815,7 @@
                     playNow(s);
                 }
                 function retryNow() {
-                    if (session !== s) {
+                    if (session !== s || !s.recovering) {
                         return;
                     }
                     clearTimeout(s.retry);
@@ -3825,12 +3827,12 @@
                     // The URL may have expired: ask the album for fresh ones, once a session.
                     s.refreshed = true;
                     refreshAlbumUrls($albumContainer, videoEl).then(function(freshSrc) {
-                        if (session === s) {
+                        if (session === s && s.recovering) {
                             trace('heal-refresh-applied');
                             load(freshSrc || again);
                         }
                     }, function() {
-                        if (session === s) {
+                        if (session === s && s.recovering) {
                             trace('heal-refresh-failed');
                             load(again);
                         }
@@ -3871,20 +3873,21 @@
                 videoEl._jzsaDisposePlayback = null;
             };
 
+            // The picture moves: the start or the recovery has worked. Only this counts, never
+            // the browser's word alone ('playing' with nothing to play, as Safari on a slow
+            // line): until then the start or stall limit runs on and nothing loads ahead.
             function showPlaying() {
                 var first = !session.started;
                 clearTimeout(session.deadline);
                 session.deadline = null;
                 session.started = true;
                 session.recovering = false;
+                // It goes on by itself: a load still waiting would only interrupt it.
+                clearTimeout(session.retry);
+                window.removeEventListener('online', session.retryNow);
                 setPlaybackState(VIDEO_STATE_PLAYING);
-                // A start looks the same until the picture moves, whatever the browser says:
-                // the control bar comes with the moving picture.
-                var stillStarting = $playLarge.hasClass('jzsa-plyr-loading') && videoEl.currentTime <= session.position + 0.05;
-                if (!stillStarting) {
-                    showLoadingUi(false);
-                    plyrContainer.show();
-                }
+                showLoadingUi(false); // The start's look ends with the moving picture, and the control bar comes.
+                plyrContainer.show();
                 $playLarge.removeClass('jzsa-plyr-error');
                 if (noteKind === 'retry') {
                     hideNote();
@@ -3895,34 +3898,48 @@
                 if (first) {
                     trace('playback-confirmed');
                     prefetchNextVideo(videoEl);
-                    watchProgress(session);
                 }
             }
 
-            // What the visitor sees follows the picture, not the browser's word: a video that
-            // says it plays but has not moved for STUCK_MS shows that it waits for data (on a
-            // slow line Safari reports it can play on with nothing left to play), and goes back
-            // to playing once it moves. Only the look; the recovery does not depend on it.
+            // Everything follows the picture, not the browser's word. Called on every tick of
+            // the session. A picture that moves confirms the start or the recovery and ends a
+            // stall limit. One that stands still for STUCK_MS while it should play shows that
+            // it waits for data, and starts the stall limit if no other one runs (Safari may
+            // send no 'waiting'); data that keeps coming moves that limit on, as always.
             var STUCK_MS = 1000;
-            function watchProgress(s) {
+            function followPicture(s) {
                 var lastTime = videoEl.currentTime;
                 var movedAt = Date.now();
-                s.watch = setInterval(function() {
+                return function() {
                     var time = videoEl.currentTime;
-                    if (videoEl.paused || videoEl.ended || time !== lastTime) {
-                        if (time !== lastTime && !videoEl.paused) {
-                            $wrapper.removeClass('jzsa-video-buffering');
-                            if (s.started && !s.recovering && $playLarge.hasClass('jzsa-plyr-loading')) {
-                                showLoadingUi(false); // The start's look ends once the picture moves.
-                                plyrContainer.show();
-                            }
-                        }
+                    if (videoEl.paused || videoEl.ended || videoEl.seeking) {
                         lastTime = time;
                         movedAt = Date.now();
-                    } else if (Date.now() - movedAt >= STUCK_MS && !$playLarge.hasClass('jzsa-plyr-loading')) {
-                        $wrapper.addClass('jzsa-video-buffering');
+                        return;
                     }
-                }, 250);
+                    // Moved on, and past where this start or recovery began (its moment is
+                    // kept fixed until then).
+                    var confirmed = s.started && !s.recovering;
+                    if (time > lastTime + 0.01 && (confirmed || time > s.position + 0.05)) {
+                        lastTime = time;
+                        movedAt = Date.now();
+                        if (!s.started || s.recovering) {
+                            showPlaying();
+                        }
+                        stopStallLimit();
+                        $wrapper.removeClass('jzsa-video-buffering');
+                        return;
+                    }
+                    lastTime = time;
+                    if (s.started && !s.recovering && Date.now() - movedAt >= STUCK_MS) {
+                        if (!$playLarge.hasClass('jzsa-plyr-loading')) {
+                            $wrapper.addClass('jzsa-video-buffering');
+                        }
+                        if (!s.deadline) {
+                            armDeadline();
+                        }
+                    }
+                };
             }
 
             // How a wait looks: the arc spins for the first WAIT_PROGRESS_MS, then the ring
@@ -3960,7 +3977,13 @@
                 var grewAt = 0; // When the fill last grew: standing still for WAIT_STUCK_MS shows the glint.
                 var grewFill = 0;
                 var rate = null; // { at, ahead, src }: first data seen of the current source.
+                var follow = followPicture(s);
+                // One tick for the session: the picture first, then how the wait looks.
                 s.look = setInterval(function() {
+                    follow();
+                    if (session !== s) {
+                        return;
+                    }
                     var waiting = $playLarge.hasClass('jzsa-plyr-loading') || $wrapper.hasClass('jzsa-video-buffering');
                     var time = videoEl.currentTime;
                     if (!waiting) {
@@ -4174,8 +4197,6 @@
                 }
             });
 
-            // Playing again: at once on 'playing', or once a real frame has painted over the
-            // poster (and its baked-in triangle), whichever tells first.
             // The stall limit only runs while the video waits for data: going on again ends it,
             // or a video that has all its data would load again 10 s after its last wait.
             function stopStallLimit() {
@@ -4184,23 +4205,10 @@
                     session.deadline = null;
                 }
             }
-            videoEl.addEventListener('playing', function() {
-                if (session && (!session.started || session.recovering)) {
-                    showPlaying();
-                }
-                stopStallLimit();
-                $wrapper.removeClass('jzsa-video-buffering');
-            });
+            // 'playing' is no proof that it plays: the session's tick confirms it once the
+            // picture moves (followPicture). Its moment is kept for a recovery.
             videoEl.addEventListener('timeupdate', function() {
-                if (!session || videoEl.ended) {
-                    return;
-                }
-                if (!session.started && videoEl.currentTime > 0.1 && !videoEl.paused) {
-                    showPlaying();
-                } else if (session.started && !session.recovering && videoEl.currentTime > 0.05) {
-                    if (videoEl.currentTime > session.position + 0.2 && !videoEl.paused && videoEl.readyState >= 3) {
-                        stopStallLimit(); // It goes on (some browsers send no 'playing' after a wait).
-                    }
+                if (session && !videoEl.ended && session.started && !session.recovering && videoEl.currentTime > 0.05) {
                     session.position = videoEl.currentTime;
                 }
             });

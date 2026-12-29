@@ -93,8 +93,17 @@ async function sendHeader(page: Page, name: string, value: string): Promise<void
 /** A real click on the play button, as browsers ask for before a video with sound may start. */
 async function play(page: Page): Promise<void> {
     await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
-    await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
+    await resume(page);
     await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+}
+
+/** Paused part way it goes on with its control bar; the big button is only for the start. */
+async function resume(page: Page): Promise<void> {
+    if (await page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper.jzsa-video-paused`).count()) {
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+    } else {
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
+    }
 }
 
 async function pause(page: Page): Promise<void> {
@@ -215,7 +224,7 @@ test.describe('Google video renditions - playback', () => {
         await expect.poll(() => page.locator(NEXT_PLAYER).evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThan(0);
         await expect(page.locator('.jzsa-video-frame')).toHaveCount(2);
         await pause(page);
-        await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
+        await resume(page);
         await expect(page.locator(PLAYER)).toHaveJSProperty('paused', false);
         await expect(page.locator('.jzsa-video-frame')).toHaveCount(2);
     });
