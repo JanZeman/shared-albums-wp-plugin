@@ -3665,7 +3665,8 @@
                     refreshed: false,
                     position: resumeAt || videoEl.currentTime || 0,
                     deadline: null,
-                    retry: null
+                    retry: null,
+                    watch: null
                 };
                 resumeAt = 0;
                 armDeadline();
@@ -3682,6 +3683,7 @@
                 if (session) {
                     clearTimeout(session.deadline);
                     clearTimeout(session.retry);
+                    clearInterval(session.watch);
                     window.removeEventListener('online', session.retryNow);
                     session = null;
                 }
@@ -3839,7 +3841,30 @@
                 if (first) {
                     trace('playback-confirmed');
                     prefetchNextVideo(videoEl);
+                    watchProgress(session);
                 }
+            }
+
+            // What the visitor sees follows the picture, not the browser's word: a video that
+            // says it plays but has not moved for STUCK_MS shows that it waits for data (on a
+            // slow line Safari reports it can play on with nothing left to play), and goes back
+            // to playing once it moves. Only the look; the recovery does not depend on it.
+            var STUCK_MS = 1000;
+            function watchProgress(s) {
+                var lastTime = videoEl.currentTime;
+                var movedAt = Date.now();
+                s.watch = setInterval(function() {
+                    var time = videoEl.currentTime;
+                    if (videoEl.paused || videoEl.ended || time !== lastTime) {
+                        if (time !== lastTime && !videoEl.paused) {
+                            $wrapper.removeClass('jzsa-video-buffering');
+                        }
+                        lastTime = time;
+                        movedAt = Date.now();
+                    } else if (Date.now() - movedAt >= STUCK_MS) {
+                        $wrapper.addClass('jzsa-video-buffering');
+                    }
+                }, 250);
             }
 
             function showStopped(reason) {
@@ -3882,10 +3907,19 @@
 
             // Playing again: at once on 'playing', or once a real frame has painted over the
             // poster (and its baked-in triangle), whichever tells first.
+            // The stall limit only runs while the video waits for data: going on again ends it,
+            // or a video that has all its data would load again 10 s after its last wait.
+            function stopStallLimit() {
+                if (session && session.started && !session.recovering && session.deadline) {
+                    clearTimeout(session.deadline);
+                    session.deadline = null;
+                }
+            }
             videoEl.addEventListener('playing', function() {
                 if (session && (!session.started || session.recovering)) {
                     showPlaying();
                 }
+                stopStallLimit();
                 $wrapper.removeClass('jzsa-video-buffering');
             });
             videoEl.addEventListener('timeupdate', function() {
@@ -3895,6 +3929,9 @@
                 if (!session.started && videoEl.currentTime > 0.1 && !videoEl.paused) {
                     showPlaying();
                 } else if (session.started && !session.recovering && videoEl.currentTime > 0.05) {
+                    if (videoEl.currentTime > session.position + 0.2 && !videoEl.paused && videoEl.readyState >= 3) {
+                        stopStallLimit(); // It goes on (some browsers send no 'playing' after a wait).
+                    }
                     session.position = videoEl.currentTime;
                 }
             });

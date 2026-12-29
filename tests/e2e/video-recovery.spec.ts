@@ -143,6 +143,46 @@ test.describe('Video recovery', () => {
         expect(google.requests.slice(before).filter((request) => /video-one=(m18|dv)$/.test(request))).toEqual([]);
     });
 
+    test('a video that waited once and goes on is not loaded again once it has all its data @cross-browser', async ({ page }) => {
+        test.setTimeout(60_000);
+        await ready(page);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(1);
+        // A short wait for data, then it goes on (as every browser does on a slow line).
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
+            video.dispatchEvent(new Event('waiting'));
+            video.dispatchEvent(new Event('playing'));
+        });
+        const loads = () => google.requests.filter((request) => /video-one=m(22|18)$/.test(request)).length;
+        const before = loads();
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
+            (window as any).jzsaE2eEmptied = 0;
+            video.addEventListener('emptied', () => { (window as any).jzsaE2eEmptied++; });
+        });
+        // Well past the stall limit (10 s), with the whole video downloaded: no reload.
+        await page.waitForTimeout(11_500);
+        expect(loads()).toBe(before);
+        expect(await page.evaluate(() => (window as any).jzsaE2eEmptied)).toBe(0);
+    });
+
+    test('a video that says it plays but does not move shows that it waits, and stops showing it once it moves @cross-browser', async ({ page }) => {
+        await ready(page);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(1);
+        const wrapper = page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`);
+        await expect(wrapper).not.toHaveClass(/jzsa-video-buffering/);
+        // As Safari on a slow line: no 'waiting', ready to play, but the picture stands still.
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
+            const own = Object.getOwnPropertyDescriptor(video, 'currentTime');
+            const frozen = video.currentTime;
+            Object.defineProperty(video, 'currentTime', { configurable: true, get: () => frozen, set: () => {} });
+            (window as any).jzsaE2eThaw = () => { if (own) { Object.defineProperty(video, 'currentTime', own); } else { delete (video as any).currentTime; } };
+        });
+        await expect(wrapper).toHaveClass(/jzsa-video-buffering/, { timeout: 3_000 });
+        await page.evaluate(() => (window as any).jzsaE2eThaw());
+        await expect(wrapper).not.toHaveClass(/jzsa-video-buffering/, { timeout: 3_000 });
+    });
+
     test('a start the visitor left does not swallow the next real failure (roadmap 053) @cross-browser', async ({ page }) => {
         await ready(page);
         const refresh = await refreshFirstVideoTo(page, 'jzsa-e2e-video-fresh');
