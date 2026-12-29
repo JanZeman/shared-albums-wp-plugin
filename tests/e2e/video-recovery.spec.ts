@@ -511,6 +511,51 @@ test.describe('Video recovery', () => {
         }
     });
 
+    for (const saysPlaying of [false, true]) {
+        test(`a start shows a pause sign in its ring in every controls style, and a click cancels it${saysPlaying ? ' also when the browser already says it plays' : ''} @cross-browser`, async ({ page }) => {
+            const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
+            const CANCEL = `${BIG} .jzsa-video-cancel-icon`;
+            await ready(page);
+            google.held.add('jzsa-e2e-video-one');
+            await page.locator(BIG).click();
+            await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-loading/);
+            if (saysPlaying) {
+                await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.dispatchEvent(new Event('playing')));
+            }
+            for (const style of CONTROLS_STYLES) {
+                await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
+                const box = await page.locator(CANCEL).evaluate((icon) => {
+                    const r = icon.getBoundingClientRect();
+                    const b = icon.closest('.plyr__control--overlaid')!.getBoundingClientRect();
+                    return { shown: getComputedStyle(icon).display !== 'none' && getComputedStyle(icon).visibility !== 'hidden' && r.width > 4,
+                        dx: Math.abs(r.x + r.width / 2 - (b.x + b.width / 2)), dy: Math.abs(r.y + r.height / 2 - (b.y + b.height / 2)) };
+                });
+                expect(box.shown, style).toBe(true);
+                expect(box.dx, style).toBeLessThan(1);
+                expect(box.dy, style).toBeLessThan(1);
+            }
+            await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
+
+            await page.locator(BIG).click({ force: true }); // It breathes, so it is never "stable".
+            await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-loading/);
+            await expect(page.locator(CANCEL)).toBeHidden();
+            await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-show-duration/);
+            await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-video-playing|jzsa-video-starting/);
+            // It lets go of its frame: nothing downloads any more.
+            await expect(page.locator(`${WRAPPER} .jzsa-video-frame`)).toHaveCount(0);
+            const requests = google.requests.length;
+            google.held.clear();
+            google.release();
+            await page.waitForTimeout(2000);
+            expect(google.requests.length).toBe(requests);
+            expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+            await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-progress|jzsa-video-buffering/);
+
+            // And it starts again with a click.
+            await play(page);
+        });
+    }
+
     test('a slow start that gets its data late plays, without showing the error first @cross-browser', async ({ page }) => {
         await ready(page);
         google.held.add('jzsa-e2e-video-one');

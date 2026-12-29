@@ -3603,6 +3603,13 @@
             // button to pause instead of plyr's default (re-play).
             // Capture phase ensures this fires before plyr's own handler.
             $playLarge[0].addEventListener('click', function(e) {
+                // While it starts, the button shows a pause sign in its ring: a click cancels.
+                if ($playLarge.hasClass('jzsa-plyr-loading') && !$wrapper.hasClass('jzsa-video-paused')) {
+                    e.stopImmediatePropagation();
+                    e.preventDefault();
+                    cancelStart();
+                    return;
+                }
                 if (plyrRef && plyrRef.playing) {
                     e.stopImmediatePropagation();
                     e.preventDefault();
@@ -3667,6 +3674,10 @@
             }
 
             function showLoadingUi(loading) {
+                if (loading && !$playLarge.children('.jzsa-video-cancel-icon').length) {
+                    $playLarge.append('<svg class="jzsa-video-cancel-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+                        '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>');
+                }
                 $playLarge.toggleClass('jzsa-plyr-loading', loading);
                 $wrapper.toggleClass('jzsa-video-loading', loading);
                 // From the click on the video owns the album, as while it plays.
@@ -4034,6 +4045,19 @@
                     $playLarge.append('<svg class="jzsa-video-retry-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
                         '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>');
                 }
+            }
+
+            // The visitor cancels a start: back to the play button and its length, and a
+            // video still at its start lets go of its frame, so nothing downloads any more.
+            function cancelStart() {
+                var atStart = videoEl.currentTime <= 0.05 && (!session || session.position <= 0.05);
+                videoEl.pause(); // Ends the session (and with it the start).
+                endSession();
+                if (atStart && videoEl._jzsaReleaseFrame) {
+                    videoEl._jzsaReleaseFrame();
+                }
+                $wrapper.removeClass('jzsa-video-buffering');
+                showStopped('start-cancelled');
             }
 
             function showStopped(reason) {

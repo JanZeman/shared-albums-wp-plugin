@@ -3496,6 +3496,30 @@ html.jzsa-lightbox-open body {
     50% { transform: translate(-50%, -50%) scale(calc(var(--jzsa-play-scale) * 1.025)); }
 }
 
+/* While a video starts, a pause sign sits in the ring: a click cancels the start.
+   Absolute, so it changes nothing of the button's size. A video going on after a pause
+   keeps its control bar for that instead. */
+.jzsa-video-wrapper .plyr__control--overlaid .jzsa-video-cancel-icon {
+    display: none;
+}
+
+.jzsa-video-wrapper:not(.jzsa-video-paused) .plyr__control--overlaid.jzsa-plyr-loading .jzsa-video-cancel-icon {
+    display: block;
+    visibility: visible;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    transform: translate(-50%, -50%);
+    fill: var(--jzsa-video-controls-color, #fff);
+}
+
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-video-wrapper:not(.jzsa-video-paused) .plyr__control--overlaid.jzsa-plyr-loading .jzsa-video-cancel-icon {
+    width: var(--jzsa-new-control-video-glyph);
+    height: var(--jzsa-new-control-video-glyph);
+}
+
 /* After a failure the button shows a retry arrow that nudges now and then. */
 .jzsa-video-wrapper .plyr__control--overlaid .jzsa-video-retry-icon {
     display: none;
