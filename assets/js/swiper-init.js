@@ -3739,8 +3739,8 @@
                 if (session && session.started && !videoEl.paused) {
                     armDeadline();
                 }
-                if (playbackState === VIDEO_STATE_PLAYING) {
-                    // Waiting for data while it plays (a start shows its play button instead).
+                if (playbackState === VIDEO_STATE_PLAYING && !$playLarge.hasClass('jzsa-plyr-loading')) {
+                    // Waiting for data while it plays (a start keeps its own look instead).
                     $wrapper.addClass('jzsa-video-buffering');
                 }
             });
@@ -3778,7 +3778,7 @@
                 }
                 s.retries++;
                 s.recovering = true;
-                if (s.started) {
+                if (s.started && !$playLarge.hasClass('jzsa-plyr-loading')) {
                     $wrapper.addClass('jzsa-video-buffering');
                 }
                 // A start begins again with the first rendition; a video part way keeps its own.
@@ -3855,13 +3855,18 @@
                 session.started = true;
                 session.recovering = false;
                 setPlaybackState(VIDEO_STATE_PLAYING);
-                showLoadingUi(false);
+                // A start looks the same until the picture moves, whatever the browser says:
+                // the control bar comes with the moving picture.
+                var stillStarting = $playLarge.hasClass('jzsa-plyr-loading') && videoEl.currentTime <= session.position + 0.05;
+                if (!stillStarting) {
+                    showLoadingUi(false);
+                    plyrContainer.show();
+                }
                 $playLarge.removeClass('jzsa-plyr-error');
                 if (noteKind === 'retry') {
                     hideNote();
                 }
                 $wrapper.removeClass('jzsa-video-buffering');
-                plyrContainer.show();
                 showPausedControls(false);
                 $albumContainer.addClass('jzsa-video-playing');
                 if (first) {
@@ -3884,10 +3889,14 @@
                     if (videoEl.paused || videoEl.ended || time !== lastTime) {
                         if (time !== lastTime && !videoEl.paused) {
                             $wrapper.removeClass('jzsa-video-buffering');
+                            if (s.started && !s.recovering && $playLarge.hasClass('jzsa-plyr-loading')) {
+                                showLoadingUi(false); // The start's look ends once the picture moves.
+                                plyrContainer.show();
+                            }
                         }
                         lastTime = time;
                         movedAt = Date.now();
-                    } else if (Date.now() - movedAt >= STUCK_MS) {
+                    } else if (Date.now() - movedAt >= STUCK_MS && !$playLarge.hasClass('jzsa-plyr-loading')) {
                         $wrapper.addClass('jzsa-video-buffering');
                     }
                 }, 250);

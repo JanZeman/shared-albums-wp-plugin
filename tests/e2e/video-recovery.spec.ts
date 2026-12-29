@@ -438,12 +438,21 @@ test.describe('Video recovery', () => {
 
         // As Safari: 'playing' with nothing to play, then the picture stands still.
         await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.dispatchEvent(new Event('playing')));
-        const looks: boolean[] = [];
+        // One look until the picture moves: the start's circle and ring stay, nothing goes
+        // away and comes back, and the control bar does not come yet.
+        const looks: string[] = [];
         for (let i = 0; i < 20; i++) {
-            looks.push(await page.locator(WRAPPER).evaluate((wrapper) => wrapper.classList.contains('jzsa-video-wait-progress')));
+            looks.push(await page.locator(WRAPPER).evaluate((wrapper) => {
+                const button = wrapper.querySelector('.plyr__control--overlaid')!;
+                const bar = wrapper.querySelector('.plyr') as HTMLElement | null;
+                return [wrapper.classList.contains('jzsa-video-wait-progress'), button.classList.contains('jzsa-plyr-loading'),
+                    !wrapper.classList.contains('jzsa-video-buffering'), !bar || getComputedStyle(bar).display === 'none' ||
+                    !wrapper.querySelector('.plyr__controls') || getComputedStyle(wrapper.querySelector('.plyr__controls')!).display === 'none' ||
+                    getComputedStyle(wrapper.querySelector('.plyr__controls')!).visibility === 'hidden' || +getComputedStyle(wrapper.querySelector('.plyr__controls')!).opacity < 0.05].join();
+            }));
             await page.waitForTimeout(100);
         }
-        expect(looks.every(Boolean)).toBe(true);
+        expect(looks.every((look) => look === 'true,true,true,true'), looks.join(' ')).toBe(true);
 
         // 14 s at half speed needs about 8 s before it can play through: at about 3 s of
         // video it is less than half way, not three quarters of a fixed 4 s.
@@ -473,6 +482,8 @@ test.describe('Video recovery', () => {
         // The video owns the album: its counter is gone at once and stays gone once it plays.
         const counterShown = () => page.locator(`${ALBUM} > .swiper-pagination`).evaluate((el) => getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none');
         expect(await counterShown()).toBe(false);
+        // It breathes from the click on.
+        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button, '::after').animationName)).toContain('jzsa-video-breathe');
         // The same size as before the click: the ring does not jump.
         for (const [style, look] of Object.entries(await buttonLooks(page))) {
             expect(look, style).toEqual({ triangle: false, ring: true, retry: false, size: idle[style].size });
