@@ -122,6 +122,29 @@ async function slowData(page: Page, speed: number): Promise<void> {
     }, speed);
 }
 
+const CONTROLS_STYLES = ['classic', 'outline', 'soft', 'circular'];
+
+/** What the big button shows in every controls style: triangle, ring, retry arrow. */
+async function buttonLooks(page: Page): Promise<Record<string, { triangle: boolean; ring: boolean; retry: boolean; size: string }>> {
+    const looks: Record<string, { triangle: boolean; ring: boolean; retry: boolean; size: string }> = {};
+    for (const style of CONTROLS_STYLES) {
+        await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
+        looks[style] = await page.locator(BIG).evaluate((button) => {
+            const shown = (el: Element | null) => !!el && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+            const before = getComputedStyle(button, '::before');
+            const after = getComputedStyle(button, '::after');
+            const plyrIcon = button.querySelector('svg:not(.jzsa-video-retry-icon)');
+            return {
+                triangle: shown(plyrIcon) || (before.display !== 'none' && before.content !== 'none' && before.visibility !== 'hidden'),
+                ring: after.content !== 'none' && after.display !== 'none',
+                retry: shown(button.querySelector('.jzsa-video-retry-icon')),
+                size: `${Math.round(button.getBoundingClientRect().width)}x${Math.round(button.getBoundingClientRect().height)}`,
+            };
+        });
+    }
+    return looks;
+}
+
 const fillOf = (page: Page) => page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)
     .evaluate((wrapper: HTMLElement) => Number(wrapper.style.getPropertyValue('--jzsa-video-wait-fill') || 0));
 
@@ -309,12 +332,17 @@ test.describe('Video recovery', () => {
     test('a start that never gets data gives up after its deadline and stays silent once data comes', async ({ page }) => {
         test.setTimeout(90_000);
         await ready(page);
+        const idle = await buttonLooks(page);
+        await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
         google.held.add('jzsa-e2e-video-one');
         await page.locator(BIG).click();
 
         await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 40_000 });
-        // A retry arrow and one short line, nothing else.
+        // A retry arrow at the size of the button before, and one short line, in every controls style.
         await expect(page.locator(`${BIG} .jzsa-video-retry-icon`)).toBeVisible();
+        for (const [style, look] of Object.entries(await buttonLooks(page))) {
+            expect(look, style).toEqual({ triangle: false, ring: false, retry: true, size: idle[style].size });
+        }
         await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper > .jzsa-video-note`)).toHaveText('Tap to try again');
         await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).toHaveClass(/jzsa-video-note-on/);
         await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).not.toHaveClass(/jzsa-video-wait-progress|jzsa-video-wait-slow/);
@@ -431,15 +459,20 @@ test.describe('Video recovery', () => {
         await ready(page);
         const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
         await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-show-duration/);
+        const idle = await buttonLooks(page);
+        await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
+        for (const [style, look] of Object.entries(idle)) {
+            expect(look, style).toEqual({ triangle: true, ring: false, retry: false, size: look.size });
+        }
         google.held.add('jzsa-e2e-video-one');
         await page.locator(BIG).click();
         await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-loading/);
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-show-duration/);
         await expect(page.locator(`${BIG} svg`).first()).toBeHidden();
-        // The newer control styles draw the triangle as ::before.
-        for (const style of ['outline', 'soft', 'circular', 'classic']) {
-            await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
-            expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button, '::before').display)).toBe('none');
+        // The same in every controls style (the newer ones draw the triangle as ::before).
+        // The same size as before the click: the ring does not jump.
+        for (const [style, look] of Object.entries(await buttonLooks(page))) {
+            expect(look, style).toEqual({ triangle: false, ring: true, retry: false, size: idle[style].size });
         }
         google.held.clear();
         google.release();

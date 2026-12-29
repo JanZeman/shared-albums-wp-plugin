@@ -3360,10 +3360,19 @@ html.jzsa-lightbox-open body {
 }
 
 /* The newer control styles draw the triangle as ::before: gone too while it starts
-   and after a failure (where the retry arrow takes its place). */
-.jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading::before,
+   (hidden, not removed, so the button keeps its size) and after a failure (where the
+   retry arrow takes its place, at the size of the triangle). */
+.jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading::before {
+    visibility: hidden !important;
+}
+
 .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error::before {
     display: none !important;
+}
+
+[data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error .jzsa-video-retry-icon {
+    width: var(--jzsa-new-control-video-glyph);
+    height: var(--jzsa-new-control-video-glyph);
 }
 
 .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading {
