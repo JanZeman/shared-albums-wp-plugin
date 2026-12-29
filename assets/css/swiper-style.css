@@ -3730,6 +3730,19 @@ html.jzsa-lightbox-open body {
     transition: opacity 0.3s ease;
 }
 
+/* From the click on a video, the counter and the slideshow button go at once and stay
+   gone while it starts and plays: hidden, not faded, so a new layout (the video's
+   control bar appears) neither moves them where they can be seen nor fades them in again. */
+.jzsa-album.jzsa-video-starting .swiper-pagination,
+.jzsa-album.jzsa-video-starting .swiper-button-play-pause,
+.jzsa-album.jzsa-video-playing .swiper-pagination,
+.jzsa-album.jzsa-video-playing .swiper-button-play-pause {
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: none !important;
+}
+
 
 
 /* --- Video badge on gallery thumbnails --- */

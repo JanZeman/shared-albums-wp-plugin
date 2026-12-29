@@ -470,12 +470,21 @@ test.describe('Video recovery', () => {
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-show-duration/);
         await expect(page.locator(`${BIG} svg`).first()).toBeHidden();
         // The same in every controls style (the newer ones draw the triangle as ::before).
+        // The video owns the album: its counter is gone at once and stays gone once it plays.
+        const counterShown = () => page.locator(`${ALBUM} > .swiper-pagination`).evaluate((el) => getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none');
+        expect(await counterShown()).toBe(false);
         // The same size as before the click: the ring does not jump.
         for (const [style, look] of Object.entries(await buttonLooks(page))) {
             expect(look, style).toEqual({ triangle: false, ring: true, retry: false, size: idle[style].size });
         }
+        await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
         google.held.clear();
         google.release();
+        await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+        for (let i = 0; i < 10; i++) {
+            expect(await counterShown()).toBe(false);
+            await page.waitForTimeout(100);
+        }
     });
 
     test('a slow start that gets its data late plays, without showing the error first @cross-browser', async ({ page }) => {

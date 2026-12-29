@@ -3669,6 +3669,8 @@
             function showLoadingUi(loading) {
                 $playLarge.toggleClass('jzsa-plyr-loading', loading);
                 $wrapper.toggleClass('jzsa-video-loading', loading);
+                // From the click on the video owns the album, as while it plays.
+                $albumContainer.toggleClass('jzsa-video-starting', loading);
             }
 
             function startSession() {
