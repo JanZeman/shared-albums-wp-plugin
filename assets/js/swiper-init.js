@@ -2457,13 +2457,22 @@
         }
         videoEl._jzsaVideoQuality = quality;
         var src = videoEl.getAttribute('src') || '';
-        var wanted = videoPlaybackUrl(src, quality);
+        var wanted = slowLineUrl(videoEl, src) || videoPlaybackUrl(src, quality);
         if (wanted !== src && videoEl.readyState === 0 && videoEl.networkState !== 2) {
             if (durationCache[src] && !durationCache[wanted]) {
                 durationCache[wanted] = durationCache[src];
             }
             videoEl.setAttribute('src', wanted);
         }
+    }
+
+    /** The 360p URL of an "auto" Google video once the line proved slow, else ''. */
+    function slowLineUrl(videoEl, src) {
+        var parsed = parseGoogleVideoUrl(src);
+        if (!slowVideoLine || videoEl._jzsaVideoQuality !== 'auto' || !parsed || parsed.rendition === 'm18' || parsed.rendition === 'dv') {
+            return '';
+        }
+        return parsed.base + '=m18';
     }
 
     /** The visitor asked for less data, or the connection is very slow. */
@@ -2478,7 +2487,7 @@
      * original would load in full) and only videos that have not loaded yet.
      */
     function prefetchNextVideo(videoEl) {
-        if (shouldSaveData()) {
+        if (shouldSaveData() || slowVideoLine) {
             return;
         }
         var slide = videoEl.closest ? videoEl.closest('.swiper-slide') : null;
@@ -2528,6 +2537,9 @@
 
     // "Low connectivity" shows once a page, the first time a video waits that long.
     var slowVideoNoteShown = false;
+    // Set once a start on this page found the line too slow for 720p: from then on
+    // "auto" videos start in 360p and the next video loads nothing ahead.
+    var slowVideoLine = false;
 
     /** Seconds of media loaded ahead of the current position. */
     function bufferedAhead(video) {
@@ -3768,7 +3780,7 @@
                     $wrapper.addClass('jzsa-video-buffering');
                 }
                 // A start begins again with the first rendition; a video part way keeps its own.
-                var again = hasPlayed(s) ? src : videoPlaybackUrl(src, videoEl._jzsaVideoQuality);
+                var again = hasPlayed(s) ? src : slowLineUrl(videoEl, src) || videoPlaybackUrl(src, videoEl._jzsaVideoQuality);
                 trace('heal-start', { reason: reason, attempt: s.retries });
                 function load(url) {
                     switchSource(videoEl, url, s.position);
@@ -3880,34 +3892,73 @@
             }
 
             // How a wait looks: the arc spins for the first WAIT_PROGRESS_MS, then the ring
-            // fills with what has arrived of the next WAIT_NEED_S seconds of the video; past
-            // WAIT_SLOW_MS it breathes, and the first time on the page one short line under
-            // the button says why, for WAIT_NOTE_MS. Shape and motion only: the colors stay
-            // the controls colors of the album. Only the look; the recovery does not depend on it.
+            // fills with how much of what the video needs to play through without stopping
+            // has arrived, from the speed the data really comes at; past WAIT_SLOW_MS it
+            // breathes, and the first time on the page one short line under the button says
+            // why, for WAIT_NOTE_MS. A wait lasts until the picture moves: a browser that says
+            // it plays without moving does not start it over. Shape and motion only: the
+            // colors stay the controls colors of the album.
+            //
+            // A start in 720p or 1080p ("auto" only) whose data comes slower than the video
+            // plays changes to 360p before its first frame (once the speed is known, at
+            // WAIT_PROGRESS_MS at the earliest), and so do the next videos of the page.
             var WAIT_PROGRESS_MS = 3000;
             var WAIT_SLOW_MS = 10000;
             var WAIT_NOTE_MS = 3000;
-            var WAIT_NEED_S = 4;
+            var WAIT_RATE_MS = 2000; // Data must have come this long before its speed counts.
+            var WAIT_TICK_MS = 250;
             var noteKind = '';
             var noteTimer = null;
             function watchWait(s) {
                 var since = 0;
+                var waitAt = 0;
                 var fill = 0;
+                var rate = null; // { at, ahead, src }: first data seen of the current source.
                 s.look = setInterval(function() {
                     var waiting = $playLarge.hasClass('jzsa-plyr-loading') || $wrapper.hasClass('jzsa-video-buffering');
+                    var time = videoEl.currentTime;
                     if (!waiting) {
-                        since = 0;
-                        fill = 0;
-                        clearWaitLook();
+                        // Only a picture that moves ends the wait.
+                        if (since && time > waitAt + 0.3) {
+                            since = 0;
+                            fill = 0;
+                            rate = null;
+                            clearWaitLook();
+                        }
                         return;
                     }
                     var now = Date.now();
-                    since = since || now;
+                    if (!since) {
+                        since = now;
+                        waitAt = time;
+                    }
                     var waited = now - since;
+                    var src = videoEl.getAttribute('src') || '';
+                    var ahead = bufferedAhead(videoEl);
+                    if (!rate || rate.src !== src) {
+                        rate = { at: 0, ahead: 0, src: src };
+                    }
+                    if (!rate.at && ahead > 0) {
+                        rate.at = now;
+                        rate.ahead = ahead;
+                    }
+                    // Seconds of video that arrive per second.
+                    var speed = rate.at && now - rate.at >= WAIT_RATE_MS ? (ahead - rate.ahead) / ((now - rate.at) / 1000) : null;
+                    // Too slow: data slower than the video plays, or none at all for WAIT_SLOW_MS.
+                    var tooSlow = (speed !== null && speed < 1 && waited >= WAIT_PROGRESS_MS) || (!rate.at && waited >= WAIT_SLOW_MS);
+                    if (tooSlow && changeToSlowLine(s, src, speed)) {
+                        rate = null;
+                        return;
+                    }
                     if (waited >= WAIT_PROGRESS_MS) {
-                        var left = (videoEl.duration || 0) - videoEl.currentTime;
-                        var need = left > 0.5 ? Math.min(WAIT_NEED_S, left) : WAIT_NEED_S;
-                        fill = Math.max(fill, Math.min(0.97, bufferedAhead(videoEl) / need));
+                        var target = 0;
+                        if (speed !== null && videoEl.duration > 0 && isFinite(videoEl.duration)) {
+                            var left = Math.max(videoEl.duration - time, 1);
+                            // Playing through needs what the rest cannot bring in time.
+                            var need = Math.max(1, Math.min(left, speed >= 1 ? 2 : left * (1 - speed) + 1));
+                            target = Math.min(0.97, ahead / need);
+                        }
+                        fill += (target - fill) * 0.3;
                         $wrapper[0].style.setProperty('--jzsa-video-wait-fill', Math.max(0.03, fill).toFixed(3));
                         $wrapper.addClass('jzsa-video-wait-progress');
                     }
@@ -3918,7 +3969,24 @@
                             showNote(jzsaI18n('videoLowConnectivity') || 'Low connectivity', WAIT_NOTE_MS, 'slow');
                         }
                     }
-                }, 250);
+                }, WAIT_TICK_MS);
+            }
+
+            // Too slow before the picture has ever moved (a browser may already say it plays):
+            // 360p, for good on this page.
+            function changeToSlowLine(s, src, speed) {
+                if (s.position > 0.05 || videoEl.currentTime > 0.05 || videoEl._jzsaVideoQuality !== 'auto') {
+                    return false;
+                }
+                slowVideoLine = true;
+                var slow = slowLineUrl(videoEl, src);
+                if (!slow) {
+                    return false;
+                }
+                trace('slow-line', { from: shortMediaUrl(src), to: shortMediaUrl(slow), speed: speed === null ? null : Math.round(speed * 100) / 100 });
+                switchSource(videoEl, slow, 0); // The start limit runs on: no data has come meanwhile.
+                playNow(s);
+                return true;
             }
 
             function clearWaitLook() {
@@ -3981,9 +4049,11 @@
                 setPlaybackState(VIDEO_STATE_STARTING);
                 showLoadingUi(true);
                 trace('play-click');
+                var src = videoEl.getAttribute('src') || '';
                 if (again) {
-                    var src = videoEl.getAttribute('src') || '';
-                    switchSource(videoEl, s.position ? src : videoPlaybackUrl(src, videoEl._jzsaVideoQuality), s.position);
+                    switchSource(videoEl, s.position ? src : slowLineUrl(videoEl, src) || videoPlaybackUrl(src, videoEl._jzsaVideoQuality), s.position);
+                } else if (!s.position && slowLineUrl(videoEl, src)) {
+                    switchSource(videoEl, slowLineUrl(videoEl, src), 0); // Loaded ahead in 720p before the line proved slow.
                 }
                 playNow(s);
             });

@@ -91,6 +91,40 @@ async function breakConnection(page: Page): Promise<void> {
     });
 }
 
+/**
+ * Data that comes at `speed` seconds of video per second, from 0.3 s after each new source,
+ * as the video element reports it (the real data is held back meanwhile).
+ */
+async function slowData(page: Page, speed: number): Promise<void> {
+    await page.locator(PLAYER).evaluate((video: HTMLVideoElement, speed) => {
+        const buffered = Object.getOwnPropertyDescriptor(video, 'buffered');
+        const duration = Object.getOwnPropertyDescriptor(video, 'duration');
+        let src = '';
+        let from = 0;
+        Object.defineProperty(video, 'duration', { configurable: true, get: () => 14 });
+        Object.defineProperty(video, 'buffered', {
+            configurable: true,
+            get: () => {
+                const now = performance.now();
+                if (video.getAttribute('src') !== src) {
+                    src = video.getAttribute('src') || '';
+                    from = now + 300;
+                }
+                const end = Math.max(0, ((now - from) / 1000) * speed);
+                return { length: end > 0 ? 1 : 0, start: () => 0, end: () => end };
+            },
+        });
+        (window as any).jzsaE2eRealData = () => {
+            for (const [name, own] of [['buffered', buffered], ['duration', duration]] as const) {
+                if (own) { Object.defineProperty(video, name, own); } else { delete (video as any)[name]; }
+            }
+        };
+    }, speed);
+}
+
+const fillOf = (page: Page) => page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)
+    .evaluate((wrapper: HTMLElement) => Number(wrapper.style.getPropertyValue('--jzsa-video-wait-fill') || 0));
+
 test.describe('Video recovery', () => {
     let google: Google;
 
@@ -323,6 +357,74 @@ test.describe('Video recovery', () => {
         google.release();
         await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-progress|jzsa-video-wait-slow/, { timeout: 2_000 });
+    });
+
+    test('a start whose data comes slower than it plays changes to 360p before its first frame, and so do the next videos, which load nothing ahead @cross-browser', async ({ page }) => {
+        test.setTimeout(60_000);
+        await ready(page);
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await slowData(page, 0.3);
+
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m18$/, { timeout: 10_000 });
+        await page.evaluate(() => (window as any).jzsaE2eRealData());
+        google.held.clear();
+        google.release();
+        await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(1.5);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m18$/);
+        expect(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-two'))).toEqual([]);
+
+        for (const slide of [2, 3]) {
+            await page.locator(`${ALBUM} > .swiper-button-next`).click();
+            await expect(page.locator(`${ALBUM} .swiper-pagination`)).toContainText(`${slide} / 3`);
+        }
+        await play(page);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-two=m18$/);
+        expect(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-two'))).toEqual(['jzsa-e2e-video-two=m18']);
+    });
+
+    test('a start whose data comes faster than it plays stays in 720p @cross-browser', async ({ page }) => {
+        await ready(page);
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await slowData(page, 1.5);
+        await page.waitForTimeout(7_000);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m22$/);
+        await page.evaluate(() => (window as any).jzsaE2eRealData());
+        google.held.clear();
+        google.release();
+        await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+    });
+
+    test('a long wait fills its ring by what playing through needs, and does not spin again when the browser says it plays but nothing moves @cross-browser', async ({ page }) => {
+        test.setTimeout(60_000);
+        const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
+        await ready(page);
+        // A fixed rendition never changes to 360p, so the wait goes on in 720p.
+        await page.evaluate(() => document.getElementById('jzsa-e2e-video-inline')!.setAttribute('data-video-quality', '720p'));
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await slowData(page, 0.5);
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-progress/, { timeout: 5_000 });
+
+        // As Safari: 'playing' with nothing to play, then the picture stands still.
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.dispatchEvent(new Event('playing')));
+        const looks: boolean[] = [];
+        for (let i = 0; i < 20; i++) {
+            looks.push(await page.locator(WRAPPER).evaluate((wrapper) => wrapper.classList.contains('jzsa-video-wait-progress')));
+            await page.waitForTimeout(100);
+        }
+        expect(looks.every(Boolean)).toBe(true);
+
+        // 14 s at half speed needs about 8 s before it can play through: at about 3 s of
+        // video it is less than half way, not three quarters of a fixed 4 s.
+        await expect.poll(() => page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.buffered.end(0)), { timeout: 10_000 }).toBeGreaterThan(3);
+        await page.waitForTimeout(1500); // The ring eases towards its value.
+        const fill = await fillOf(page);
+        expect(fill).toBeGreaterThan(0.2);
+        expect(fill).toBeLessThan(0.55);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m22$/);
     });
 
     test('a slow start that gets its data late plays, without showing the error first @cross-browser', async ({ page }) => {
