@@ -12,9 +12,6 @@
     /** Agreed minimum vertical space between an arrow and a button above or below it. */
     var ARROW_BUTTON_GAP = 6;
 
-    /** Rounding tolerance: browser zoom never changes a layout decision. */
-    var EPSILON = geometry.EPSILON;
-
     /** Allocate measured, single-row boxes without moving centered anchors. */
     function computeLayout(input) {
         var empty = function (status, reason, requests) {
@@ -119,7 +116,7 @@
                 alternatives.push(stage.y);
                 rowHeights.forEach(function (height) { alternatives.push(stage.y + stage.height - height); });
                 alternatives = alternatives.filter(function (y) {
-                    return y >= stage.y - EPSILON && rowHeights.some(function (height) { return y + height <= stage.y + stage.height + EPSILON; });
+                    return y >= stage.y && rowHeights.some(function (height) { return y + height <= stage.y + stage.height; });
                 })
                     .sort(function (a, b) { return Math.abs(a - box.y) - Math.abs(b - box.y) || a - b; })
                     .filter(function (y, i, values) { return values.indexOf(y) === i; }).slice(0, 8);
@@ -153,11 +150,11 @@
             }
             function candidatesAt(y) {
                 var candidates = [];
-                if (y < stage.y - EPSILON || !rowHeights.some(function (height) { return y + height <= stage.y + stage.height + EPSILON; })) return candidates;
+                if (y < stage.y || !rowHeights.some(function (height) { return y + height <= stage.y + stage.height; })) return candidates;
                 var heights = rowHeights.slice();
-                if (band && multiline && y === band.y && size.height <= band.height + EPSILON && box.ellipsisFirst !== true) heights = [band.height];
+                if (band && multiline && y === band.y && size.height <= band.height && box.ellipsisFirst !== true) heights = [band.height];
                 heights.forEach(function (height) {
-                    if (y + height > stage.y + stage.height + EPSILON) return;
+                    if (y + height > stage.y + stage.height) return;
                     // Controls only need to stay clear of each other; text keeps the gap.
                     // Text keeps its edge inset from the photo border, as buttons do.
                     var inset = Number.isFinite(box.edgeInset) ? Math.min(box.edgeInset, stage.width / 4) : 0;
@@ -174,8 +171,7 @@
                         if (box.lockX) {
                             var lockedX = Number.isFinite(box.preferredX) ? box.preferredX :
                                 Number.isFinite(box.preferredRight) ? box.preferredRight - size.width : null;
-                            if (lockedX === null || lockedX < range.start - EPSILON ||
-                                    lockedX + size.width > range.end + EPSILON) return;
+                            if (lockedX === null || lockedX < range.start || lockedX + size.width > range.end) return;
                             candidates.push({ x: lockedX, y: y, width: size.width, height: height, edgeDistance: 0,
                                 displacement: 0, fill: height !== size.height && height === (band && band.height) });
                             return;
@@ -184,12 +180,12 @@
                         if (box.anchor === 'center' && (!box.flexCenter || !homeRow(y))) {
                             // Only beside the top buttons may centered text leave the
                             // center; elsewhere it stays centered or is not shown.
-                            if (center < range.start - EPSILON || center > range.end + EPSILON) return;
+                            if (center < range.start || center > range.end) return;
                             capacity = 2 * Math.min(center - range.start, range.end - center);
                         }
                         var width = Math.min(size.width, capacity);
                         if (Number.isFinite(box.maxWidth)) width = Math.min(width, Math.max(box.minWidth, box.maxWidth));
-                        if (width < size.width - EPSILON && box.anchor !== 'center') {
+                        if (width < size.width && box.anchor !== 'center') {
                             // Narrowed text keeps its authored edge inset instead of
                             // sliding into the surface edge to win a few pixels.
                             var insetCapacity = box.anchor === 'left' && Number.isFinite(box.preferredX) ?
@@ -198,7 +194,7 @@
                                     Math.min(range.end, box.preferredRight) - range.start : capacity;
                             if (insetCapacity >= box.minWidth && insetCapacity > 0) width = Math.min(width, insetCapacity);
                         }
-                        if (width < box.minWidth - EPSILON || width <= 0) return;
+                        if (width < box.minWidth || width <= 0) return;
                         var x;
                         if (box.anchor === 'center' && box.flexCenter) {
                             // Centered text uses the whole free part of its row and
@@ -241,18 +237,18 @@
                 // Moving a following line down a little beats cutting its text,
                 // and centered text also moves down rather than leave the center.
                 var firstY = rowCandidates[0].y;
-                var fullWidth = function (candidate) { return candidate.width >= size.width - EPSILON; };
+                var fullWidth = function (candidate) { return candidate.width >= size.width; };
                 var centered = function (candidate) {
                     return fullWidth(candidate) && (!box.flexCenter || box.anchor !== 'center' || candidate.displacement <= 1);
                 };
                 var findRow = function (accept) {
                     var found = rowCandidates.filter(function (row) {
-                        return row.y > firstY && row.y - firstY <= box.fullWidthShift + EPSILON && row.candidates.some(accept);
+                        return row.y > firstY && row.y - firstY <= box.fullWidthShift && row.candidates.some(accept);
                     }).sort(function (a, b) { return a.y - b.y; })[0];
                     if (found) return found;
                     // Rows directly below the obstacles that cut this line.
                     var below = obstacles.map(function (obstacle) { return obstacle.y + obstacle.height + input.gap; })
-                        .filter(function (y) { return y > firstY && y - firstY <= box.fullWidthShift + EPSILON; })
+                        .filter(function (y) { return y > firstY && y - firstY <= box.fullWidthShift; })
                         .sort(function (a, b) { return a - b; });
                     for (var b = 0; b < below.length; b++) {
                         var candidatesBelow = candidatesAt(below[b]);
@@ -270,15 +266,15 @@
                 if (!candidates.length) { failure = failure === 'search-limit' ? failure : 'no-readable-interval'; }
                 for (var candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
                     var best = candidates[candidateIndex];
-                    if (box.wrap && !box.ellipsisFirst && best.width < size.width - EPSILON &&
+                    if (box.wrap && !box.ellipsisFirst && best.width < size.width &&
                             (!Number.isFinite(size.measuredAtWidth) || size.measuredAtWidth !== best.width)) {
                         if (!unresolved) unresolved = [{ id: box.id, width: best.width }];
                         return null;
                     }
                     var rect = { x: best.x, y: best.y, width: best.width, height: best.height };
                     var placement = { id: box.id, rect: rect,
-                        overflow: best.width < size.width - EPSILON && (!box.wrap || box.ellipsisFirst) ? 'ellipsis' : 'none',
-                        wrap: !!box.wrap && best.width < size.width - EPSILON && !box.ellipsisFirst };
+                        overflow: best.width < size.width && (!box.wrap || box.ellipsisFirst) ? 'ellipsis' : 'none',
+                        wrap: !!box.wrap && best.width < size.width && !box.ellipsisFirst };
                     if (box.group !== undefined) placement.group = box.group;
                     if (best.fill) placement.fill = true;
                     var result = search(index + 1, obstacles.concat([rect]), placements.concat([placement]));
@@ -329,8 +325,7 @@
         var counter = input.counter;
         var gap = input.gap;
         function fits(rect) {
-            return rect.x + rect.width + gap <= counter.x + EPSILON ||
-                rect.x >= counter.x + counter.width + gap - EPSILON;
+            return rect.x + rect.width + gap <= counter.x || rect.x >= counter.x + counter.width + gap;
         }
         function rowBottom(rect) {
             return host.y + host.height - (counter.y + counter.height) + (counter.height - rect.height) / 2;
@@ -349,8 +344,7 @@
         if (!geometry.validRect(stage) || stage.width <= 0 || stage.height <= 0) {
             return { profile: 'unmeasured', minSide: null, maxControls: 0, allowText: false };
         }
-        // A surface of exactly 80 or 200 px must not change class when zoom reports 199.99998.
-        var minSide = Math.min(stage.width, stage.height) + EPSILON;
+        var minSide = Math.min(stage.width, stage.height);
         // Keep the legacy Classic degradation thresholds unchanged. Modern
         // skins opt into the smaller target and typography zones below.
         if (controlsStyle === 'classic') {

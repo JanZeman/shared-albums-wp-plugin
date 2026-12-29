@@ -2135,11 +2135,12 @@
     // before whenever it still downloads while another video starts, which some browsers
     // (Firefox) do for a paused video. A video paused part way that is on the screen keeps
     // its frame too, so it goes on at once, up to WATCHED_FRAMES_MAX frames, until it is
-    // scrolled away. A video that only loaded ahead (prefetchNextVideo) has a frame of its
-    // own that is not counted here. Checked on play() and again once the video has started
-    // ('play'), when the player has stopped the others.
+    // scrolled away, or until the playing video runs out of data while it still downloads.
+    // A video that only loaded ahead (prefetchNextVideo) has a frame of its own that is not
+    // counted here. Checked on play() and again once the video has started ('play'), when
+    // the player has stopped the others.
     var WATCHED_FRAMES_KEPT = 2;
-    var WATCHED_FRAMES_MAX = 7;
+    var WATCHED_FRAMES_MAX = 6;
     var watchedFrames = [];
     var framesOnScreen = null;
 
@@ -2163,8 +2164,10 @@
         trimWatchedFrames();
     }
 
-    function trimWatchedFrames() {
-        watchedFrames.slice(1).forEach(function(other, i) {
+    // starved: the playing video waits for data. Paused videos that still download then
+    // lose their frames even on the screen, so the line is left to the playing one.
+    function trimWatchedFrames(starved) {
+        watchedFrames.slice(1).forEach(function(other) {
             var real = other._jzsaRealVideo();
             if (real && !real.paused) {
                 return; // Never one that plays.
@@ -2174,13 +2177,13 @@
                 other._jzsaReleaseFrame();
                 return;
             }
-            if (real && !real.ended && real.currentTime > 0.05 && isOnScreen(other)) {
-                return;
-            }
             // No real video: the browser emptied the frame (moved).
             // The frame also holds the 1080p copy (attachQualityUpgrade), which loads on its own.
             var loading = real && Array.prototype.some.call(real.ownerDocument.querySelectorAll('video'), isStillLoading);
-            if (!real || kept >= WATCHED_FRAMES_KEPT || loading) {
+            if (real && !real.ended && real.currentTime > 0.05 && isOnScreen(other) && !(starved && loading)) {
+                return;
+            }
+            if (kept >= WATCHED_FRAMES_KEPT || loading) {
                 other._jzsaReleaseFrame();
             }
         });
@@ -2257,12 +2260,20 @@
                 video.currentTime = startAt; // Where it starts once it has loaded.
                 startAt = 0;
             }
+            // Playing, as opposed to still getting going after play() (a start or a resume).
+            var underWay = false;
             MEDIA_EVENTS.forEach(function(type) {
                 video.addEventListener(type, function() {
                     if (video === real) {
                         videoEl.dispatchEvent(new Event(type));
                         if (type === 'play') {
+                            underWay = false;
                             keepWatchedFrame(videoEl);
+                        } else if (type === 'playing') {
+                            underWay = true;
+                        } else if (type === 'waiting' && underWay && !video.paused && watchedFrames[0] === videoEl) {
+                            // It ran out of data while playing: other downloads give way.
+                            trimWatchedFrames(true);
                         }
                     }
                 });

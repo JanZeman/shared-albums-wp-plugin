@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
+import { test, expect, type Page, type Locator, type Route } from '@playwright/test';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { gotoFixture } from './support/navigation';
@@ -274,6 +274,53 @@ test.describe('Several videos on a page', () => {
         // Back on the screen: still its picture and moment.
         await tile(page, 0).scrollIntoViewIfNeeded();
         await expectPausedAt(tile(page, 0), 1.5);
+    });
+
+    test('R13: when the playing video runs out of data, a paused one that still downloads gives way @cross-browser', async ({ page, browserName }) => {
+        test.skip(browserName === 'webkit', 'Playwright WebKit sends no Range header to a route: no slow download.');
+        /** A part of a video, as asked for, at most piece bytes. */
+        const part = (route: Route, piece: number) => {
+            const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || 'bytes=0-')!;
+            const from = Number(range[1]);
+            return { from, to: Math.min(range[2] ? Number(range[2]) : VIDEO.length - 1, from + piece - 1) };
+        };
+        const send = (route: Route, from: number, to: number) => route.fulfill({
+            status: 206, body: VIDEO.subarray(from, to + 1), contentType: 'video/mp4',
+            headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${VIDEO.length}` },
+        }).catch(() => {});
+        // The first video downloads slowly, so it still downloads once paused.
+        await page.route(/jzsa-e2e-video-one=m22$/, async (route) => {
+            const { from, to } = part(route, 8 * 1024);
+            await new Promise((done) => setTimeout(done, 500));
+            await send(route, from, to);
+        });
+        // The second one gets its first 64 KB at once, and the rest only once the first has
+        // given way: until then it runs out of data while it plays.
+        let giveWay = () => {};
+        const gaveWay = new Promise<void>((done) => { giveWay = done; });
+        const FIRST_PART = 64 * 1024;
+        await page.route(/jzsa-e2e-video-two=m22$/, async (route) => {
+            const { from, to } = part(route, 16 * 1024);
+            if (from >= FIRST_PART && from < VIDEO.length - 32 * 1024) {
+                await gaveWay;
+            }
+            await send(route, from, from < FIRST_PART ? Math.min(to, FIRST_PART - 1) : to);
+        });
+
+        await start(tile(page, 0));
+        await playsPast(tile(page, 0), 1);
+        await start(tile(page, 1));
+        await playsPast(tile(page, 1), 0.3);
+        // Not on its start: the paused one on the screen keeps its frame while the other gets going.
+        await expect(tile(page, 0).locator('.jzsa-video-frame')).toHaveCount(1);
+        await expectPausedAt(tile(page, 0), 1);
+
+        // Out of data while playing: the paused one gives way, with its moment, picture and bar.
+        await expect(tile(page, 0).locator('.jzsa-video-frame')).toHaveCount(0, { timeout: 20_000 });
+        giveWay();
+        await expectPausedAt(tile(page, 0), 1);
+        const stoppedAt = (await look(tile(page, 1))).time;
+        await playsPast(tile(page, 1), stoppedAt + 0.5);
     });
 
     test('R7: a start still pending ends once another video starts @cross-browser', async ({ page }) => {
