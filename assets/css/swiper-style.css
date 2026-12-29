@@ -3373,6 +3373,7 @@ html.jzsa-lightbox-open body {
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error .jzsa-video-retry-icon {
     width: var(--jzsa-new-control-video-glyph);
     height: var(--jzsa-new-control-video-glyph);
+    --jzsa-video-retry-scale: 1.2;
 }
 
 .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading {
@@ -3568,12 +3569,19 @@ html.jzsa-lightbox-open body {
     stroke-width: 2.4;
     stroke-linecap: round;
     stroke-linejoin: round;
+    /* Plyr moves its play triangle 2px right to look centered; the arrow is round and
+       sits exactly in the middle. A little larger than the triangle (0.8 in Classic, the
+       glyph size in the other styles), by its scale only: the button keeps its size. */
+    --jzsa-video-retry-scale: 0.96;
+    position: relative;
+    left: 0;
+    transform-origin: 50% 50%;
     animation: jzsa-video-nudge 3s ease-in-out infinite;
 }
 
 @keyframes jzsa-video-nudge {
-    0%, 80%, 100% { transform: scale(0.8) rotate(0); }
-    88% { transform: scale(0.8) rotate(-40deg); }
+    0%, 80%, 100% { transform: scale(var(--jzsa-video-retry-scale, 0.96)) rotate(0); }
+    88% { transform: scale(var(--jzsa-video-retry-scale, 0.96)) rotate(-40deg); }
 }
 
 /* One short line under the play button, never in a corner. */

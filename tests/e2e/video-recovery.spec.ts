@@ -145,6 +145,27 @@ async function buttonLooks(page: Page): Promise<Record<string, { triangle: boole
     return looks;
 }
 
+/** How far the middle of an icon in the big button is from the button's middle, in px, in every style; and its size. */
+async function iconCentering(page: Page, icon: string): Promise<Record<string, { dx: number; dy: number; width: number }>> {
+    const result: Record<string, { dx: number; dy: number; width: number }> = {};
+    for (const style of CONTROLS_STYLES) {
+        await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
+        result[style] = await page.locator(BIG).evaluate((button, selector) => {
+            const el = button.querySelector(selector) as SVGElement;
+            // At rest: a turn around the middle keeps the middle, but its box would grow.
+            const animations = el.getAnimations();
+            animations.forEach((a) => { a.pause(); a.currentTime = 0; });
+            const b = button.getBoundingClientRect();
+            const r = el.getBoundingClientRect();
+            animations.forEach((a) => a.play());
+            const round = (n: number) => Math.round(n * 100) / 100;
+            return { dx: round(r.x + r.width / 2 - (b.x + b.width / 2)), dy: round(r.y + r.height / 2 - (b.y + b.height / 2)), width: round(r.width) };
+        }, icon);
+    }
+    await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
+    return result;
+}
+
 const fillOf = (page: Page) => page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)
     .evaluate((wrapper: HTMLElement) => Number(wrapper.style.getPropertyValue('--jzsa-video-wait-fill') || 0));
 
@@ -340,6 +361,12 @@ test.describe('Video recovery', () => {
         await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 40_000 });
         // A retry arrow at the size of the button before, and one short line, in every controls style.
         await expect(page.locator(`${BIG} .jzsa-video-retry-icon`)).toBeVisible();
+        // Exactly in the middle of the button, in every style.
+        for (const [style, at] of Object.entries(await iconCentering(page, '.jzsa-video-retry-icon'))) {
+            expect(Math.abs(at.dx), `${style} ${JSON.stringify(at)}`).toBeLessThan(0.5);
+            expect(Math.abs(at.dy), `${style} ${JSON.stringify(at)}`).toBeLessThan(0.5);
+            console.log('RETRY', style, JSON.stringify(at));
+        }
         for (const [style, look] of Object.entries(await buttonLooks(page))) {
             expect(look, style).toEqual({ triangle: false, ring: false, retry: true, size: idle[style].size });
         }
@@ -531,6 +558,11 @@ test.describe('Video recovery', () => {
         await page.locator(BIG).click();
         await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-loading/);
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-show-duration/);
+        // The pause sign sits exactly in the middle of the ring, in every style.
+        for (const [style, at] of Object.entries(await iconCentering(page, '.jzsa-video-cancel-icon'))) {
+            expect(Math.abs(at.dx), `${style} ${JSON.stringify(at)}`).toBeLessThan(0.5);
+            expect(Math.abs(at.dy), `${style} ${JSON.stringify(at)}`).toBeLessThan(0.5);
+        }
         await expect(page.locator(`${BIG} svg`).first()).toBeHidden();
         // The same in every controls style (the newer ones draw the triangle as ::before).
         // The video owns the album: its counter is gone at once and stays gone once it plays.
