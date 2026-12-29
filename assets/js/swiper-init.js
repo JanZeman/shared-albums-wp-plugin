@@ -3928,9 +3928,9 @@
             // How a wait looks: the arc spins for the first WAIT_PROGRESS_MS, then the ring
             // fills with how much of what the video needs to play through without stopping
             // has arrived, from the speed the data really comes at. The fill never goes back;
-            // standing still for WAIT_STUCK_MS, a glint runs round its empty part. Past
-            // WAIT_SLOW_MS, the first time on the page one short line under the button says
-            // why, for WAIT_NOTE_MS. A wait lasts until the picture moves: a browser that says
+            // standing still for WAIT_STUCK_MS, a glint runs round its empty part. With the
+            // first glint, or past WAIT_SLOW_MS at the latest, the first time on the page one
+            // short line under the button says why, for WAIT_NOTE_MS. A wait lasts until the picture moves: a browser that says
             // it plays without moving does not start it over. Shape and motion only: the
             // colors stay the controls colors of the album.
             //
@@ -3940,16 +3940,25 @@
             var WAIT_PROGRESS_MS = 3000;
             var WAIT_SLOW_MS = 10000;
             var WAIT_STUCK_MS = 2000;
-            var WAIT_NOTE_MS = 3000;
+            var WAIT_NOTE_MS = 5000;
             var WAIT_RATE_MS = 2000; // Data must have come this long before its speed counts.
             var WAIT_TICK_MS = 250;
             var noteKind = '';
             var noteTimer = null;
+            // "Low connectivity", once a page.
+            function showSlowNote() {
+                if (!slowVideoNoteShown) {
+                    slowVideoNoteShown = true;
+                    showNote(jzsaI18n('videoLowConnectivity') || 'Low connectivity', WAIT_NOTE_MS, 'slow');
+                }
+            }
+
             function watchWait(s) {
                 var since = 0;
                 var waitAt = 0;
                 var fill = 0;
                 var grewAt = 0; // When the fill last grew: standing still for WAIT_STUCK_MS shows the glint.
+                var grewFill = 0;
                 var rate = null; // { at, ahead, src }: first data seen of the current source.
                 s.look = setInterval(function() {
                     var waiting = $playLarge.hasClass('jzsa-plyr-loading') || $wrapper.hasClass('jzsa-video-buffering');
@@ -3998,22 +4007,24 @@
                         }
                         // The fill only grows, or stands: a smaller target (another source, such as
                         // 360p on a slow line, starts from nothing) never takes it back.
-                        var next = fill + (target - fill) * 0.3;
-                        if (next > fill + 0.005 || !grewAt) {
+                        fill = Math.max(fill, fill + (target - fill) * 0.3);
+                        // Grown by a visible step (1 %) since: it is still coming.
+                        if (!grewAt || fill > grewFill + 0.01) {
                             grewAt = now;
+                            grewFill = fill;
                         }
-                        fill = Math.max(fill, next);
                         $wrapper[0].style.setProperty('--jzsa-video-wait-fill', Math.max(0.03, fill).toFixed(3));
                         $wrapper.addClass('jzsa-video-wait-progress');
                         // Standing still, a glint runs round the empty part: it keeps trying.
-                        $wrapper.toggleClass('jzsa-video-wait-stuck', now - grewAt >= WAIT_STUCK_MS);
+                        var stuck = now - grewAt >= WAIT_STUCK_MS;
+                        $wrapper.toggleClass('jzsa-video-wait-stuck', stuck);
+                        if (stuck) {
+                            showSlowNote(); // With the first glint, so the two belong together.
+                        }
                     }
                     if (waited >= WAIT_SLOW_MS) {
                         $wrapper.addClass('jzsa-video-wait-slow');
-                        if (!slowVideoNoteShown) {
-                            slowVideoNoteShown = true;
-                            showNote(jzsaI18n('videoLowConnectivity') || 'Low connectivity', WAIT_NOTE_MS, 'slow');
-                        }
+                        showSlowNote(); // Data that trickles brings no glint: at the latest now.
                     }
                 }, WAIT_TICK_MS);
             }

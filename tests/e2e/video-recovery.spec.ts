@@ -354,7 +354,7 @@ test.describe('Video recovery', () => {
         await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/);
     });
 
-    test('a long wait spins, then fills its ring, runs a glint round it while it stands, and says "Low connectivity" once a page for a moment @cross-browser', async ({ page }) => {
+    test('a long wait spins, then fills its ring, runs a glint round it while it stands, and with the first glint says "Low connectivity" once a page for 5 s @cross-browser', async ({ page }) => {
         test.setTimeout(90_000);
         const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
         const NOTE = `${WRAPPER} > .jzsa-video-note`;
@@ -365,28 +365,34 @@ test.describe('Video recovery', () => {
         await page.waitForTimeout(1500);
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-progress/);
         await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-progress/, { timeout: 4_000 });
+        // No data, so the ring stands: 2 s later the glint comes, and with it, at the same
+        // moment, "Low connectivity", so the visitor learns what the glint means.
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-stuck|jzsa-video-note-on/);
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-stuck/, { timeout: 4_000 });
+        const together = await page.locator(WRAPPER).evaluate((wrapper) => wrapper.classList.contains('jzsa-video-note-on'));
+        expect(together).toBe(true);
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-slow/);
-        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/, { timeout: 9_000 });
-        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-note-on/);
-        // No data, so the ring stands: a glint runs round it (it keeps trying), in every
-        // style, and the button itself stays as it is (no pulse).
-        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-stuck/);
+        await expect(page.locator(NOTE)).toHaveText('Low connectivity');
+        // A glint runs round the ring (it keeps trying) in every style, and the button
+        // itself stays as it is (no pulse).
         for (const style of CONTROLS_STYLES) {
             await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
             const look = await page.locator(BIG).evaluate((button) => [getComputedStyle(button, '::after').animationName, getComputedStyle(button).animationName]);
             expect(look, style).toEqual(['jzsa-video-glint', 'none']);
         }
         await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
-        await expect(page.locator(NOTE)).toHaveText('Low connectivity');
-        // Only for a moment: then the ring alone tells it.
-        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-note-on/, { timeout: 5_000 });
-        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/);
+        // Long enough to be read (5 s), then the glint alone tells it.
+        await page.waitForTimeout(3500);
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-note-on/);
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-note-on/, { timeout: 3_000 });
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-stuck/);
 
         // Left and started again: the same look, but the line does not come back on this page.
         await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.pause());
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-progress|jzsa-video-wait-slow/);
         await page.locator(BIG).click({ force: true });
-        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/, { timeout: 12_000 });
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-stuck/, { timeout: 8_000 });
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/, { timeout: 8_000 });
         await page.waitForTimeout(500);
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-note-on/);
 
@@ -471,6 +477,12 @@ test.describe('Video recovery', () => {
         expect(fill).toBeGreaterThan(0.2);
         expect(fill).toBeLessThan(0.55);
         await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m22$/);
+        // Data that trickles in keeps the ring growing: no glint, and "Low connectivity"
+        // comes at 10 s at the latest.
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-stuck/);
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-note-on/, { timeout: 8_000 });
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/);
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-stuck/);
     });
 
     test('the ring of a wait never goes back, and a glint runs round it only while it stands @cross-browser', async ({ page }) => {
