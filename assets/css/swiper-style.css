@@ -3359,6 +3359,13 @@ html.jzsa-lightbox-open body {
     visibility: hidden;
 }
 
+/* The newer control styles draw the triangle as ::before: gone too while it starts
+   and after a failure (where the retry arrow takes its place). */
+.jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading::before,
+.jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error::before {
+    display: none !important;
+}
+
 .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading {
     visibility: visible !important;
     opacity: 1 !important;

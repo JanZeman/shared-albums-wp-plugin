@@ -436,6 +436,11 @@ test.describe('Video recovery', () => {
         await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-loading/);
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-show-duration/);
         await expect(page.locator(`${BIG} svg`).first()).toBeHidden();
+        // The newer control styles draw the triangle as ::before.
+        for (const style of ['outline', 'soft', 'circular', 'classic']) {
+            await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
+            expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button, '::before').display)).toBe('none');
+        }
         google.held.clear();
         google.release();
     });
