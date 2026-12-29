@@ -712,6 +712,9 @@ test.describe('Google video renditions - playback', () => {
     // The page keeps at most two frames of watched videos: the one playing and the one
     // before it. A frame that only loaded the next video ahead is not counted.
     test.describe('kept frames', () => {
+        // One album on the screen at a time: a paused video on the screen keeps its frame
+        // (video-rules.spec.ts), these are about the ones that do not.
+        test.use({ viewport: { width: 1280, height: 320 } });
         const OTHER = '#jzsa-e2e-video-lightbox';
         const big = (page: Page, album: string) => page.locator(`${album} .swiper-slide-active .plyr__control--overlaid`);
         const playerIn = (page: Page, album: string) => page.locator(`${album} .swiper-slide-active video.jzsa-video-player`);
@@ -782,11 +785,13 @@ test.describe('Google video renditions - playback', () => {
             await startIn(page, OTHER);
             expect(await watchedFrames(page)).not.toContain(`${ALBUM.slice(1)} one`);
             await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
-            expect(await playerIn(page, ALBUM).evaluate((video: any) => [!!video._jzsaPlyr, video.paused, video.currentTime])).toEqual([true, true, 0]);
-            await expect(big(page, ALBUM)).toBeVisible();
+            // Paused where another video interrupted it (video-rules.spec.ts).
+            expect(await playerIn(page, ALBUM).evaluate((video: any) => [!!video._jzsaPlyr, video.paused, video.currentTime > 0.3])).toEqual([true, true, true]);
+            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).toHaveClass(/jzsa-video-paused/);
 
             await startIn(page, ALBUM);
-            expect(await watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${OTHER.slice(1)} two`].sort());
+            // It goes on from its moment: poll until its new frame has played.
+            await expect.poll(() => watchedFrames(page)).toEqual([`${ALBUM.slice(1)} one`, `${OTHER.slice(1)} two`].sort());
         });
 
         test('a video paused part way stays paused there without its frame, and goes on from there @cross-browser', async ({ page }) => {
@@ -839,6 +844,8 @@ test.describe('Google video renditions - playback', () => {
             // Another way to start than the big button: the other video is still playing at play().
             await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
             await expect.poll(() => playerIn(page, OTHER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+            // Off the screen: on it, a paused video keeps its frame (video-rules.spec.ts).
+            await page.locator(OTHER).evaluate((album) => window.scrollTo(0, album.getBoundingClientRect().bottom + window.scrollY + 50));
             await expect(page.locator(`${OTHER} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
             expect(await keptFrames(page)).toBe(1);
         });
