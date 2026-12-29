@@ -531,6 +531,43 @@ test.describe('Video recovery', () => {
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-stuck/);
     });
 
+    test('the big button takes the video controls color in every style: triangle, duration and the arc that waits @cross-browser', async ({ page }) => {
+        // The fixture sets video-controls-color #00b2ff; nothing on the button may stay white.
+        const blue = /0, 178, 255|0\.698039/; // rgb(0, 178, 255), or as color-mix gives it back
+        const colors = async () => {
+            const result: Record<string, Record<string, string>> = {};
+            for (const style of CONTROLS_STYLES) {
+                await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
+                result[style] = await page.locator(BIG).evaluate((button, classic) => {
+                    const wrapper = button.closest('.jzsa-video-wrapper')!;
+                    const svg = button.querySelector('svg:not(.jzsa-video-retry-icon):not(.jzsa-video-cancel-icon)');
+                    if (!wrapper.querySelector('.jzsa-video-duration')) { // This fixture has no length: the badge as the plugin adds it.
+                        wrapper.insertAdjacentHTML('beforeend', '<span class="jzsa-video-duration">0:11</span>');
+                    }
+                    return {
+                        triangle: classic ? getComputedStyle(svg!).color : getComputedStyle(button, '::before').backgroundColor,
+                        duration: getComputedStyle(wrapper.querySelector('.jzsa-video-duration')!).color,
+                        arc: getComputedStyle(button, '::after').borderTopColor,
+                    };
+                }, style === 'classic');
+            }
+            await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
+            return result;
+        };
+        await ready(page);
+        const idle = await colors();
+        for (const [style, look] of Object.entries(idle)) {
+            expect(look.triangle, style).toMatch(blue);
+            expect(look.duration, style).toMatch(blue);
+        }
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-loading/);
+        for (const [style, look] of Object.entries(await colors())) {
+            expect(look.arc, style).toMatch(blue);
+        }
+    });
+
     test('a start the browser calls playing but that never moves still gives up at its start limit, loads nothing ahead, and never counts as started @cross-browser', async ({ page }) => {
         test.setTimeout(90_000);
         const heal: string[] = [];

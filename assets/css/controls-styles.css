@@ -437,7 +437,7 @@
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .swiper-button-play-pause .jzsa-countdown-ring circle:first-child { opacity: var(--jzsa-new-control-ring-track-opacity); }
 
 /* Existing Plyr actions only; no vendor source or playback logic is changed. */
-/* The big play button looks like the album's own buttons; its triangle stays white. */
+/* The big play button looks like the album's own buttons; its triangle takes the video controls color. */
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-video-wrapper .plyr__control--overlaid {
 	border: 1px solid var(--jzsa-new-control-border);
 	border-radius: 50%;
@@ -449,7 +449,7 @@
 	display: block;
 	width: var(--jzsa-new-control-video-glyph);
 	height: var(--jzsa-new-control-video-glyph);
-	background: #fff;
+	background: var(--jzsa-video-controls-color, #fff);
 	-webkit-mask: url('../images/controls/play.svg') center / contain no-repeat;
 	mask: url('../images/controls/play.svg') center / contain no-repeat;
 }
