@@ -3352,9 +3352,13 @@ html.jzsa-lightbox-open body {
     display: block;
 }
 
-/* Play button while the video starts: it stays exactly as it was (triangle and
-   duration), above Plyr's own hide, until the video really plays. A thin arc runs
-   around its edge from the click on, so the wait shows. */
+/* Play button while the video starts: from the click on, the triangle and the duration
+   go and the dark circle stays, above Plyr's own hide, with a thin arc around its edge,
+   until the video really plays. Nothing invites a second click. */
+.jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading svg {
+    visibility: hidden;
+}
+
 .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading {
     visibility: visible !important;
     opacity: 1 !important;

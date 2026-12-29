@@ -3644,10 +3644,10 @@
 
             function setPlaybackState(nextState) {
                 playbackState = nextState;
-                // The duration stays with the triangle at the start: also while the video
-                // starts, until it plays. Going on after a pause shows no duration.
+                // The duration stays with the triangle before the start; from the click on
+                // only the ring shows. Going on after a pause shows no duration.
                 var partWay = videoEl.currentTime > 0.05 && !videoEl.ended;
-                if ((nextState === VIDEO_STATE_IDLE || nextState === VIDEO_STATE_STARTING) &&
+                if (nextState === VIDEO_STATE_IDLE &&
                     !partWay && !$playLarge.hasClass('jzsa-plyr-error')) {
                     $wrapper.addClass('jzsa-show-duration');
                 } else {

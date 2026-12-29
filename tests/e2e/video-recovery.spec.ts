@@ -427,6 +427,19 @@ test.describe('Video recovery', () => {
         await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m22$/);
     });
 
+    test('from the click on, a start shows only its ring: no triangle and no duration @cross-browser', async ({ page }) => {
+        await ready(page);
+        const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-show-duration/);
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-loading/);
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-show-duration/);
+        await expect(page.locator(`${BIG} svg`).first()).toBeHidden();
+        google.held.clear();
+        google.release();
+    });
+
     test('a slow start that gets its data late plays, without showing the error first @cross-browser', async ({ page }) => {
         await ready(page);
         google.held.add('jzsa-e2e-video-one');
