@@ -3484,16 +3484,16 @@ html.jzsa-lightbox-open body {
 }
 
 /* The whole wait, from the click on, the button breathes: circle, its edge and the ring
-   grow a little together and back. Only the scale property, so the button keeps its
-   own transform (position and size). */
+   grow a little together around its center and back, in its own transform (centered,
+   scaled with the container). */
 .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading,
 .jzsa-video-wrapper.jzsa-video-buffering .plyr__control--overlaid {
     animation: jzsa-video-breathe 2.4s ease-in-out infinite;
 }
 
 @keyframes jzsa-video-breathe {
-    0%, 100% { scale: 1; }
-    50% { scale: 1.05; }
+    0%, 100% { transform: translate(-50%, -50%) scale(var(--jzsa-play-scale)); }
+    50% { transform: translate(-50%, -50%) scale(calc(var(--jzsa-play-scale) * 1.025)); }
 }
 
 /* After a failure the button shows a retry arrow that nudges now and then. */

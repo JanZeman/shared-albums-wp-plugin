@@ -486,6 +486,17 @@ test.describe('Video recovery', () => {
         // The whole button, so its circle, its edge and the ring move as one.
         expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button).animationName)).toContain('jzsa-video-breathe');
         expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button, '::after').animationName)).not.toContain('jzsa-video-breathe');
+        // Around its own center: it grows, but its middle stays where it was.
+        const centers: number[][] = [];
+        for (let i = 0; i < 8; i++) {
+            centers.push(await page.locator(BIG).evaluate((button) => { const r = button.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; }));
+            await page.waitForTimeout(150);
+        }
+        expect(Math.max(...centers.map((c) => c[2])) - Math.min(...centers.map((c) => c[2]))).toBeGreaterThan(0.3);
+        for (const [x, y] of centers) {
+            expect(Math.abs(x - centers[0][0])).toBeLessThan(0.3);
+            expect(Math.abs(y - centers[0][1])).toBeLessThan(0.3);
+        }
         // The same size as before the click: the ring does not jump.
         for (const [style, look] of Object.entries(await buttonLooks(page))) {
             expect(look, style).toEqual({ triangle: false, ring: true, retry: false, size: idle[style].size });
