@@ -902,6 +902,11 @@
     // visitor had paused it, and a start or a recovery still under way ends.
     function stopOtherVideos(current) {
         $('video.jzsa-video-player').not(current).each(function() {
+            // A video without its player has never played: nothing to stop. Its pause()
+            // would cost Safari on iOS about 11 ms each (about 1 s on a page of 100 videos).
+            if (this.paused && !this._jzsaPlyr) {
+                return;
+            }
             try { this.pause(); } catch (e) { /* ignore */ }
         });
     }

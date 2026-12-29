@@ -531,6 +531,23 @@ test.describe('Video recovery', () => {
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-stuck/);
     });
 
+    test('a start leaves alone the videos of the page that never played (Safari on iOS pays for each pause) @cross-browser', async ({ page }) => {
+        await ready(page);
+        const others = await page.evaluate(() => {
+            (window as any).jzsaE2ePauses = 0;
+            const pause = HTMLMediaElement.prototype.pause;
+            HTMLMediaElement.prototype.pause = function (this: HTMLVideoElement & { _jzsaPlyr?: unknown }) {
+                if (this.classList.contains('jzsa-video-player') && !this._jzsaPlyr) (window as any).jzsaE2ePauses++;
+                return pause.call(this);
+            };
+            return document.querySelectorAll('video.jzsa-video-player').length;
+        });
+        expect(others).toBeGreaterThan(1);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.5);
+        expect(await page.evaluate(() => (window as any).jzsaE2ePauses)).toBe(0);
+    });
+
     test('the big button takes the video controls color in every style: triangle, duration and the arc that waits @cross-browser', async ({ page }) => {
         // The fixture sets video-controls-color #00b2ff; nothing on the button may stay white.
         const blue = /0, 178, 255|0\.698039/; // rgb(0, 178, 255), or as color-mix gives it back
