@@ -3393,8 +3393,7 @@ html.jzsa-lightbox-open body {
     border-radius: 50%;
     opacity: 0;
     /* Fades in, so a fast start only shows a hint of it. */
-    /* It also breathes (grows and shrinks a little) from the click on, the whole wait. */
-    animation: jzsa-plyr-spin 0.8s linear infinite, jzsa-loader-appear 0.15s ease-in forwards, jzsa-video-breathe 2.4s ease-in-out infinite;
+    animation: jzsa-plyr-spin 0.8s linear infinite, jzsa-loader-appear 0.15s ease-in forwards;
 }
 
 /* Waiting for data while it plays: the arc alone, without the play button. */
@@ -3481,13 +3480,20 @@ html.jzsa-lightbox-open body {
     background: conic-gradient(var(--jzsa-video-controls-color, #fff) calc(var(--jzsa-video-wait-fill, 0) * 1turn), color-mix(in srgb, var(--jzsa-video-controls-color, #fff) 30%, transparent) 0);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
     mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+    animation: none;
+}
+
+/* The whole wait, from the click on, the button breathes: circle, its edge and the ring
+   grow a little together and back. Only the scale property, so the button keeps its
+   own transform (position and size). */
+.jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading,
+.jzsa-video-wrapper.jzsa-video-buffering .plyr__control--overlaid {
     animation: jzsa-video-breathe 2.4s ease-in-out infinite;
 }
 
-/* Only the scale: the spin turns the ring with transform at the same time. */
 @keyframes jzsa-video-breathe {
     0%, 100% { scale: 1; }
-    50% { scale: 1.15; }
+    50% { scale: 1.05; }
 }
 
 /* After a failure the button shows a retry arrow that nudges now and then. */
@@ -3542,7 +3548,8 @@ html.jzsa-lightbox-open body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .jzsa-video-wrapper .plyr__control--overlaid::after,
+    .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading,
+    .jzsa-video-wrapper.jzsa-video-buffering .plyr__control--overlaid,
     .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error .jzsa-video-retry-icon {
         animation: none;
     }

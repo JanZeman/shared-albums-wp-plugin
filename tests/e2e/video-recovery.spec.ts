@@ -138,7 +138,7 @@ async function buttonLooks(page: Page): Promise<Record<string, { triangle: boole
                 triangle: shown(plyrIcon) || (before.display !== 'none' && before.content !== 'none' && before.visibility !== 'hidden'),
                 ring: after.content !== 'none' && after.display !== 'none',
                 retry: shown(button.querySelector('.jzsa-video-retry-icon')),
-                size: `${Math.round(button.getBoundingClientRect().width)}x${Math.round(button.getBoundingClientRect().height)}`,
+                size: `${(button as HTMLElement).offsetWidth}x${(button as HTMLElement).offsetHeight}`, // Layout size, not the breathing scale.
             };
         });
     }
@@ -483,7 +483,9 @@ test.describe('Video recovery', () => {
         const counterShown = () => page.locator(`${ALBUM} > .swiper-pagination`).evaluate((el) => getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none');
         expect(await counterShown()).toBe(false);
         // It breathes from the click on.
-        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button, '::after').animationName)).toContain('jzsa-video-breathe');
+        // The whole button, so its circle, its edge and the ring move as one.
+        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button).animationName)).toContain('jzsa-video-breathe');
+        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button, '::after').animationName)).not.toContain('jzsa-video-breathe');
         // The same size as before the click: the ring does not jump.
         for (const [style, look] of Object.entries(await buttonLooks(page))) {
             expect(look, style).toEqual({ triangle: false, ring: true, retry: false, size: idle[style].size });
