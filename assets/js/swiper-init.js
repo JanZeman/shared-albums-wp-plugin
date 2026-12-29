@@ -873,33 +873,21 @@
         $(element).data('jzsaPlayingVideo', { index: index, time: video.currentTime, at: Date.now() });
     }
 
-    // How every video stops: a start still pending ends together with its recovery
-    // (_jzsaCancelLoading), then the video pauses and goes back to the beginning. Only
-    // the visitor's own pause keeps the moment. A viewer switch notes the moment of the
-    // video that plays beforehand and starts it there again (noteAlbumViewerSwitch,
+    // How every video stops: it pauses, which also ends a start or a recovery under way
+    // (its playback session), and goes back to the beginning. Only the visitor's own
+    // pause keeps the moment. A viewer switch notes the moment of the video that plays
+    // beforehand and starts it there again (noteAlbumViewerSwitch,
     // rememberPlayingViewerVideo).
     function stopVideo(videoEl) {
-        cancelVideoStart(videoEl);
         try {
-            if (videoEl._jzsaPlyr) {
-                videoEl._jzsaPlyr.stop();
-            } else {
-                videoEl.pause();
-            }
-            // Plyr leaves the moment of a video it knows no length of, such as one
-            // paused part way that has lost its frame (_jzsaReleaseFrame).
+            videoEl.pause();
+            // Also a video paused part way that has lost its frame (_jzsaReleaseFrame).
             if (videoEl.currentTime) {
                 videoEl.currentTime = 0;
             }
         } catch (e) { /* ignore */ }
-        // Plyr reports no pause for a video already paused (as for a drag on its bar).
+        // A video already paused reports no pause (as for a drag on its bar).
         $(videoEl).closest('.jzsa-album, .jzsa-gallery-album').removeClass('jzsa-video-playing').trigger('jzsa:video-stopped');
-    }
-
-    function cancelVideoStart(videoEl) {
-        if (typeof videoEl._jzsaCancelLoading === 'function') {
-            try { videoEl._jzsaCancelLoading(); } catch (e) { /* ignore */ }
-        }
     }
 
     // The visitor leaves these videos: the whole page on a switch between inline,
@@ -911,22 +899,10 @@
     }
 
     // Only one video plays on the page. Every other one pauses where it is, as if the
-    // visitor had paused it, and a start still pending ends.
+    // visitor had paused it, and a start or a recovery still under way ends.
     function stopOtherVideos(current) {
         $('video.jzsa-video-player').not(current).each(function() {
-            if (this.paused) {
-                cancelVideoStart(this);
-            } else {
-                // Its pause also ends a recovery under way; cancelling the start would
-                // take it back to the beginning.
-                try {
-                    if (this._jzsaPlyr) {
-                        this._jzsaPlyr.pause();
-                    } else {
-                        this.pause();
-                    }
-                } catch (e) { /* ignore */ }
-            }
+            try { this.pause(); } catch (e) { /* ignore */ }
         });
     }
 
@@ -2066,13 +2042,15 @@
     // Google's web renditions (H.264, index first, range requests). video-quality
     // picks the first one: "auto" and "720p" start with 720p (m22), "1080p" with
     // 1080p (m37), "original" with the original. Not every video has every
-    // rendition (no 1080p for a 720p upload, some answer 500), so an error moves
-    // on to the next one in GOOGLE_VIDEO_ORDER. Downloads keep the original.
-    // With "auto", attachQualityUpgrade adds 1080p while playing.
+    // rendition (no 1080p for a 720p upload, some answer 500), so a start that fails
+    // moves on to the next one in GOOGLE_VIDEO_ORDER. Never on to the original:
+    // browsers report a missing rendition and a lost connection alike, and a failing
+    // connection must not start a download of hundreds of MB. Downloads keep the
+    // original. With "auto", attachQualityUpgrade adds 1080p while playing.
     var GOOGLE_VIDEO_ORDER = {
-        'auto': ['m22', 'm37', 'm18', 'dv'],
-        '720p': ['m22', 'm37', 'm18', 'dv'],
-        '1080p': ['m37', 'm22', 'm18', 'dv'],
+        'auto': ['m22', 'm37', 'm18'],
+        '720p': ['m22', 'm37', 'm18'],
+        '1080p': ['m37', 'm22', 'm18'],
         'original': ['dv']
     };
     var GOOGLE_VIDEO_URL_PATTERN = /^(https:\/\/lh\d*\.googleusercontent\.com\/[^=?#]+)=(m\d+|dv)$/;
@@ -2107,6 +2085,31 @@
             return '';
         }
         return parsed.base + '=' + order[index + 1];
+    }
+
+    /** A fresh URL of a video in the rendition it plays now (its first one if it has none). */
+    function sameRenditionUrl(freshUrl, currentUrl, quality) {
+        var fresh = parseGoogleVideoUrl(freshUrl);
+        var current = parseGoogleVideoUrl(currentUrl);
+        return fresh && current ? fresh.base + '=' + current.rendition : videoPlaybackUrl(freshUrl, quality);
+    }
+
+    /**
+     * The one way the source of a video changes once the visitor has played it: another
+     * rendition, fresh URLs, or the same source loaded again after a failure. The new
+     * source starts at the given moment (the browser's default playback start position;
+     * Google's originals cannot seek, so they start over). Whoever calls it plays it.
+     */
+    function switchSource(videoEl, src, position) {
+        var old = videoEl.getAttribute('src') || '';
+        if (durationCache[old] && !durationCache[src]) {
+            durationCache[src] = durationCache[old];
+        }
+        videoEl.setAttribute('src', src);
+        videoEl.load();
+        if (position > 0.05) {
+            videoEl.currentTime = position;
+        }
     }
 
     function isGoogleRendition(src) {
@@ -2869,214 +2872,80 @@
     }
 
     /**
-     * Re-fetch fresh media URLs from Google Photos when video URLs expire (HTTP 400).
-     * One in-flight request per album container; returns a promise.
+     * Fresh media URLs of an album (Google's and Apple's video URLs expire), one request
+     * per album at a time. Each video that has not loaded anything yet gets its fresh URL,
+     * in its own rendition. One that has loaded keeps its source, and its data, until it
+     * needs a new one itself. Resolves with the fresh URL of triggerVideoEl (in the
+     * rendition it plays), or '' when the album has none for it.
      */
     var _refreshPromises = {};
-    var _refreshCount = 0;
-    var _newestRefresh = {}; // Album URL -> number and photos of its newest answered refresh.
 
-    function applyFreshMediaToContainer($albumContainer, freshPhotos, options) {
-        var opts = options || {};
-        var triggerVideoEl = opts.triggerVideoEl || null;
-        var reason = opts.reason || 'unknown';
-        var forceTriggerReload = !!opts.forceTriggerReload;
+    function refreshAlbumUrls($albumContainer, triggerVideoEl) {
+        // The container itself, else a parent or sibling (a gallery's slideshow is a sibling).
+        function albumAttr(name) {
+            var $holder = $albumContainer.closest('[' + name + ']');
+            if (!$holder.length) {
+                $holder = $albumContainer.siblings('[' + name + ']');
+            }
+            return $holder.attr(name) || '';
+        }
+        var albumUrl = albumAttr('data-album-url');
+        if (!albumUrl || typeof jzsaAjax === 'undefined') {
+            return $.Deferred().reject().promise();
+        }
+        var request = _refreshPromises[albumUrl];
+        if (!request) {
+            request = _refreshPromises[albumUrl] = $.ajax({
+                url: jzsaAjax.ajaxUrl,
+                type: 'POST',
+                data: {
+                    action: 'jzsa_refresh_urls',
+                    nonce: jzsaAjax.refreshNonce,
+                    album_url: albumUrl,
+                    album_access_token: albumAttr('data-album-access-token'),
+                    // Asked only once loading again has failed: the cached URLs are the old ones.
+                    force_refresh: 1
+                }
+            }).then(function(response) {
+                if (!response.success || !response.data || !response.data.photos) {
+                    return $.Deferred().reject().promise();
+                }
+                return applyBrowserPlayableVideos(response.data.photos);
+            }).always(function() {
+                delete _refreshPromises[albumUrl];
+            });
+        }
+        return request.then(function(freshPhotos) {
+            return applyFreshMediaToContainer($albumContainer, freshPhotos, triggerVideoEl);
+        });
+    }
+
+    function applyFreshMediaToContainer($albumContainer, freshPhotos, triggerVideoEl) {
         freshPhotos = alignFreshPhotosToShuffledOrder($albumContainer, freshPhotos);
         var freshVideos = freshPhotos.filter(function(p) { return p.type === 'video'; });
         var fallbackVideoCursor = 0;
-        var triggerUpdated = false;
-        var triggerSeenInMapping = false;
-
-        // Update data attribute so future renders use fresh URLs.
+        var triggerSrc = '';
         $albumContainer.attr('data-all-photos', JSON.stringify(freshPhotos));
-
         $albumContainer.find('video.jzsa-video-player').each(function() {
-            var videoEl = this;
-            var mediaIndex = parseInt(videoEl.getAttribute('data-jzsa-media-index') || '', 10);
-            var freshEntry = null;
-
-            if (!isNaN(mediaIndex) && mediaIndex >= 0 && mediaIndex < freshPhotos.length) {
-                var candidate = freshPhotos[mediaIndex];
-                if (candidate && candidate.type === 'video') {
-                    freshEntry = candidate;
-                }
-            }
-            if (!freshEntry && fallbackVideoCursor < freshVideos.length) {
-                freshEntry = freshVideos[fallbackVideoCursor++];
-            }
-            if (!freshEntry || !freshEntry.video) {
-                traceVideoHeal('refresh-map-skip', {
-                    reason: reason,
-                    containerId: $albumContainer.attr('id') || '',
-                    mediaIndex: isNaN(mediaIndex) ? null : mediaIndex
-                });
+            var mediaIndex = parseInt(this.getAttribute('data-jzsa-media-index') || '', 10);
+            var entry = !isNaN(mediaIndex) && freshPhotos[mediaIndex] && freshPhotos[mediaIndex].type === 'video' ?
+                freshPhotos[mediaIndex] : freshVideos[fallbackVideoCursor++];
+            if (!entry || !entry.video) {
                 return;
             }
-
-            var oldSrc = videoEl.getAttribute('src') || videoEl.src || '';
-            var freshSrc = videoPlaybackUrl(freshEntry.video, videoEl._jzsaVideoQuality);
-            $(videoEl).attr('src', freshSrc);
-            if (freshEntry.preview) {
-                $(videoEl).attr('poster', freshEntry.preview);
+            var freshSrc = sameRenditionUrl(entry.video, this.getAttribute('src') || '', this._jzsaVideoQuality);
+            if (this === triggerVideoEl) {
+                triggerSrc = freshSrc;
+                return;
             }
-            var srcChanged = oldSrc !== freshSrc;
-
-            var isTrigger = !!(triggerVideoEl && videoEl === triggerVideoEl);
-            if (isTrigger) {
-                triggerSeenInMapping = true;
+            if (entry.preview) {
+                this.setAttribute('poster', entry.preview);
             }
-            traceVideoHeal('refresh-map', {
-                reason: reason,
-                containerId: $albumContainer.attr('id') || '',
-                mediaIndex: isNaN(mediaIndex) ? null : mediaIndex,
-                trigger: isTrigger,
-                srcChanged: srcChanged,
-                oldSrc: shortMediaUrl(oldSrc),
-                newSrc: shortMediaUrl(freshSrc)
-            });
-
-            // Only force reload for the video that is currently recovering,
-            // and only when the URL actually changed.
-            if (isTrigger && (srcChanged || forceTriggerReload)) {
-                triggerUpdated = true;
-                videoEl.load();
+            if (this.readyState === 0 && this.networkState !== 2) {
+                this.setAttribute('src', freshSrc);
             }
         });
-
-        if (triggerVideoEl && !triggerUpdated && !triggerSeenInMapping && document.documentElement.contains(triggerVideoEl)) {
-            traceVideoHeal('refresh-trigger-fallback-load', {
-                reason: reason,
-                containerId: $albumContainer.attr('id') || '',
-                mediaIndex: triggerVideoEl.getAttribute('data-jzsa-media-index') || null
-            });
-            triggerVideoEl.load();
-        }
-    }
-
-    function refreshAlbumUrls($albumContainer, options) {
-        var opts = options || {};
-        var reason = opts.reason || 'unknown';
-        var triggerVideoEl = opts.triggerVideoEl || null;
-        var forceNetwork = !!opts.forceNetwork;
-        var forceTriggerReload = !!opts.forceTriggerReload;
-        var shouldApply = typeof opts.shouldApply === 'function' ? opts.shouldApply : null;
-
-        // Try the container itself, then walk up to find data-album-url
-        // (e.g. gallery slideshow is a sibling of the gallery container).
-        var albumUrl = $albumContainer.attr('data-album-url') || '';
-        if (!albumUrl) {
-            var $parent = $albumContainer.closest('[data-album-url]');
-            if (!$parent.length) {
-                $parent = $albumContainer.siblings('[data-album-url]');
-            }
-            albumUrl = $parent.attr('data-album-url') || '';
-        }
-        var albumAccessToken = $albumContainer.attr('data-album-access-token') || '';
-        if (!albumAccessToken) {
-            var $tokenParent = $albumContainer.closest('[data-album-access-token]');
-            if (!$tokenParent.length) {
-                $tokenParent = $albumContainer.siblings('[data-album-access-token]');
-            }
-            albumAccessToken = $tokenParent.attr('data-album-access-token') || '';
-        }
-        if (!albumUrl || typeof jzsaAjax === 'undefined') {
-            traceVideoHeal('refresh-skip-missing-context', {
-                reason: reason,
-                containerId: $albumContainer.attr('id') || '',
-                hasAlbumUrl: !!albumUrl,
-                hasAjax: typeof jzsaAjax !== 'undefined'
-            });
-            return $.Deferred().reject().promise();
-        }
-
-        // Deduplicate network calls per album URL; each caller still applies
-        // the fresh response to its own container.
-        if (!forceNetwork && _refreshPromises[albumUrl]) {
-            traceVideoHeal('refresh-reuse-inflight', {
-                reason: reason,
-                albumUrl: shortMediaUrl(albumUrl),
-                containerId: $albumContainer.attr('id') || ''
-            });
-            return _refreshPromises[albumUrl].then(function(freshPhotos) {
-                if (!shouldApply || shouldApply()) {
-                    applyFreshMediaToContainer($albumContainer, freshPhotos, {
-                        reason: reason,
-                        triggerVideoEl: triggerVideoEl,
-                        forceTriggerReload: forceTriggerReload
-                    });
-                }
-                return freshPhotos;
-            });
-        }
-
-        traceVideoHeal('refresh-fetch-start', {
-            reason: reason,
-            albumUrl: shortMediaUrl(albumUrl),
-            containerId: $albumContainer.attr('id') || '',
-            triggerMediaIndex: triggerVideoEl ? triggerVideoEl.getAttribute('data-jzsa-media-index') || null : null
-        });
-
-        var refreshNumber = ++_refreshCount;
-        var refreshRequest = $.ajax({
-            url: jzsaAjax.ajaxUrl,
-            type: 'POST',
-            data: {
-                action: 'jzsa_refresh_urls',
-                nonce: jzsaAjax.refreshNonce,
-                album_url: albumUrl,
-                album_access_token: albumAccessToken,
-                force_refresh: forceNetwork ? 1 : 0
-            }
-        }).then(function(response) {
-            if (!response.success || !response.data || !response.data.photos) {
-                traceVideoHeal('refresh-fetch-invalid-response', {
-                    reason: reason,
-                    albumUrl: shortMediaUrl(albumUrl),
-                    containerId: $albumContainer.attr('id') || ''
-                });
-                return $.Deferred().reject().promise();
-            }
-            traceVideoHeal('refresh-fetch-success', {
-                reason: reason,
-                albumUrl: shortMediaUrl(albumUrl),
-                containerId: $albumContainer.attr('id') || '',
-                mediaCount: response.data.photos.length
-            });
-            // A slow answer must not bring back older URLs than a later request already got.
-            var newest = _newestRefresh[albumUrl];
-            if (!newest || newest.number < refreshNumber) {
-                newest = _newestRefresh[albumUrl] = {
-                    number: refreshNumber,
-                    photos: applyBrowserPlayableVideos(response.data.photos)
-                };
-            }
-            return newest.photos;
-        }).fail(function(jqXHR, textStatus, errorThrown) {
-            traceVideoHeal('refresh-fetch-fail', {
-                reason: reason,
-                albumUrl: shortMediaUrl(albumUrl),
-                containerId: $albumContainer.attr('id') || '',
-                status: jqXHR && typeof jqXHR.status === 'number' ? jqXHR.status : null,
-                textStatus: textStatus || '',
-                error: errorThrown || ''
-            });
-        }).always(function() {
-            if (_refreshPromises[albumUrl] === refreshRequest) {
-                delete _refreshPromises[albumUrl];
-            }
-        });
-        _refreshPromises[albumUrl] = refreshRequest;
-
-        return refreshRequest.then(function(freshPhotos) {
-            if (!shouldApply || shouldApply()) {
-                applyFreshMediaToContainer($albumContainer, freshPhotos, {
-                    reason: reason,
-                    triggerVideoEl: triggerVideoEl,
-                    forceTriggerReload: forceTriggerReload
-                });
-            }
-            return freshPhotos;
-        });
+        return triggerSrc;
     }
 
     function getPhotoGlobalIndex(photo, fallbackIndex) {
@@ -3726,61 +3595,37 @@
                 }
             }, true);
 
-            // Loading state + auto-heal finite-state machine.
-            var LOADING_TIMEOUT_MS = 30000;
-            var STALL_WATCHDOG_MS = 5000;
-            var MAX_AUTO_HEAL_ATTEMPTS = 2;
-            var HEAL_RETRY_DELAY_MS = 50;
+            // PLAYBACK AND RECOVERY
+            //
+            // The browser itself waits out slow data and short gaps in the connection, so a
+            // video only gets help when it fails: an error, or no data at all for too long.
+            // A playback session runs from a play to a pause, a stop, the end or a failure
+            // for good; ending it ends whatever it still had to do (the session object is the
+            // only token). Before the first frame, a rendition that fails gives way to the
+            // next web rendition. Once the video has played, it keeps its rendition: the same
+            // source loads again at the same moment, at once, then with fresh album URLs, then
+            // every RETRY_DELAY_MS or as soon as the browser is back online, up to MAX_RETRIES
+            // times per session. Then it gives up: paused where it was, with the error on its
+            // play button, which tries again. It all talks to the video element (or its frame),
+            // never to Plyr, which only draws the controls.
+            var START_LIMIT_MS = 30000; // No data at all since the start: give up.
+            var STALL_LIMIT_MS = 10000; // No data while it waits part way: load it again.
+            var RETRY_DELAY_MS = 3000;
+            var MAX_RETRIES = 8;
 
             var VIDEO_STATE_IDLE = 'idle';
             var VIDEO_STATE_STARTING = 'starting';
-            var VIDEO_STATE_HEALING = 'healing';
             var VIDEO_STATE_PLAYING = 'playing';
             var VIDEO_STATE_FAILED = 'failed';
 
-            var loadingTimeout = null;
-            var stallWatchdogTimer = null;
             var playbackState = VIDEO_STATE_IDLE;
+            var session = null;
+            var resumeAt = 0; // Where a video that gave up goes on when the visitor tries again.
             // Play button starts in default triangle state - allow duration badge to show.
             $wrapper.addClass('jzsa-show-duration');
-            var autoHealAttempts = 0;
-            var healRunToken = 0;
             var plyrRef = this._jzsaPlyr;
             var videoEl = this;
-
-            function isStartingState() {
-                return playbackState === VIDEO_STATE_STARTING || playbackState === VIDEO_STATE_HEALING;
-            }
-
-            // A large file (the original) can take long to arrive. As long as data
-            // keeps coming, waiting is not a stall: recovery would only start the
-            // download again from the beginning.
-            var ORIGINAL_MAX_WAIT_MS = 300000;
-            var lastProgressAt = 0;
-            var loadStartedAt = 0;
-            videoEl.addEventListener('progress', function() {
-                lastProgressAt = Date.now();
-            });
-            videoEl.addEventListener('loadstart', function() {
-                loadStartedAt = Date.now();
-            });
-            function isStillDownloading() {
-                if (videoEl.networkState !== 2) {
-                    return false;
-                }
-                if (Date.now() - lastProgressAt < STALL_WATCHDOG_MS) {
-                    return true;
-                }
-                // A Google original with its index at the end reports no progress
-                // until all of it has arrived (up to several minutes for a big file).
-                var parsed = parseGoogleVideoUrl(videoEl.getAttribute('src') || '');
-                return !!parsed && parsed.rendition === 'dv' && videoEl.readyState === 0 &&
-                    Date.now() - loadStartedAt < ORIGINAL_MAX_WAIT_MS;
-            }
-
-            function isPlaybackActive() {
-                return isStartingState() || playbackState === VIDEO_STATE_PLAYING;
-            }
+            var pauseVideo = videoEl.pause;
 
             function setPlaybackState(nextState) {
                 playbackState = nextState;
@@ -3800,471 +3645,266 @@
                     containerId: $albumContainer.attr('id') || '',
                     mediaIndex: videoEl.getAttribute('data-jzsa-media-index') || null,
                     state: playbackState,
-                    waitingForPlay: isStartingState(),
-                    healingInProgress: playbackState === VIDEO_STATE_HEALING,
-                    playing: playbackState === VIDEO_STATE_PLAYING || !!(plyrRef && plyrRef.playing),
-                    attempts: autoHealAttempts,
-                    currentTime: (typeof videoEl.currentTime === 'number' ? videoEl.currentTime : null),
-                    src: shortMediaUrl(videoEl.currentSrc || videoEl.getAttribute('src') || '')
+                    retries: session ? session.retries : null,
+                    currentTime: videoEl.currentTime,
+                    src: shortMediaUrl(videoEl.getAttribute('src') || '')
                 }, extra || {}));
             }
 
-            function clearLoadingTimeout() {
-                if (loadingTimeout) {
-                    clearTimeout(loadingTimeout);
-                    loadingTimeout = null;
+            function showLoadingUi(loading) {
+                $playLarge.toggleClass('jzsa-plyr-loading', loading);
+                $wrapper.toggleClass('jzsa-video-loading', loading);
+            }
+
+            function startSession() {
+                endSession();
+                session = {
+                    started: false,
+                    recovering: false,
+                    retries: 0,
+                    refreshed: false,
+                    position: resumeAt || videoEl.currentTime || 0,
+                    deadline: null,
+                    retry: null
+                };
+                resumeAt = 0;
+                armDeadline();
+                return session;
+            }
+
+            function endSession() {
+                if (session) {
+                    clearTimeout(session.deadline);
+                    clearTimeout(session.retry);
+                    window.removeEventListener('online', session.retryNow);
+                    session = null;
                 }
             }
 
-            function clearStallWatchdog() {
-                if (stallWatchdogTimer) {
-                    clearTimeout(stallWatchdogTimer);
-                    stallWatchdogTimer = null;
-                }
-            }
-
-            function clearRecoveryTimers() {
-                clearLoadingTimeout();
-                clearStallWatchdog();
-            }
-
-            // A video that fails or stalls part way (an expired URL, a lost connection)
-            // continues where it stopped once another source has loaded and can seek there.
-            var RESUME_MAX_WAIT_S = 3;
-            var resumePosition = 0;
-            var resumeWaiting = false; // The new source has loaded, but cannot seek there yet.
-            function rememberPosition() {
-                if (!videoEl.ended && videoEl.currentTime > Math.max(1, resumePosition)) {
-                    resumePosition = videoEl.currentTime;
-                    resumeWaiting = false;
-                }
-            }
-            function forgetPosition() {
-                resumePosition = 0;
-                resumeWaiting = false;
-            }
-            function resumeAtPosition() {
-                // Not for a late event of a source that has been replaced meanwhile.
-                if (!resumePosition || !isPlaybackActive() || (videoEl.currentSrc && videoEl.currentSrc !== videoEl.src)) {
-                    return;
-                }
-                resumeWaiting = true;
-                var seekable = videoEl.seekable;
-                for (var i = 0; seekable && i < seekable.length; i++) {
-                    if (seekable.start(i) <= resumePosition && seekable.end(i) > resumePosition) {
-                        var position = resumePosition;
-                        forgetPosition();
-                        videoEl.currentTime = position;
-                        return;
+            // No data for too long: a start gives up, a video part way loads again.
+            // Data that keeps coming, however slowly, moves the limit on.
+            function armDeadline() {
+                var s = session;
+                clearTimeout(s.deadline);
+                s.deadline = setTimeout(function() {
+                    if (session === s) {
+                        s.deadline = null;
+                        trace('no-data', { started: s.started });
+                        if (s.started) {
+                            recover('no-data');
+                        } else {
+                            failPlayback('start-timeout');
+                        }
                     }
-                }
+                }, s.started ? STALL_LIMIT_MS : START_LIMIT_MS);
             }
-            videoEl.addEventListener('loadedmetadata', resumeAtPosition);
             videoEl.addEventListener('progress', function() {
-                if (resumeWaiting) {
-                    resumeAtPosition();
+                if (session && session.deadline) {
+                    armDeadline();
                 }
             });
-            videoEl.addEventListener('timeupdate', function() {
-                // It plays from the start and cannot seek: do not jump away any more.
-                if (resumeWaiting && videoEl.currentTime > RESUME_MAX_WAIT_S) {
-                    forgetPosition();
-                }
-            });
-
-            // Waiting for data while it plays (not while it starts: the play button shows that).
             videoEl.addEventListener('waiting', function() {
+                if (session && session.started && !videoEl.paused) {
+                    armDeadline();
+                }
                 if (playbackState === VIDEO_STATE_PLAYING) {
+                    // Waiting for data while it plays (a start shows its play button instead).
                     $wrapper.addClass('jzsa-video-buffering');
                 }
             });
-            ['playing', 'pause', 'ended', 'emptied'].forEach(function(type) {
-                videoEl.addEventListener(type, function() {
-                    $wrapper.removeClass('jzsa-video-buffering');
-                });
-            });
 
-            function showLoadingUi() {
-                $playLarge.addClass('jzsa-plyr-loading');
-                $wrapper.addClass('jzsa-video-loading');
+            function playNow(s) {
+                var played = videoEl.play();
+                if (played && typeof played.catch === 'function') {
+                    played.catch(function(err) {
+                        // Failures arrive as errors or as missing data; only a refusal to play
+                        // without the visitor's click has to be told here.
+                        if (session === s && err && err.name === 'NotAllowedError') {
+                            failPlayback('not-allowed');
+                        }
+                    });
+                }
             }
 
-            function clearLoadingUi() {
-                $playLarge.removeClass('jzsa-plyr-loading');
-                $wrapper.removeClass('jzsa-video-loading');
-            }
-
-            function armLoadingTimeout(source) {
-                clearLoadingTimeout();
-                if (!isStartingState()) {
+            // An error or no data: the next rendition at the start, else the same source again.
+            function recover(reason) {
+                var s = session;
+                clearTimeout(s.deadline);
+                s.deadline = null;
+                var src = videoEl.getAttribute('src') || '';
+                var next = !s.started && reason === 'error' ? nextVideoPlaybackUrl(src, videoEl._jzsaVideoQuality) : '';
+                if (next) {
+                    trace('rendition-fallback', { from: shortMediaUrl(src), to: shortMediaUrl(next) });
+                    switchSource(videoEl, next, 0);
+                    armDeadline();
+                    playNow(s);
                     return;
                 }
-                loadingTimeout = setTimeout(function() {
-                    if (!isStartingState()) {
-                        return;
-                    }
-                    if (isStillDownloading()) {
-                        trace('loading-timeout-still-downloading');
-                        armLoadingTimeout(source);
-                        return;
-                    }
-                    trace('loading-timeout', {
-                        source: source,
-                        timeoutMs: LOADING_TIMEOUT_MS,
-                        readyState: videoEl.readyState,
-                        networkState: videoEl.networkState
-                    });
-                    if (autoHealAttempts < MAX_AUTO_HEAL_ATTEMPTS) {
-                        runRecovery('loading-timeout', 'soft');
-                        return;
-                    }
-                    failPlayback('loading-timeout');
-                }, LOADING_TIMEOUT_MS);
-            }
-
-            function armStallWatchdog(source) {
-                clearStallWatchdog();
-                if (!isPlaybackActive()) {
+                if (s.retries >= MAX_RETRIES) {
+                    failPlayback('retries-used', { trigger: reason });
                     return;
                 }
-                stallWatchdogTimer = setTimeout(function() {
-                    if (!isPlaybackActive() || playbackState === VIDEO_STATE_PLAYING) {
+                s.retries++;
+                s.recovering = true;
+                if (s.started) {
+                    $wrapper.addClass('jzsa-video-buffering');
+                }
+                // A start begins again with the first rendition; a video part way keeps its own.
+                var again = s.started ? src : videoPlaybackUrl(src, videoEl._jzsaVideoQuality);
+                trace('heal-start', { reason: reason, attempt: s.retries });
+                function load(url) {
+                    switchSource(videoEl, url, s.position);
+                    armDeadline();
+                    playNow(s);
+                }
+                function retryNow() {
+                    if (session !== s) {
                         return;
                     }
-                    if (isStillDownloading()) {
-                        trace('stall-watchdog-still-downloading');
-                        armStallWatchdog(source);
+                    clearTimeout(s.retry);
+                    window.removeEventListener('online', retryNow);
+                    if (s.refreshed || s.retries < 2) {
+                        load(again);
                         return;
                     }
-                    trace('stall-watchdog-fired', {
-                        source: source,
-                        timeoutMs: STALL_WATCHDOG_MS,
-                        readyState: videoEl.readyState,
-                        networkState: videoEl.networkState
+                    // The URL may have expired: ask the album for fresh ones, once a session.
+                    s.refreshed = true;
+                    refreshAlbumUrls($albumContainer, videoEl).then(function(freshSrc) {
+                        if (session === s) {
+                            trace('heal-refresh-applied');
+                            load(freshSrc || again);
+                        }
+                    }, function() {
+                        if (session === s) {
+                            trace('heal-refresh-failed');
+                            load(again);
+                        }
                     });
-                    runRecovery('stall-watchdog', 'soft');
-                }, STALL_WATCHDOG_MS);
+                }
+                if (s.retries <= 2) {
+                    retryNow();
+                    return;
+                }
+                s.retryNow = retryNow;
+                s.retry = setTimeout(retryNow, RETRY_DELAY_MS);
+                window.addEventListener('online', retryNow);
             }
 
             function failPlayback(reason, extra) {
-                healRunToken++;
-                setPlaybackState(VIDEO_STATE_FAILED);
-                clearRecoveryTimers();
-                clearLoadingUi();
-                $playLarge.addClass('jzsa-plyr-error');
+                var s = session;
+                resumeAt = s && s.started ? s.position : 0;
+                endSession();
                 trace('playback-failed', $.extend({ reason: reason }, extra || {}));
-                if (!plyrRef.playing) {
-                    videoEl._jzsaSuppressNextError = true;
-                    try { plyrRef.stop(); } catch (e) { /* ignore */ }
-                }
+                // Nothing plays under the error, not even a start that is still under way.
+                pauseVideo.call(videoEl);
+                $playLarge.addClass('jzsa-plyr-error');
+                setPlaybackState(VIDEO_STATE_FAILED);
+                showLoadingUi(false);
+                $wrapper.removeClass('jzsa-video-buffering');
+                showPausedControls(false);
+                plyrContainer.hide();
+                $albumContainer.removeClass('jzsa-video-playing');
+                $albumContainer.trigger('jzsa:video-stopped');
             }
-
-            function runRecovery(reason, mode) {
-                var isHard = mode === 'hard';
-
-                if (!isPlaybackActive()) {
-                    trace('heal-skip-not-active', { reason: reason, mode: mode });
-                    return;
-                }
-                if (playbackState === VIDEO_STATE_HEALING && !isHard) {
-                    var canOverrideInflight =
-                        reason === 'loading-timeout' ||
-                        reason === 'stall-watchdog';
-                    if (!canOverrideInflight) {
-                        trace('heal-skip-inflight', { reason: reason, mode: mode });
-                        return;
-                    }
-                    // A previous heal run appears stuck (e.g. unresolved play promise).
-                    // Invalidate it and start a fresh recovery attempt.
-                    healRunToken++;
-                    setPlaybackState(VIDEO_STATE_STARTING);
-                    trace('heal-override-stuck-inflight', { reason: reason, mode: mode });
-                }
-                if (isHard) {
-                    autoHealAttempts = 0;
-                }
-                if (autoHealAttempts >= MAX_AUTO_HEAL_ATTEMPTS) {
-                    failPlayback('max-attempts-reached', { trigger: reason });
-                    return;
-                }
-
-                rememberPosition();
-                var runToken = ++healRunToken;
-                autoHealAttempts++;
-                setPlaybackState(VIDEO_STATE_HEALING);
-                showLoadingUi();
-                trace('heal-start', { reason: reason, mode: mode, attempt: autoHealAttempts });
-                armLoadingTimeout('heal-start');
-                armStallWatchdog('heal-start');
-
-                refreshAlbumUrls($albumContainer, {
-                    reason: 'auto-heal:' + reason,
-                    triggerVideoEl: videoEl,
-                    // The URLs of the first attempt did not play: do not accept the same answer from the cache.
-                    forceNetwork: isHard || autoHealAttempts > 1,
-                    forceTriggerReload: isHard,
-                    shouldApply: function() {
-                        return runToken === healRunToken;
-                    }
-                }).then(function() {
-                    if (runToken !== healRunToken) {
-                        return;
-                    }
-                    trace('heal-refresh-applied', { reason: reason, attempt: autoHealAttempts });
-                    var playPromise;
-                    try {
-                        playPromise = plyrRef.play();
-                    } catch (err) {
-                        if (runToken !== healRunToken) {
-                            return;
-                        }
-                        setPlaybackState(VIDEO_STATE_STARTING);
-                        trace('heal-play-rejected', {
-                            reason: reason,
-                            attempt: autoHealAttempts,
-                            error: err && err.message ? err.message : String(err || '')
-                        });
-                        if (autoHealAttempts >= MAX_AUTO_HEAL_ATTEMPTS) {
-                            failPlayback('play-rejected-after-heal', { trigger: reason });
-                            return;
-                        }
-                        setTimeout(function() {
-                            if (runToken !== healRunToken) {
-                                return;
-                            }
-                            runRecovery('play-rejected', 'soft');
-                        }, HEAL_RETRY_DELAY_MS);
-                        return;
-                    }
-
-                    armStallWatchdog('post-heal-play');
-
-                    if (playPromise && typeof playPromise.then === 'function') {
-                        playPromise.then(function() {
-                            if (runToken !== healRunToken) {
-                                return;
-                            }
-                            if (playbackState === VIDEO_STATE_HEALING) {
-                                setPlaybackState(VIDEO_STATE_STARTING);
-                            }
-                        }).catch(function(err) {
-                            if (runToken !== healRunToken) {
-                                return;
-                            }
-                            setPlaybackState(VIDEO_STATE_STARTING);
-                            trace('heal-play-rejected', {
-                                reason: reason,
-                                attempt: autoHealAttempts,
-                                error: err && err.message ? err.message : String(err || '')
-                            });
-                            recoverUnlessErrorFollows('play-rejected');
-                        });
-                        return;
-                    }
-
-                    // Browsers without play() promise support.
-                    setTimeout(function() {
-                        if (runToken !== healRunToken) {
-                            return;
-                        }
-                        if (playbackState === VIDEO_STATE_HEALING) {
-                            setPlaybackState(VIDEO_STATE_STARTING);
-                        }
-                    }, 800);
-                }).fail(function() {
-                    if (runToken !== healRunToken) {
-                        return;
-                    }
-                    setPlaybackState(VIDEO_STATE_STARTING);
-                    trace('heal-refresh-failed', { reason: reason, attempt: autoHealAttempts });
-                    if (autoHealAttempts >= MAX_AUTO_HEAL_ATTEMPTS) {
-                        failPlayback('refresh-failed', { trigger: reason });
-                        return;
-                    }
-                    setTimeout(function() {
-                        if (runToken !== healRunToken) {
-                            return;
-                        }
-                        runRecovery('refresh-failed-retry', 'soft');
-                    }, 250);
-                });
-            }
-
-            // Firefox and Safari reject play() just before the error event of the same
-            // failed source. That event knows more (another rendition may play), so a
-            // rejection only starts a recovery of its own when no such event has come.
-            function recoverUnlessErrorFollows(reason) {
-                var runToken = healRunToken;
-                setTimeout(function() {
-                    if (runToken === healRunToken && isStartingState()) {
-                        runRecovery(reason, 'soft');
-                    }
-                }, HEAL_RETRY_DELAY_MS);
-            }
-
-            // Expose a cancel function so other videos can abort our buffering
-            videoEl._jzsaCancelLoading = function() {
-                if (!isStartingState()) { return; }
-                trace('cancel-loading');
-                healRunToken++;
-                setPlaybackState(VIDEO_STATE_IDLE);
-                autoHealAttempts = 0;
-                clearRecoveryTimers();
-                clearLoadingUi();
-                videoEl._jzsaSuppressNextError = true;
-                plyrRef.stop();
-            };
 
             // The player is discarded: nothing may start, retry or download any more.
             videoEl._jzsaDisposePlayback = function() {
-                healRunToken++;
+                endSession();
                 playbackState = VIDEO_STATE_IDLE;
-                clearRecoveryTimers();
-                videoEl._jzsaCancelLoading = null;
                 videoEl._jzsaDisposePlayback = null;
             };
 
             function showPlaying() {
-                healRunToken++;
+                var first = !session.started;
+                clearTimeout(session.deadline);
+                session.deadline = null;
+                session.started = true;
+                session.recovering = false;
                 setPlaybackState(VIDEO_STATE_PLAYING);
-                autoHealAttempts = 0;
-                clearRecoveryTimers();
-                clearLoadingUi();
+                showLoadingUi(false);
                 $playLarge.removeClass('jzsa-plyr-error');
+                $wrapper.removeClass('jzsa-video-buffering');
                 plyrContainer.show();
                 showPausedControls(false);
                 $albumContainer.addClass('jzsa-video-playing');
-                trace('playback-confirmed');
-                prefetchNextVideo(videoEl);
-            }
-
-            function requestPlaybackStart(source) {
-                // The start loaded ahead has failed, and only the original is left.
-                var failedAhead = videoEl._jzsaPrefetched && videoEl.error ? videoEl.getAttribute('src') : '';
-                var original = failedAhead && nextVideoPlaybackUrl(failedAhead, videoEl._jzsaVideoQuality);
-                if (original) {
-                    videoEl.setAttribute('src', original);
-                    videoEl.load();
-                }
-                var startSrc = videoEl.getAttribute('src') || '';
-                var startToken = healRunToken;
-                var playPromise;
-                try {
-                    playPromise = plyrRef.play();
-                } catch (err) {
-                    if (!isStartingState()) {
-                        return;
-                    }
-                    trace('play-start-threw', {
-                        source: source,
-                        error: err && err.message ? err.message : String(err || '')
-                    });
-                    runRecovery('play-start-threw', 'soft');
-                    return;
-                }
-                if (playPromise && typeof playPromise.catch === 'function') {
-                    playPromise.catch(function(err) {
-                        // The visitor may have left meanwhile, and even started the same video again.
-                        if (!isStartingState() || startToken !== healRunToken) {
-                            return;
-                        }
-                        // Rejected because a rendition fallback replaced the source.
-                        if ((videoEl.getAttribute('src') || '') !== startSrc) {
-                            trace('play-start-rejected-stale', { source: source });
-                            return;
-                        }
-                        trace('play-start-rejected', {
-                            source: source,
-                            error: err && err.message ? err.message : String(err || '')
-                        });
-                        recoverUnlessErrorFollows('play-start-rejected');
-                    });
+                if (first) {
+                    trace('playback-confirmed');
+                    prefetchNextVideo(videoEl);
                 }
             }
-
-            $playLarge.on('click', function() {
-                if (isStartingState() && isStillDownloading()) {
-                    // A second click while the video is still arriving would only start it over.
-                    trace('play-click-still-downloading');
-                    return;
-                }
-                if (isStartingState()) {
-                    trace('play-click-hard-retry');
-                    runRecovery('user-click-hard-retry', 'hard');
-                    armLoadingTimeout('user-click-hard-retry');
-                    return;
-                }
-                // Clear any previous error state
-                $playLarge.removeClass('jzsa-plyr-error');
-                forgetPosition();
-                // Stop all other videos immediately on click
-                stopOtherVideos(videoEl);
-                setPlaybackState(VIDEO_STATE_STARTING);
-                autoHealAttempts = 0;
-                showLoadingUi();
-                trace('play-click');
-
-                // 30s timeout - show error state if playback never starts
-                armLoadingTimeout('initial-click');
-
-                armStallWatchdog('initial-click');
-                requestPlaybackStart('play-click');
-            });
-
-            // However it starts (the big button, the control bar, a click on the video),
-            // only one video plays on the page.
-            this._jzsaPlyr.on('play', function() {
-                stopOtherVideos(videoEl);
-            });
-
-            // timeupdate fires when frames are actively rendering.
-            // Wait until currentTime > 0.1s to be sure a real frame has
-            // painted over the poster (and its baked-in triangle).
-            this._jzsaPlyr.on('playing', function() {
-                if (isStartingState() || !$albumContainer.hasClass('jzsa-video-playing')) {
-                    showPlaying();
-                }
-            });
-            this._jzsaPlyr.on('timeupdate', function() {
-                if (!isStartingState()) { return; }
-                if (plyrRef.currentTime > 0.1) {
-                    showPlaying();
-                }
-            });
-
-            videoEl.addEventListener('waiting', function() {
-                if (!isPlaybackActive() && !plyrRef.playing) {
-                    return;
-                }
-                trace('native-waiting', {
-                    readyState: videoEl.readyState,
-                    networkState: videoEl.networkState
-                });
-                armStallWatchdog('native-waiting');
-            });
-
-            videoEl.addEventListener('stalled', function() {
-                if (!isPlaybackActive() && !plyrRef.playing) {
-                    return;
-                }
-                trace('native-stalled', {
-                    readyState: videoEl.readyState,
-                    networkState: videoEl.networkState
-                });
-                armStallWatchdog('native-stalled');
-            });
 
             function showStopped(reason) {
-                healRunToken++;
                 setPlaybackState(VIDEO_STATE_IDLE);
-                autoHealAttempts = 0;
-                clearRecoveryTimers();
-                clearLoadingUi();
+                showLoadingUi(false);
                 plyrContainer.hide();
                 $albumContainer.removeClass('jzsa-video-playing');
                 $albumContainer.trigger('jzsa:video-stopped');
                 trace(reason);
             }
+
+            $playLarge.on('click', function() {
+                if (session && playbackState === VIDEO_STATE_STARTING) {
+                    return; // Already starting: another click would only start it over.
+                }
+                // After a failure the video loads again: part way at its moment, else from its first rendition.
+                var again = playbackState === VIDEO_STATE_FAILED || !!videoEl.error;
+                $playLarge.removeClass('jzsa-plyr-error');
+                stopOtherVideos(videoEl);
+                var s = startSession();
+                setPlaybackState(VIDEO_STATE_STARTING);
+                showLoadingUi(true);
+                trace('play-click');
+                if (again) {
+                    var src = videoEl.getAttribute('src') || '';
+                    switchSource(videoEl, s.position ? src : videoPlaybackUrl(src, videoEl._jzsaVideoQuality), s.position);
+                }
+                playNow(s);
+            });
+
+            // However it starts (the big button, the control bar, a viewer that carries it on),
+            // only one video plays on the page, and the play opens a session.
+            videoEl.addEventListener('play', function() {
+                stopOtherVideos(videoEl);
+                if (!session) {
+                    startSession();
+                    setPlaybackState(VIDEO_STATE_STARTING);
+                }
+            });
+
+            // Playing again: at once on 'playing', or once a real frame has painted over the
+            // poster (and its baked-in triangle), whichever tells first.
+            videoEl.addEventListener('playing', function() {
+                if (session && (!session.started || session.recovering)) {
+                    showPlaying();
+                }
+                $wrapper.removeClass('jzsa-video-buffering');
+            });
+            videoEl.addEventListener('timeupdate', function() {
+                if (!session || videoEl.ended) {
+                    return;
+                }
+                if (!session.started && videoEl.currentTime > 0.1 && !videoEl.paused) {
+                    showPlaying();
+                } else if (session.started && !session.recovering && videoEl.currentTime > 0.05) {
+                    session.position = videoEl.currentTime;
+                }
+            });
+            // A source loaded again that has not started at its moment (some browsers
+            // ignore the start position): seek there once it can.
+            videoEl.addEventListener('loadedmetadata', function() {
+                var s = session;
+                if (s && s.recovering && s.position > 0.5 && videoEl.currentTime < s.position - 0.5) {
+                    try { videoEl.currentTime = s.position; } catch (e) { /* ignore */ }
+                }
+            });
+
+            ['pause', 'ended', 'emptied'].forEach(function(type) {
+                videoEl.addEventListener(type, function() {
+                    if (!session || !session.recovering) {
+                        $wrapper.removeClass('jzsa-video-buffering');
+                    }
+                });
+            });
 
             // Dragging the progress bar pauses the video until the drag
             // ends (Plyr marks the bar with play-on-seeked). Keep the
@@ -4275,15 +3915,17 @@
                 return !!seekInput && seekInput.hasAttribute('play-on-seeked');
             }
 
-            // Whoever pauses the video also ends its recovery. The event alone does not
-            // tell: Chrome pauses a failed video by itself, and then a further pause()
-            // has no event at all.
-            var nativePause = videoEl.pause;
+            // Whoever pauses the video ends its session, and with it a start or a recovery.
+            // The pause event alone would not tell: browsers pause a failed video themselves,
+            // and a further pause() of a paused video has no event at all.
             videoEl.pause = function() {
-                var silent = videoEl.paused || !!videoEl.error;
-                nativePause.apply(videoEl, arguments);
-                if (silent && isStartingState() && !isPausedForSeek()) {
-                    showStopped('pause-ends-recovery');
+                pauseVideo.apply(videoEl, arguments);
+                if (session && !isPausedForSeek()) {
+                    var underWay = !session.started || session.recovering;
+                    endSession();
+                    if (underWay) {
+                        showStopped('pause-ends-start');
+                    }
                 }
             };
 
@@ -4311,14 +3953,14 @@
                 });
             });
 
-            this._jzsaPlyr.on('pause', function() {
-                if (isPausedForSeek()) {
-                    trace('plyr-pause-for-seek');
+            // A pause within a session is the browser's own (a failure, a source loaded
+            // again): the visitor's pause has ended the session already.
+            videoEl.addEventListener('pause', function() {
+                if (session || playbackState === VIDEO_STATE_FAILED) {
                     return;
                 }
-                // Chrome itself pauses a video whose source failed: the recovery goes on.
-                if (videoEl.error && isStartingState()) {
-                    trace('plyr-pause-after-error');
+                if (isPausedForSeek()) {
+                    trace('plyr-pause-for-seek');
                     return;
                 }
                 showStopped('plyr-pause');
@@ -4326,72 +3968,26 @@
                     showPausedControls(true);
                 }
             });
-            this._jzsaPlyr.on('ended', function() {
+            videoEl.addEventListener('ended', function() {
+                endSession();
                 showStopped('plyr-ended');
             });
 
-            // If the video URL has expired (HTTP 400), re-fetch fresh URLs
-            // from Google Photos and retry.
-            this._jzsaPlyr.on('error', function() {
-                if (videoEl._jzsaSuppressNextError) {
-                    videoEl._jzsaSuppressNextError = false;
-                    trace('plyr-error-suppressed');
+            videoEl.addEventListener('error', function() {
+                if (session) {
+                    trace('plyr-error', { code: videoEl.error ? videoEl.error.code : null });
+                    recover('error');
                     return;
                 }
-
-                trace('plyr-error', {
-                    readyState: videoEl.readyState,
-                    networkState: videoEl.networkState
-                });
-
-                rememberPosition();
-
-                // A Google rendition this video does not have: try the next one.
+                // The start of a video loaded ahead (prefetchNextVideo) that this rendition
+                // does not have: the next one, ready for the visitor's play.
                 var failedSrc = videoEl.getAttribute('src') || '';
-                var nextSrc = videoEl.error ? nextVideoPlaybackUrl(failedSrc, videoEl._jzsaVideoQuality) : '';
-                if (nextSrc && !isPlaybackActive() && videoEl._jzsaPrefetched) {
-                    // The start of a video loaded ahead (prefetchNextVideo). The original
-                    // can be hundreds of MB, so it only loads once the visitor plays it.
-                    // (WebKit loads a new source even with preload="none".)
+                var nextSrc = videoEl._jzsaPrefetched ? nextVideoPlaybackUrl(failedSrc, videoEl._jzsaVideoQuality) : '';
+                if (nextSrc) {
                     trace('rendition-fallback-prefetch', { from: shortMediaUrl(failedSrc), to: shortMediaUrl(nextSrc) });
-                    if (parseGoogleVideoUrl(nextSrc).rendition !== 'dv') {
-                        videoEl.setAttribute('src', nextSrc);
-                        videoEl.load();
-                    }
-                    return;
-                }
-                if (nextSrc && isPlaybackActive()) {
-                    trace('rendition-fallback', { from: shortMediaUrl(failedSrc), to: shortMediaUrl(nextSrc) });
-                    healRunToken++; // A heal still waiting for its play() no longer applies.
                     videoEl.setAttribute('src', nextSrc);
-                    if (!durationCache[nextSrc] && durationCache[failedSrc]) {
-                        durationCache[nextSrc] = durationCache[failedSrc];
-                    }
                     videoEl.load();
-                    if (playbackState !== VIDEO_STATE_PLAYING) {
-                        setPlaybackState(VIDEO_STATE_STARTING);
-                    }
-                    armLoadingTimeout('rendition-fallback');
-                    armStallWatchdog('rendition-fallback');
-                    requestPlaybackStart('rendition-fallback');
-                    return;
                 }
-
-                // Some failures drop playing=false before the error callback
-                // fires. Recover if playback had already progressed.
-                var hadPlaybackProgress =
-                    typeof videoEl.currentTime === 'number' &&
-                    videoEl.currentTime > 0.1 &&
-                    !videoEl.ended;
-                var shouldRecover = isStartingState() || playbackState === VIDEO_STATE_PLAYING || hadPlaybackProgress;
-                if (!shouldRecover) {
-                    trace('plyr-error-ignored-inactive');
-                    return;
-                }
-                if (playbackState === VIDEO_STATE_IDLE && hadPlaybackProgress) {
-                    setPlaybackState(VIDEO_STATE_STARTING);
-                }
-                runRecovery('plyr-error', 'soft');
             });
         });
     }

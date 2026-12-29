@@ -16,52 +16,47 @@ function promise() {
             run((value) => next.resolve(fn(value)));
             return next;
         },
-        fail() { return this; },
         always(fn) { run(fn); return this; },
     };
 }
 
-describe('refreshAlbumUrls with two requests under way', () => {
+describe('refreshAlbumUrls', () => {
     function setup() {
         const requests = [];
         const applied = [];
         const { refreshAlbumUrls } = loadHelpers(['refreshAlbumUrls'], {
             $: { ajax: () => { const request = promise(); requests.push(request); return request; } },
             _refreshPromises: {},
-            _refreshCount: 0,
-            _newestRefresh: {},
             jzsaAjax: { ajaxUrl: '/', refreshNonce: 'nonce' },
-            shortMediaUrl: (url) => url,
-            traceVideoHeal: () => {},
             applyBrowserPlayableVideos: (photos) => photos,
-            applyFreshMediaToContainer: (container, photos) => applied.push(photos[0]),
+            applyFreshMediaToContainer: (container, photos, trigger) => { applied.push([container.name, photos[0], trigger]); return photos[0] + ' for ' + trigger; },
         });
-        const album = (url) => ({ attr: (name) => (name === 'data-album-url' ? url : 'token') });
+        const album = (url, name = url) => ({ name, closest: () => ({ length: 1, attr: (attr) => (attr === 'data-album-url' ? url : 'token') }) });
         const answer = (index, name) => requests[index].resolve({ success: true, data: { photos: [name] } });
-        return { refreshAlbumUrls, applied, album, answer };
+        return { refreshAlbumUrls, requests, applied, album, answer };
     }
 
-    test('a slow older answer applies the newer URLs, not its own', () => {
-        const { refreshAlbumUrls, applied, album, answer } = setup();
-        refreshAlbumUrls(album('A'), {});
-        refreshAlbumUrls(album('A'), { forceNetwork: true });
+    test('asks once per album at a time, and every caller gets its own fresh URL', () => {
+        const { refreshAlbumUrls, requests, applied, album, answer } = setup();
+        const results = [];
+        refreshAlbumUrls(album('A', 'inline'), 'video 1').then((src) => results.push(src));
+        refreshAlbumUrls(album('A', 'lightbox'), 'video 2').then((src) => results.push(src));
+        refreshAlbumUrls(album('B'), 'video 3').then((src) => results.push(src));
 
-        answer(1, 'newer');
-        answer(0, 'older');
+        expect(requests.length).toBe(2);
+        answer(1, 'fresh B');
+        answer(0, 'fresh A');
 
-        expect(applied).toEqual(['newer', 'newer']);
+        expect(applied).toEqual([['B', 'fresh B', 'video 3'], ['inline', 'fresh A', 'video 1'], ['lightbox', 'fresh A', 'video 2']]);
+        expect(results).toEqual(['fresh B for video 3', 'fresh A for video 1', 'fresh A for video 2']);
     });
 
-    test('answers in order and other albums are applied as they come', () => {
-        const { refreshAlbumUrls, applied, album, answer } = setup();
-        refreshAlbumUrls(album('A'), {});
-        refreshAlbumUrls(album('A'), { forceNetwork: true });
-        refreshAlbumUrls(album('B'), {});
-
-        answer(2, 'other album');
+    test('a later refresh of the same album asks again', () => {
+        const { refreshAlbumUrls, requests, album, answer } = setup();
+        refreshAlbumUrls(album('A'), 'video 1');
         answer(0, 'first');
-        answer(1, 'second');
+        refreshAlbumUrls(album('A'), 'video 1');
 
-        expect(applied).toEqual(['other album', 'first', 'second']);
+        expect(requests.length).toBe(2);
     });
 });

@@ -1,0 +1,253 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { gotoFixture } from './support/navigation';
+
+/**
+ * Recovery of a video that fails (Step 3): one regression test for each defect the
+ * recovery review confirmed. The browser itself waits out gaps in the connection; the
+ * player only steps in on an error or when no data comes for too long, keeps the
+ * rendition and the moment once the video has played, never falls back to the original,
+ * ends its work for good with the session (pause, stop, new start), gives up after a
+ * bounded number of attempts, and then plays nothing under its error.
+ */
+
+const FIXTURE_URL = '/?pagename=video-fixture';
+const ALBUM = '#jzsa-e2e-video-inline';
+const PLAYER = `${ALBUM} .swiper-slide-active video.jzsa-video-player`;
+const BIG = `${ALBUM} .swiper-slide-active .plyr__control--overlaid`;
+const VIDEO_720P = readFileSync(resolve(__dirname, 'fixtures/video-14s.mp4'));
+const VIDEO_1080P = readFileSync(resolve(__dirname, 'fixtures/video-14s-1080p.mp4'));
+
+type Google = { requests: string[]; missing: Set<string>; held: Set<string>; release: () => void };
+
+/** Google's video URLs, with byte ranges; requests for a held name wait until released. */
+async function serveGoogleVideos(page: Page): Promise<Google> {
+    let release = () => {};
+    let released = new Promise<void>((done) => { release = done; });
+    const google: Google = { requests: [], missing: new Set(), held: new Set(), release: () => release() };
+    google.release = () => { release(); released = new Promise<void>((done) => { release = done; }); };
+    await page.route(/googleusercontent\.com\/.*=(dv|m\d+)$/, async (route) => {
+        const [, name, rendition] = /\/([^/=]+)=(\w+)$/.exec(route.request().url())!;
+        const key = `${name}=${rendition}`;
+        google.requests.push(key);
+        if (google.held.has(name)) {
+            await released;
+        }
+        if (google.missing.has(key)) {
+            await route.fulfill({ status: 404, body: '' }).catch(() => {});
+            return;
+        }
+        const video = rendition === 'm37' ? VIDEO_1080P : VIDEO_720P;
+        const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || 'bytes=0-')!;
+        const from = Number(range[1]);
+        const to = range[2] ? Number(range[2]) : video.length - 1;
+        await route.fulfill({
+            status: 206,
+            body: video.subarray(from, to + 1),
+            contentType: 'video/mp4',
+            headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${video.length}` },
+        }).catch(() => {});
+    });
+    return google;
+}
+
+/** Answer the request for fresh album URLs with this address for the first video. */
+async function refreshFirstVideoTo(page: Page, name: string): Promise<{ count: () => number }> {
+    const photos = JSON.parse((await page.locator(ALBUM).getAttribute('data-all-photos'))!);
+    photos[0].video = photos[0].video.replace('jzsa-e2e-video-one', name);
+    let count = 0;
+    await page.route('**/admin-ajax.php', async (route) => {
+        if (!(route.request().postData() || '').includes('jzsa_refresh_urls')) return route.fallback();
+        count++;
+        await route.fulfill({ json: { success: true, data: { photos } } });
+    });
+    return { count: () => count };
+}
+
+async function ready(page: Page): Promise<void> {
+    await gotoFixture(page, FIXTURE_URL);
+    await expect(page.locator(ALBUM)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
+}
+
+async function play(page: Page): Promise<void> {
+    await page.locator(BIG).click();
+    await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+}
+
+const timeOf = (page: Page) => page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.currentTime);
+
+/** The browser reports that the connection broke (MediaError 2, as Chromium and Firefox do part way). */
+async function breakConnection(page: Page): Promise<void> {
+    await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
+        const error = Object.getOwnPropertyDescriptor(video, 'error');
+        Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 2, message: 'network' }) });
+        video.dispatchEvent(new Event('error'));
+        if (error) {
+            Object.defineProperty(video, 'error', error);
+        } else {
+            delete (video as any).error;
+        }
+    });
+}
+
+test.describe('Video recovery', () => {
+    let google: Google;
+
+    test.beforeEach(async ({ page }) => {
+        google = await serveGoogleVideos(page);
+    });
+
+    test('a video that breaks part way keeps its rendition and its moment @cross-browser', async ({ page }) => {
+        await ready(page);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(4);
+        const before = google.requests.length;
+        await breakConnection(page);
+
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(5);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m22$/);
+        // (A request for 1080p is the silent copy of attachQualityUpgrade, not a fallback.)
+        expect(google.requests.slice(before).filter((request) => /video-one=(m18|dv)$/.test(request))).toEqual([]);
+        expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(false);
+    });
+
+    test('a start the visitor left does not swallow the next real failure (roadmap 053) @cross-browser', async ({ page }) => {
+        await ready(page);
+        const refresh = await refreshFirstVideoTo(page, 'jzsa-e2e-video-fresh');
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await page.waitForTimeout(500);
+        // Away and back while the start is still stuck: that start ends for good.
+        await page.locator(`${ALBUM} > .swiper-button-next`).click();
+        await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+        google.held.clear();
+        google.release();
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(3);
+        // The address expires: the next failure is a real one and must be repaired.
+        for (const rendition of ['m22', 'm37', 'm18', 'dv']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
+        await breakConnection(page);
+
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-fresh=m22$/, { timeout: 10_000 });
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(3.5);
+        expect(refresh.count()).toBe(1);
+    });
+
+    test('an original that breaks part way goes on from its moment, without a frame @cross-browser', async ({ page }) => {
+        await page.route((url) => url.searchParams.get('pagename') === 'video-fixture', async (route) => {
+            const response = await route.fetch();
+            const body = (await response.text()).replace('id="jzsa-e2e-video-inline"', 'id="jzsa-e2e-video-inline" data-video-quality="original"');
+            await route.fulfill({ response, body });
+        });
+        await ready(page);
+        await play(page);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=dv$/);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(4);
+        await breakConnection(page);
+
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(5);
+        expect(google.requests.filter((request) => /video-one=m/.test(request))).toEqual([]);
+        expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(false);
+    });
+
+    test('a start whose web renditions all fail shows the error and never downloads the original @cross-browser', async ({ page }) => {
+        for (const rendition of ['m22', 'm37', 'm18']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
+        await ready(page);
+        await page.locator(BIG).click();
+
+        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 45_000 });
+        expect(google.requests).not.toContain('jzsa-e2e-video-one=dv');
+        expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+    });
+
+    test('a video that fails again after every recovery gives up, paused at its moment, and a click goes on from there @cross-browser', async ({ page }) => {
+        test.setTimeout(90_000);
+        await ready(page);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(3);
+        // Each source loaded again plays for a moment, then breaks again: playing must not
+        // renew the attempts, or this would go on for ever.
+        const breaks = await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => new Promise<number>((done) => {
+            let count = 0;
+            (window as any).jzsaE2eBreaking = true;
+            const fail = () => {
+                if (!(window as any).jzsaE2eBreaking) return;
+                count++;
+                const error = Object.getOwnPropertyDescriptor(video, 'error')!;
+                Object.defineProperty(video, 'error', { configurable: true, get: () => ({ code: 2, message: 'network' }) });
+                video.dispatchEvent(new Event('error'));
+                Object.defineProperty(video, 'error', error);
+            };
+            video.addEventListener('playing', () => { if (count < 30) setTimeout(fail, 300); });
+            const button = video.closest('.jzsa-video-wrapper')!.querySelector('.plyr__control--overlaid')!;
+            new MutationObserver(() => { if (button.classList.contains('jzsa-plyr-error')) done(count); }).observe(button, { attributes: true });
+            fail();
+        }));
+        expect(breaks).toBeLessThan(12);
+        const failedAt = await timeOf(page);
+        expect(failedAt).toBeGreaterThan(2.5);
+        await page.waitForTimeout(1500);
+        // Nothing plays under the error.
+        expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+        expect(Math.abs((await timeOf(page)) - failedAt)).toBeLessThan(0.2);
+
+        // The connection is back.
+        await page.evaluate(() => { (window as any).jzsaE2eBreaking = false; });
+        await page.locator(BIG).click();
+        await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-error/);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(failedAt + 0.5);
+        expect(google.requests).not.toContain('jzsa-e2e-video-one=dv');
+    });
+
+    test('a start that never gets data gives up after its deadline and stays silent once data comes', async ({ page }) => {
+        test.setTimeout(90_000);
+        await ready(page);
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+
+        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 40_000 });
+        google.held.clear();
+        google.release();
+        await page.waitForTimeout(3000);
+        expect(await timeOf(page)).toBe(0);
+        expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/);
+    });
+
+    test('a slow start that gets its data late plays, without showing the error first @cross-browser', async ({ page }) => {
+        await ready(page);
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await page.waitForTimeout(12_000);
+        await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-error/);
+        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-loading/);
+        google.held.clear();
+        google.release();
+
+        await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+        await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-error/);
+    });
+
+    test('fresh album URLs leave a video that has loaded alone', async ({ page }) => {
+        await ready(page);
+        const photos = JSON.parse((await page.locator(ALBUM).getAttribute('data-all-photos'))!);
+        for (const photo of photos) if (photo.video) photo.video = photo.video.replace(/video-(one|two)/, 'video-$1-fresh');
+        await page.route('**/admin-ajax.php', async (route) => {
+            if (!(route.request().postData() || '').includes('jzsa_refresh_urls')) return route.fallback();
+            await route.fulfill({ json: { success: true, data: { photos } } });
+        });
+        await play(page);
+        // The next video has loaded its start ahead (prefetchNextVideo).
+        const next = page.locator(`${ALBUM} video.jzsa-video-player[src*="jzsa-e2e-video-two"]`);
+        await expect.poll(() => next.evaluate((video: HTMLVideoElement) => video.readyState), { timeout: 10_000 }).toBeGreaterThan(0);
+        const nextBefore = await next.getAttribute('src');
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(2);
+        for (const rendition of ['m22', 'm37', 'm18', 'dv']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
+        await breakConnection(page);
+
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one-fresh=m22$/, { timeout: 10_000 });
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(2);
+        expect(await next.getAttribute('src')).toBe(nextBefore);
+    });
+});

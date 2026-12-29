@@ -37,13 +37,28 @@ describe('Google video renditions', () => {
         }
     });
 
-    test('auto tries 1080p, then 360p, then the original after a failure', () => {
+    test('auto tries 1080p, then 360p after a failure, never the original', () => {
         const { nextVideoPlaybackUrl } = urlHelpers();
 
         expect(nextVideoPlaybackUrl(BASE + '=m22', 'auto')).toBe(BASE + '=m37');
         expect(nextVideoPlaybackUrl(BASE + '=m37', 'auto')).toBe(BASE + '=m18');
-        expect(nextVideoPlaybackUrl(BASE + '=m18', 'auto')).toBe(BASE + '=dv');
+        expect(nextVideoPlaybackUrl(BASE + '=m18', 'auto')).toBe('');
         expect(nextVideoPlaybackUrl(BASE + '=dv', 'auto')).toBe('');
+    });
+
+    test('fresh URLs keep the rendition a video plays', () => {
+        const { sameRenditionUrl } = loadHelpers(
+            ['parseGoogleVideoUrl', 'googleVideoOrder', 'videoPlaybackUrl', 'sameRenditionUrl'],
+            {},
+            ['GOOGLE_VIDEO_ORDER', 'GOOGLE_VIDEO_URL_PATTERN']
+        );
+        const FRESH = 'https://lh3.googleusercontent.com/pw/FRESH';
+
+        expect(sameRenditionUrl(FRESH + '=dv', BASE + '=m18', 'auto')).toBe(FRESH + '=m18');
+        expect(sameRenditionUrl(FRESH + '=dv', BASE + '=dv', 'original')).toBe(FRESH + '=dv');
+        expect(sameRenditionUrl(FRESH + '=dv', '', '1080p')).toBe(FRESH + '=m37');
+        expect(sameRenditionUrl('https://cvws.icloud-content.com/B/new/video.mp4', 'https://cvws.icloud-content.com/B/old/video.mp4', 'auto'))
+            .toBe('https://cvws.icloud-content.com/B/new/video.mp4');
     });
 
     test('1080p falls back to 720p first; the original has no fallback', () => {
@@ -72,9 +87,9 @@ describe('playing in a frame of its own', () => {
         // The only property of a media element that jsdom does not know.
         Object.defineProperty(HTMLMediaElement.prototype, 'error', { configurable: true, get: () => null });
         const { playInOwnFrame } = loadHelpers(
-            ['playInOwnFrame', 'isGoogleRendition', 'parseGoogleVideoUrl', 'copyVideoFit', 'keepWatchedFrame', 'isStillLoading'],
+            ['playInOwnFrame', 'isGoogleRendition', 'parseGoogleVideoUrl', 'copyVideoFit', 'keepWatchedFrame', 'trimWatchedFrames', 'isOnScreen', 'isStillLoading'],
             { document, window, Event, Element, HTMLMediaElement, HTMLVideoElement },
-            ['GOOGLE_VIDEO_URL_PATTERN', 'MEDIA_SETTINGS', 'MEDIA_STATE', 'MEDIA_EVENTS', 'WATCHED_FRAMES_KEPT', 'watchedFrames']
+            ['GOOGLE_VIDEO_URL_PATTERN', 'MEDIA_SETTINGS', 'MEDIA_STATE', 'MEDIA_EVENTS', 'WATCHED_FRAMES_KEPT', 'WATCHED_FRAMES_MAX', 'watchedFrames', 'framesOnScreen']
         );
         playInOwnFrame(video);
         const frame = () => document.querySelector('.jzsa-video-frame');
@@ -276,7 +291,7 @@ describe('frames kept for watched videos', () => {
 
     function load() {
         list = [];
-        return loadHelpers(['keepWatchedFrame', 'isStillLoading'], { watchedFrames: list }, ['WATCHED_FRAMES_KEPT']);
+        return loadHelpers(['keepWatchedFrame', 'trimWatchedFrames', 'isOnScreen', 'isStillLoading'], { watchedFrames: list, window }, ['WATCHED_FRAMES_KEPT', 'WATCHED_FRAMES_MAX', 'framesOnScreen']);
     }
 
     test('keeps the one playing and the one before; an older one gives up its frame', () => {

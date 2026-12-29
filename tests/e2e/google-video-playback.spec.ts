@@ -346,7 +346,7 @@ test.describe('Google video renditions - playback', () => {
             .toBeGreaterThan(0);
     });
 
-    test('loading ahead never downloads an original, but a click still plays it @cross-browser', async ({ page }) => {
+    test('loading ahead never downloads an original, and neither does a click @cross-browser', async ({ page }) => {
         for (const rendition of ['m22', 'm37', 'm18']) google.missing.add(`jzsa-e2e-video-two=${rendition}`);
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
@@ -354,10 +354,12 @@ test.describe('Google video renditions - playback', () => {
         await page.waitForTimeout(1500);
         expect(google.requests).not.toContain('jzsa-e2e-video-two=dv');
 
+        // Browsers report a missing rendition and a lost connection alike: the visitor gets
+        // the error to try again, not a download of the original (Step 3, decision Q3).
         await showVideoTwo(page);
         await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
-        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.2);
-        expect(google.requests).toContain('jzsa-e2e-video-two=dv');
+        await expect(page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`)).toHaveClass(/jzsa-plyr-error/, { timeout: 45_000 });
+        expect(google.requests).not.toContain('jzsa-e2e-video-two=dv');
     });
 
     test('a video that breaks part way continues from the same moment @cross-browser', async ({ page }) => {
@@ -435,11 +437,16 @@ test.describe('Google video renditions - playback', () => {
         await expect(page.locator(PLAYER)).toHaveJSProperty('paused', false);
     });
 
-    test('a video that only has its original plays on the first click @cross-browser', async ({ page }) => {
-        for (const rendition of ['m22', 'm37', 'm18']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
+    test('a video set to its original plays it on the first click @cross-browser', async ({ page }) => {
+        await page.route((url) => url.searchParams.get('pagename') === 'video-fixture', async (route) => {
+            const response = await route.fetch();
+            const body = (await response.text()).replace('id="jzsa-e2e-video-inline"', 'id="jzsa-e2e-video-inline" data-video-quality="original"');
+            await route.fulfill({ response, body });
+        });
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
         await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=dv/);
+        expect(google.requests.filter((request) => /video-one=m/.test(request))).toEqual([]);
     });
 
     for (const how of ['the next slide', 'a pause', 'closing the lightbox'] as const) {
@@ -511,7 +518,7 @@ test.describe('Google video renditions - playback', () => {
             });
         });
         await button.click();
-        await page.locator(PLAYER).evaluate((video: any) => video._jzsaCancelLoading());
+        await page.locator(PLAYER).evaluate((video: any) => video.pause()); // Ends that start.
         await button.click();
         await page.locator(PLAYER).evaluate((video: any) => video.refuse());
         await page.waitForTimeout(1000);
@@ -520,7 +527,7 @@ test.describe('Google video renditions - playback', () => {
         await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-loading`)).toHaveCount(1);
     });
 
-    test('the second automatic attempt does not accept the same expired address from the cache @cross-browser', async ({ page }) => {
+    test('fresh album URLs never come from the cache, where the expired address is @cross-browser', async ({ page }) => {
         await gotoFixture(page, FIXTURE_URL);
         const photos = JSON.parse((await page.locator(ALBUM).getAttribute('data-all-photos'))!);
         const original = photos[0].video;
@@ -540,7 +547,7 @@ test.describe('Google video renditions - playback', () => {
         await play(page);
 
         await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-fresh/);
-        expect(forced).toEqual(['0', '1']);
+        expect(forced).toEqual(['1']);
     });
 
     for (const [when, seekableAfter] of [['a moment later', 700], ['never', 1e9]] as const) {
@@ -568,8 +575,9 @@ test.describe('Google video renditions - playback', () => {
                 video.dispatchEvent(new Event('error'));
                 Object.defineProperty(video, 'error', error);
             }), seekableAfter);
-            if (seekableAfter < 1000) expect(jumpedTo).toBeGreaterThan(4.5);
-            else expect(jumpedTo).toBeLessThan(4.5);
+            // The source loaded again starts at its moment (the browser's own start position),
+            // whatever the video in the page tells about seeking.
+            expect(jumpedTo).toBeGreaterThan(4.5);
             await expect(page.locator(PLAYER)).toHaveJSProperty('paused', false);
         });
     }
