@@ -267,6 +267,7 @@ test.describe('Video recovery', () => {
         await page.evaluate(() => { (window as any).jzsaE2eBreaking = false; });
         await page.locator(BIG).click();
         await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-error/);
+        await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).not.toHaveClass(/jzsa-video-note-on/);
         await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(failedAt + 0.5);
         expect(google.requests).not.toContain('jzsa-e2e-video-one=dv');
     });
@@ -278,12 +279,50 @@ test.describe('Video recovery', () => {
         await page.locator(BIG).click();
 
         await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 40_000 });
+        // A retry arrow and one short line, nothing else.
+        await expect(page.locator(`${BIG} .jzsa-video-retry-icon`)).toBeVisible();
+        await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper > .jzsa-video-note`)).toHaveText('Tap to try again');
+        await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).toHaveClass(/jzsa-video-note-on/);
+        await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`)).not.toHaveClass(/jzsa-video-wait-progress|jzsa-video-wait-slow/);
         google.held.clear();
         google.release();
         await page.waitForTimeout(3000);
         expect(await timeOf(page)).toBe(0);
         expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
         await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/);
+    });
+
+    test('a long wait spins, then fills its ring, then breathes, and says "Low connectivity" once a page for a moment @cross-browser', async ({ page }) => {
+        test.setTimeout(90_000);
+        const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
+        const NOTE = `${WRAPPER} > .jzsa-video-note`;
+        await ready(page);
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+
+        await page.waitForTimeout(1500);
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-progress/);
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-progress/, { timeout: 4_000 });
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-slow/);
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/, { timeout: 9_000 });
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-note-on/);
+        await expect(page.locator(NOTE)).toHaveText('Low connectivity');
+        // Only for a moment: then the ring alone tells it.
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-note-on/, { timeout: 5_000 });
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/);
+
+        // Left and started again: the same look, but the line does not come back on this page.
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.pause());
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-progress|jzsa-video-wait-slow/);
+        await page.locator(BIG).click();
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/, { timeout: 12_000 });
+        await page.waitForTimeout(500);
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-note-on/);
+
+        google.held.clear();
+        google.release();
+        await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-progress|jzsa-video-wait-slow/, { timeout: 2_000 });
     });
 
     test('a slow start that gets its data late plays, without showing the error first @cross-browser', async ({ page }) => {

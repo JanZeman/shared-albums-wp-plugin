@@ -138,6 +138,8 @@ function jzsa_get_frontend_i18n_strings() {
 		'openAlbumICloudPhotos' => __( 'Open album in iCloud Photos', 'janzeman-shared-albums-for-google-photos' ),
 		'openPhotoGooglePhotos' => __( 'Open photo in Google Photos', 'janzeman-shared-albums-for-google-photos' ),
 		'openVideoGooglePhotos' => __( 'Open video in Google Photos', 'janzeman-shared-albums-for-google-photos' ),
+		'videoLowConnectivity'    => __( 'Low connectivity', 'janzeman-shared-albums-for-google-photos' ),
+		'videoTapToTryAgain'      => __( 'Tap to try again', 'janzeman-shared-albums-for-google-photos' ),
 		'videoNoSeekGooglePhotos' => __( 'Seeking is not available for Google Photos videos', 'janzeman-shared-albums-for-google-photos' ),
 		'openPhotoICloudPhotos' => __( 'Open photo in iCloud Photos', 'janzeman-shared-albums-for-google-photos' ),
 		'openVideoICloudPhotos' => __( 'Open video in iCloud Photos', 'janzeman-shared-albums-for-google-photos' ),

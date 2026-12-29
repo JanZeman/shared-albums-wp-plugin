@@ -2526,6 +2526,9 @@
     var UPGRADE_IN_SYNC_S = 0.1;
     var UPGRADE_RESYNC_S = 0.5;
 
+    // "Low connectivity" shows once a page, the first time a video waits that long.
+    var slowVideoNoteShown = false;
+
     /** Seconds of media loaded ahead of the current position. */
     function bufferedAhead(video) {
         var time = video.currentTime;
@@ -3666,10 +3669,12 @@
                     position: resumeAt || videoEl.currentTime || 0,
                     deadline: null,
                     retry: null,
-                    watch: null
+                    watch: null,
+                    look: null
                 };
                 resumeAt = 0;
                 armDeadline();
+                watchWait(session);
                 return session;
             }
 
@@ -3684,6 +3689,8 @@
                     clearTimeout(session.deadline);
                     clearTimeout(session.retry);
                     clearInterval(session.watch);
+                    clearInterval(session.look);
+                    clearWaitLook();
                     window.removeEventListener('online', session.retryNow);
                     session = null;
                 }
@@ -3809,6 +3816,8 @@
                 // Nothing plays under the error, not even a start that is still under way.
                 pauseVideo.call(videoEl);
                 $playLarge.addClass('jzsa-plyr-error');
+                addRetryIcon();
+                showNote(jzsaI18n('videoTapToTryAgain') || 'Tap to try again', 0, 'retry');
                 setPlaybackState(VIDEO_STATE_FAILED);
                 showLoadingUi(false);
                 $wrapper.removeClass('jzsa-video-buffering');
@@ -3834,6 +3843,9 @@
                 setPlaybackState(VIDEO_STATE_PLAYING);
                 showLoadingUi(false);
                 $playLarge.removeClass('jzsa-plyr-error');
+                if (noteKind === 'retry') {
+                    hideNote();
+                }
                 $wrapper.removeClass('jzsa-video-buffering');
                 plyrContainer.show();
                 showPausedControls(false);
@@ -3867,6 +3879,84 @@
                 }, 250);
             }
 
+            // How a wait looks: the arc spins for the first WAIT_PROGRESS_MS, then the ring
+            // fills with what has arrived of the next WAIT_NEED_S seconds of the video; past
+            // WAIT_SLOW_MS it breathes, and the first time on the page one short line under
+            // the button says why, for WAIT_NOTE_MS. Shape and motion only: the colors stay
+            // the controls colors of the album. Only the look; the recovery does not depend on it.
+            var WAIT_PROGRESS_MS = 3000;
+            var WAIT_SLOW_MS = 10000;
+            var WAIT_NOTE_MS = 3000;
+            var WAIT_NEED_S = 4;
+            var noteKind = '';
+            var noteTimer = null;
+            function watchWait(s) {
+                var since = 0;
+                var fill = 0;
+                s.look = setInterval(function() {
+                    var waiting = $playLarge.hasClass('jzsa-plyr-loading') || $wrapper.hasClass('jzsa-video-buffering');
+                    if (!waiting) {
+                        since = 0;
+                        fill = 0;
+                        clearWaitLook();
+                        return;
+                    }
+                    var now = Date.now();
+                    since = since || now;
+                    var waited = now - since;
+                    if (waited >= WAIT_PROGRESS_MS) {
+                        var left = (videoEl.duration || 0) - videoEl.currentTime;
+                        var need = left > 0.5 ? Math.min(WAIT_NEED_S, left) : WAIT_NEED_S;
+                        fill = Math.max(fill, Math.min(0.97, bufferedAhead(videoEl) / need));
+                        $wrapper[0].style.setProperty('--jzsa-video-wait-fill', Math.max(0.03, fill).toFixed(3));
+                        $wrapper.addClass('jzsa-video-wait-progress');
+                    }
+                    if (waited >= WAIT_SLOW_MS) {
+                        $wrapper.addClass('jzsa-video-wait-slow');
+                        if (!slowVideoNoteShown) {
+                            slowVideoNoteShown = true;
+                            showNote(jzsaI18n('videoLowConnectivity') || 'Low connectivity', WAIT_NOTE_MS, 'slow');
+                        }
+                    }
+                }, 250);
+            }
+
+            function clearWaitLook() {
+                $wrapper.removeClass('jzsa-video-wait-progress jzsa-video-wait-slow');
+                $wrapper[0].style.removeProperty('--jzsa-video-wait-fill');
+                if (noteKind === 'slow') {
+                    hideNote();
+                }
+            }
+
+            // One short line under the play button, one at a time.
+            function showNote(text, ms, kind) {
+                var $note = $wrapper.children('.jzsa-video-note');
+                if (!$note.length) {
+                    $note = $('<span class="jzsa-video-note" aria-live="polite"></span>').appendTo($wrapper);
+                }
+                clearTimeout(noteTimer);
+                noteKind = kind;
+                $note.text(text);
+                $wrapper.addClass('jzsa-video-note-on');
+                if (ms) {
+                    noteTimer = setTimeout(hideNote, ms);
+                }
+            }
+
+            function hideNote() {
+                clearTimeout(noteTimer);
+                noteKind = '';
+                $wrapper.removeClass('jzsa-video-note-on');
+            }
+
+            function addRetryIcon() {
+                if (!$playLarge.children('.jzsa-video-retry-icon').length) {
+                    $playLarge.append('<svg class="jzsa-video-retry-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+                        '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>');
+                }
+            }
+
             function showStopped(reason) {
                 setPlaybackState(VIDEO_STATE_IDLE);
                 showLoadingUi(false);
@@ -3883,6 +3973,9 @@
                 // After a failure the video loads again: part way at its moment, else from its first rendition.
                 var again = playbackState === VIDEO_STATE_FAILED || !!videoEl.error;
                 $playLarge.removeClass('jzsa-plyr-error');
+                if (noteKind === 'retry') {
+                    hideNote();
+                }
                 stopOtherVideos(videoEl);
                 var s = startSession();
                 setPlaybackState(VIDEO_STATE_STARTING);
