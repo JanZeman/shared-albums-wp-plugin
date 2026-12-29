@@ -1892,7 +1892,19 @@
 
     // Helper: Check if click should be ignored (clicked on UI element)
     function shouldIgnoreClick(target) {
-        return $(target).closest('.swiper-button-next, .swiper-button-prev, .swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link, .jzsa-info-link, .jzsa-activity, .swiper-button-download, .swiper-button-play-pause, .swiper-pagination, .plyr__controls, .plyr__control').length > 0;
+        return isActiveVideoTarget(target) || $(target).closest('.swiper-button-next, .swiper-button-prev, .swiper-button-fullscreen, .swiper-button-lightbox, .swiper-button-external-link, .jzsa-info-link, .jzsa-activity, .swiper-button-download, .swiper-button-play-pause, .swiper-pagination, .plyr__controls, .plyr__control').length > 0;
+    }
+
+    // Helper: A click on a video of a slider or viewer that starts, plays or is paused
+    // part way does nothing: it never pauses, moves on or closes the viewer. Only the
+    // control bar works it, so no hidden button waits in the middle. Gallery tiles keep
+    // their own rules.
+    function isActiveVideoTarget(target) {
+        var $video = $(target).closest('.jzsa-video-wrapper');
+        if (!$video.length || $video.closest('.jzsa-gallery-item').length) {
+            return false;
+        }
+        return $video.hasClass('jzsa-video-paused') || $video.find('.plyr--playing, .jzsa-plyr-loading').length > 0;
     }
 
     // Helper: Read gallery mode data attributes.

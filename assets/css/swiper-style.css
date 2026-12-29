@@ -3418,28 +3418,30 @@ html.jzsa-lightbox-open body {
     to { transform: rotate(360deg); }
 }
 
-/* During playback, keep the big play button in the DOM at near-zero opacity
-   so it stays clickable (toggles pause).  This prevents accidental fullscreen
-   exit when the user clicks the center area expecting to pause. */
+/* During playback the big play button stays in the layout, invisible, so the thin
+   ring of a wait can show on it. It takes no clicks: a click on a playing video does
+   nothing (the script ignores it), only the control bar works the video. */
 .jzsa-video-wrapper .plyr--playing .plyr__control--overlaid {
     display: flex !important;
     visibility: visible !important;
     opacity: 0.01 !important;
+    pointer-events: none !important;
+}
+
+/* While it starts, the button stays as it was over the near-invisible playing state,
+   and a click on it cancels the start. */
+.jzsa-video-wrapper .plyr--playing .plyr__control--overlaid.jzsa-plyr-loading {
+    opacity: 1 !important;
     pointer-events: auto !important;
 }
 
-/* While it starts, the button stays as it was over the near-invisible playing state. */
-.jzsa-video-wrapper .plyr--playing .plyr__control--overlaid.jzsa-plyr-loading {
-    opacity: 1 !important;
-}
-
 /* Paused part way: the control bar's button plays and pauses. The big button stays
-   invisible but clickable in the middle, as while playing, and the length is hidden. */
+   invisible and takes no clicks, as while playing, and the length is hidden. */
 .jzsa-video-wrapper.jzsa-video-paused .plyr__control--overlaid {
     display: flex !important;
     visibility: visible !important;
     opacity: 0.01 !important;
-    pointer-events: auto !important;
+    pointer-events: none !important;
 }
 
 .jzsa-video-wrapper.jzsa-video-paused > .jzsa-video-duration {
@@ -3468,6 +3470,7 @@ html.jzsa-lightbox-open body {
 .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error {
     visibility: visible !important;
     opacity: 1 !important;
+    pointer-events: auto !important;
     display: flex !important;
 }
 
@@ -3483,17 +3486,32 @@ html.jzsa-lightbox-open body {
     animation: none;
 }
 
-/* The whole wait, from the click on, the button breathes: circle, its edge and the ring
-   grow a little together around its center and back, in its own transform (centered,
-   scaled with the container). */
-.jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading,
-.jzsa-video-wrapper.jzsa-video-buffering .plyr__control--overlaid {
+/* A slow wait (from 10 s, with "Low connectivity"): the button breathes, it keeps trying.
+   Circle, its edge and the ring grow a little together around its center and back, in
+   its own transform (centered, scaled with the container). */
+.jzsa-video-wrapper.jzsa-video-wait-slow .plyr__control--overlaid.jzsa-plyr-loading,
+.jzsa-video-wrapper.jzsa-video-wait-slow.jzsa-video-buffering .plyr__control--overlaid {
     animation: jzsa-video-breathe 2.4s ease-in-out infinite;
 }
 
 @keyframes jzsa-video-breathe {
     0%, 100% { transform: translate(-50%, -50%) scale(var(--jzsa-play-scale)); }
-    50% { transform: translate(-50%, -50%) scale(calc(var(--jzsa-play-scale) * 1.025)); }
+    50% { transform: translate(-50%, -50%) scale(calc(var(--jzsa-play-scale) * 1.04)); }
+}
+
+/* No dashed keyboard focus ring of Plyr on the video's buttons and sliders: the
+   album's own buttons have none either. */
+.jzsa-video-wrapper .plyr .plyr__control:focus-visible,
+.jzsa-video-wrapper .plyr button.plyr__control:focus-visible {
+    outline: none !important;
+}
+
+.jzsa-video-wrapper .plyr--full-ui input[type="range"]:focus-visible::-webkit-slider-runnable-track {
+    outline: none !important;
+}
+
+.jzsa-video-wrapper .plyr--full-ui input[type="range"]:focus-visible::-moz-range-track {
+    outline: none !important;
 }
 
 /* While a video starts, a pause sign sits in the ring: a click cancels the start.
@@ -3572,8 +3590,7 @@ html.jzsa-lightbox-open body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-loading,
-    .jzsa-video-wrapper.jzsa-video-buffering .plyr__control--overlaid,
+    .jzsa-video-wrapper.jzsa-video-wait-slow .plyr__control--overlaid,
     .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error .jzsa-video-retry-icon {
         animation: none;
     }

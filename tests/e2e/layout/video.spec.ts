@@ -149,6 +149,17 @@ test('video tiles and carousel slides keep the layout rules', async ({ page }) =
             await reveal(page, surface);
             problems.push(...describe(caseId, `video ${n + 1} playing`, await layoutViolations(surface, { hiddenNeedsNoRoom: true })));
             videosChecked++;
+            // Bottom text never moves up over the picture for the video's control bar: it is hidden while the bar is shown.
+            const movedUp = await surface.evaluate((host) => {
+                const bar = host.querySelector('.plyr__controls');
+                if (!bar || !(bar as HTMLElement).offsetWidth) return [];
+                const barTop = bar.getBoundingClientRect().top;
+                return Array.from(host.querySelectorAll(':scope > .jzsa-info-stack-bottom > .jzsa-info-box, :scope > .jzsa-carousel-tile-info-box.jzsa-info-bottom'))
+                    .filter((box) => getComputedStyle(box).display !== 'none' && getComputedStyle(box).visibility !== 'hidden' && box.getBoundingClientRect().height > 0 &&
+                        box.getBoundingClientRect().bottom <= barTop + 1)
+                    .map((box) => (box.textContent || '').trim());
+            });
+            if (movedUp.length) problems.push(`${caseId} [video ${n + 1} playing] bottom text moved up above the control bar: ${movedUp.join(', ')}`);
             await page.keyboard.press('Escape');
         }
     }

@@ -117,7 +117,7 @@ test.describe('Video players made on the first play', () => {
         await bar.click();
         await expect(playerIn(page, ALBUM)).toHaveJSProperty('paused', true);
         const pausedAt = await timeIn(page, ALBUM);
-        await big(page, ALBUM).click();
+        await bar.click();
         await expect.poll(() => timeIn(page, ALBUM)).toBeGreaterThan(pausedAt + 0.3);
 
         // Away and back: the video starts again from the beginning.

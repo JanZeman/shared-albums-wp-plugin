@@ -435,9 +435,14 @@ test.describe('Google video renditions - playback', () => {
                 loadedAgain = true;
                 return nativeLoad.call(video);
             };
-            video.play = () => (loadedAgain ? nativePlay.call(video) : new Promise(() => {}));
+            // As in Safari, the play begins (its event fires) but never gets data.
+            video.play = () => {
+                if (loadedAgain) return nativePlay.call(video);
+                video.dispatchEvent(new Event('play'));
+                return new Promise(() => {});
+            };
         });
-        await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
 
         // No data for the stall limit (10 s): the same address again, then fresh ones.
         await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-fresh/, { timeout: 16_000 });
@@ -615,7 +620,7 @@ test.describe('Google video renditions - playback', () => {
         await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
         await expect.poll(sounding).toBe(0);
         const paused = await timeOf(page);
-        await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
         await expect.poll(() => timeOf(page)).toBeGreaterThan(paused + 0.3);
         expect(await sounding()).toBe(1);
 
@@ -753,7 +758,12 @@ test.describe('Google video renditions - playback', () => {
         async function startIn(page: Page, album: string): Promise<void> {
             await page.locator(album).scrollIntoViewIfNeeded();
             await expect(page.locator(album)).not.toHaveClass(/jzsa-loader-pending/, { timeout: 20_000 });
-            await big(page, album).click();
+            // Paused part way it goes on with its control bar; the big button is only for the start.
+            if (await page.locator(`${album} .swiper-slide-active .jzsa-video-wrapper.jzsa-video-paused`).count()) {
+                await page.locator(`${album} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+            } else {
+                await big(page, album).click();
+            }
             await expect(page.locator(album)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
             await expect.poll(() => timeIn(page, album), { timeout: 10_000 }).toBeGreaterThan(0.3);
         }
@@ -787,7 +797,8 @@ test.describe('Google video renditions - playback', () => {
             await frame.evaluate((element: any) => { element._jzsaTestMark = true; });
             await startIn(page, OTHER);
             const requests = google.requests.length;
-            await big(page, ALBUM).click();
+            // Paused in place by the other one: it goes on with its control bar.
+            await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
             await expect.poll(() => timeIn(page, ALBUM), { timeout: 10_000 }).toBeGreaterThan(0.3);
             expect(await frame.evaluate((element: any) => element.isConnected && element._jzsaTestMark)).toBe(true);
             expect(google.requests.slice(requests).filter((name) => name === 'jzsa-e2e-video-one=m22')).toEqual([]);

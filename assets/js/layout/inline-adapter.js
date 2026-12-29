@@ -209,6 +209,25 @@
         return box.getAttribute('data-jzsa-layout-role') || (box.classList.contains('swiper-pagination') ? 'info.pagination' : 'info-' + index);
     }
 
+    /**
+     * A video's control bar takes the bottom of the surface. Text there is hidden
+     * while the bar is shown, never moved up over the picture.
+     */
+    function videoBarHiddenIds(host) {
+        var bars = Array.prototype.filter.call(host.querySelectorAll('.plyr__controls'), measurable).map(rect);
+        if (!bars.length) return [];
+        var ids = [];
+        Array.prototype.forEach.call(host.querySelectorAll(infoBoxSelector(host)), function (box, index) {
+            if (!measurable(box) || box.parentElement.classList.contains('jzsa-info-stack-top')) return;
+            var r = rect(box);
+            var covered = bars.some(function (bar) {
+                return r.x < bar.x + bar.width && bar.x < r.x + r.width && r.y + r.height > bar.y - 6;
+            });
+            if (covered) ids.push(boxId(box, index));
+        });
+        return ids;
+    }
+
     function actionPriority(action) {
         if (action.classList.contains('jzsa-lightbox-close')) return 110;
         if (action.classList.contains('swiper-button-lightbox') || action.classList.contains('swiper-button-fullscreen') ||
@@ -438,8 +457,9 @@
                 measurement: { state: 'known', width: r.width, height: r.height } });
         });
         var previousTop;
+        var videoHidden = videoBarHiddenIds(host);
         Array.prototype.forEach.call(boxes, function (box, index) {
-            if (!measurable(box)) return;
+            if (!measurable(box) || videoHidden.indexOf(boxId(box, index)) >= 0) return;
             var r = rect(box);
             var style = box.ownerDocument.defaultView.getComputedStyle(box);
             var align = alignmentAnchor(style.alignSelf);
@@ -521,6 +541,12 @@
 
     /** Resolve at most eight text remeasurements before falling back to CSS. */
     function plan(host, engine, allowViewer) {
+        var result = planAroundVideoBar(host, engine, allowViewer);
+        var videoHidden = result ? videoBarHiddenIds(host) : [];
+        return videoHidden.length ? Object.assign({}, result, { videoHidden: videoHidden }) : result;
+    }
+
+    function planAroundVideoBar(host, engine, allowViewer) {
         var input = snapshot(host, allowViewer);
         if (!input || !engine || typeof engine.computeLayout !== 'function') return null;
         var slider = isSliderControlHost(host);
@@ -850,7 +876,8 @@
     /** True when a plan keeps every element exactly where the authored CSS put it. */
     function planKeepsAuthoredLayout(host, result) {
         if (!result || result.status !== 'ok' || !Array.isArray(result.placements) ||
-                (Array.isArray(result.hidden) && result.hidden.length) || result.sizePolicy) return false;
+                (Array.isArray(result.hidden) && result.hidden.length) ||
+                (Array.isArray(result.videoHidden) && result.videoHidden.length) || result.sizePolicy) return false;
         var slider = isSliderControlHost(host);
         var actions = Array.prototype.filter.call(host.querySelectorAll(slider ? SLIDER_ACTION_SELECTOR : TILE_ACTION_SELECTOR), measurable);
         var boxes = host.querySelectorAll(infoBoxSelector(host));
@@ -914,6 +941,13 @@
             var element = action ? findAction(actions, id) : findBox(boxes, id);
             if (element && !entries.some(function (entry) { return entry.box === element; })) {
                 entries.push({ box: element, hidden: true, action: action, standalone: false });
+            }
+        });
+        // Hidden under a video's control bar: room is not missing, so no warning.
+        (Array.isArray(result.videoHidden) ? result.videoHidden : []).forEach(function (id) {
+            var element = findBox(boxes, id);
+            if (element && !entries.some(function (entry) { return entry.box === element; })) {
+                entries.push({ box: element, hidden: true, videoBar: true, action: false, standalone: false });
             }
         });
         var saved = [];
@@ -1038,6 +1072,7 @@
                 set(entry.box, 'display', 'none');
                 setAttribute(entry.box, 'aria-hidden', 'true');
                 if (entry.action) setAttribute(entry.box, 'tabindex', '-1');
+                if (entry.videoBar) setAttribute(entry.box, 'data-jzsa-under-video-bar', 'true');
                 return;
             }
             if (!entry.action && !entry.standalone) return;
@@ -1085,7 +1120,7 @@
         if (mismatch) { restore(); return null; }
         var warningReasons = Array.isArray(result.hidden) ? result.hidden.slice() : [];
         if (Array.isArray(result.degraded)) warningReasons = warningReasons.concat(result.degraded);
-        var hiddenElements = entries.filter(function (entry) { return entry.hidden; }).map(function (entry) { return entry.box; });
+        var hiddenElements = entries.filter(function (entry) { return entry.hidden && !entry.videoBar; }).map(function (entry) { return entry.box; });
         setDegradationState(host, warningReasons, undefined, describeDegradation(hiddenElements, result.degraded, warningTexts(host)));
         return function (preserveWarningState) {
             restore();

@@ -187,7 +187,8 @@ test.describe('Several videos on a page', () => {
     });
 
     for (const others of [1, 2]) {
-        for (const control of ['bar', 'video'] as const) {
+        // Only the control bar goes on: a click on the video itself does nothing (no hidden button).
+        for (const control of ['bar'] as const) {
             test(`R6: going on ${others > 1 ? 'without its frame' : 'with its frame'} never shows an earlier picture (${control}) @cross-browser`, async ({ page }) => {
                 await start(tile(page, 0));
                 await playsPast(tile(page, 0), 2);
@@ -224,11 +225,7 @@ test.describe('Several videos on a page', () => {
                     };
                     requestAnimationFrame(watch);
                 });
-                if (control === 'bar') {
-                    await paused.locator('.plyr__controls [data-plyr="play"]').click();
-                } else {
-                    await paused.click();
-                }
+                await paused.locator('.plyr__controls [data-plyr="play"]').click();
                 await playsPast(paused, pausedAt + 0.5);
                 const seen: string[] = await page.evaluate(() => (window as any).jzsaSeen.slice());
                 const wrong = seen.filter((what) => what === 'poster' || what === 'frame@empty' || what === 'frame@none' ||
@@ -264,7 +261,7 @@ test.describe('Several videos on a page', () => {
             await start(video);
             await playsPast(video, 1.5);
         }
-        await three[2].click(); // Paused by the visitor.
+        await three[2].locator('.plyr__controls [data-plyr="play"]').click(); // Paused by the visitor.
         await expect.poll(async () => (await look(three[2])).paused).toBe(true);
         await page.setViewportSize({ width: 1400, height: 400 });
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

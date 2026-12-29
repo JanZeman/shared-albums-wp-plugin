@@ -4,7 +4,7 @@ import { loadHelpers } from '../helpers/loadFromSwiperInit.js';
 
 // shouldIgnoreClick uses jQuery's $(target).closest(selectorList). The production
 // IIFE receives jQuery as its parameter, so replicate that by injecting it as $.
-const { shouldIgnoreClick } = loadHelpers(['shouldIgnoreClick'], { $: jQuery });
+const { shouldIgnoreClick } = loadHelpers(['isActiveVideoTarget', 'shouldIgnoreClick'], { $: jQuery });
 
 function makeDom(html) {
     document.body.innerHTML = html;
@@ -76,5 +76,23 @@ describe('shouldIgnoreClick', () => {
         makeDom('<div class="swiper-button-next-custom"></div>');
         const target = document.querySelector('.swiper-button-next-custom');
         expect(shouldIgnoreClick(target)).toBe(false);
+    });
+
+    test('ignores a click on a video of a slider that plays, starts or is paused part way', () => {
+        for (const html of [
+            '<div class="jzsa-video-wrapper"><div class="plyr plyr--playing"><div class="plyr__video-wrapper"><i class="t"></i></div></div></div>',
+            '<div class="jzsa-video-wrapper jzsa-video-paused"><div class="plyr"><div class="plyr__video-wrapper"><i class="t"></i></div></div></div>',
+            '<div class="jzsa-video-wrapper"><div class="plyr"><button class="jzsa-plyr-loading"></button><div class="plyr__video-wrapper"><i class="t"></i></div></div></div>',
+        ]) {
+            makeDom(html);
+            expect(shouldIgnoreClick(document.querySelector('.t'))).toBe(true);
+        }
+    });
+
+    test('keeps a click on a video at rest, and on a gallery tile that plays', () => {
+        makeDom('<div class="jzsa-video-wrapper"><div class="plyr plyr--stopped"><div class="plyr__video-wrapper"><i class="t"></i></div></div></div>');
+        expect(shouldIgnoreClick(document.querySelector('.t'))).toBe(false);
+        makeDom('<div class="jzsa-gallery-item"><div class="jzsa-video-wrapper"><div class="plyr plyr--playing"><i class="t"></i></div></div></div>');
+        expect(shouldIgnoreClick(document.querySelector('.t'))).toBe(false);
     });
 });

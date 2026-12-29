@@ -14,6 +14,8 @@ import { execFileSync } from 'child_process';
  * - CENTER: centered text is centered, except in the row of the top buttons.
  * - ONE-LINE: text is one line high when its one line fits its box.
  * - HIDDEN-WITH-ROOM (video tests): text the layout hid must not leave a free spot of its size.
+ *   Bottom text under a video's control bar is the exception: it is hidden while the bar is
+ *   shown, never moved up over the picture.
  * - MIN-WIDTH: visible text is at least about three characters wide.
  * - COMPACT: the open and download buttons stay side by side as the
  *   authored CSS places them (Classic glyphs at most 46 px apart center to
@@ -240,6 +242,7 @@ export async function layoutViolations(surface: Locator, options: { viewer?: boo
             root.querySelectorAll('.jzsa-info-box, .swiper-pagination').forEach((node) => {
                 const el = node as HTMLElement;
                 if (el.style.display !== 'none' || el.style.getPropertyPriority('display') !== 'important') return;
+                if (el.getAttribute('data-jzsa-under-video-bar') === 'true') return;
                 const slide = el.closest('.swiper-slide');
                 if (slide && slide !== root) return;
                 const width = 60, height = 28;

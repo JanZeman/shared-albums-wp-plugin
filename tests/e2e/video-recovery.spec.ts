@@ -368,6 +368,18 @@ test.describe('Video recovery', () => {
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-slow/);
         await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/, { timeout: 9_000 });
         await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-note-on/);
+        // Now the whole button breathes (it keeps trying), around its own center.
+        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button).animationName)).toContain('jzsa-video-breathe');
+        const centers: number[][] = [];
+        for (let i = 0; i < 8; i++) {
+            centers.push(await page.locator(BIG).evaluate((button) => { const r = button.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; }));
+            await page.waitForTimeout(150);
+        }
+        expect(Math.max(...centers.map((c) => c[2])) - Math.min(...centers.map((c) => c[2]))).toBeGreaterThan(0.5);
+        for (const [x, y] of centers) {
+            expect(Math.abs(x - centers[0][0])).toBeLessThan(0.3);
+            expect(Math.abs(y - centers[0][1])).toBeLessThan(0.3);
+        }
         await expect(page.locator(NOTE)).toHaveText('Low connectivity');
         // Only for a moment: then the ring alone tells it.
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-note-on/, { timeout: 5_000 });
@@ -376,7 +388,7 @@ test.describe('Video recovery', () => {
         // Left and started again: the same look, but the line does not come back on this page.
         await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.pause());
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-progress|jzsa-video-wait-slow/);
-        await page.locator(BIG).click();
+        await page.locator(BIG).click({ force: true });
         await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/, { timeout: 12_000 });
         await page.waitForTimeout(500);
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-note-on/);
@@ -482,21 +494,8 @@ test.describe('Video recovery', () => {
         // The video owns the album: its counter is gone at once and stays gone once it plays.
         const counterShown = () => page.locator(`${ALBUM} > .swiper-pagination`).evaluate((el) => getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none');
         expect(await counterShown()).toBe(false);
-        // It breathes from the click on.
-        // The whole button, so its circle, its edge and the ring move as one.
-        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button).animationName)).toContain('jzsa-video-breathe');
-        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button, '::after').animationName)).not.toContain('jzsa-video-breathe');
-        // Around its own center: it grows, but its middle stays where it was.
-        const centers: number[][] = [];
-        for (let i = 0; i < 8; i++) {
-            centers.push(await page.locator(BIG).evaluate((button) => { const r = button.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; }));
-            await page.waitForTimeout(150);
-        }
-        expect(Math.max(...centers.map((c) => c[2])) - Math.min(...centers.map((c) => c[2]))).toBeGreaterThan(0.3);
-        for (const [x, y] of centers) {
-            expect(Math.abs(x - centers[0][0])).toBeLessThan(0.3);
-            expect(Math.abs(y - centers[0][1])).toBeLessThan(0.3);
-        }
+        // No breathing yet: that is for a slow wait.
+        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button).animationName)).not.toContain('jzsa-video-breathe');
         // The same size as before the click: the ring does not jump.
         for (const [style, look] of Object.entries(await buttonLooks(page))) {
             expect(look, style).toEqual({ triangle: false, ring: true, retry: false, size: idle[style].size });
@@ -555,6 +554,60 @@ test.describe('Video recovery', () => {
             await play(page);
         });
     }
+
+    test('a click on a playing or paused video does nothing, in the slider and in fullscreen, in every style @cross-browser', async ({ page }) => {
+        await ready(page);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(1);
+        // The invisible big button takes no clicks in any style.
+        for (const style of CONTROLS_STYLES) {
+            await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
+            expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button).pointerEvents), style).toBe('none');
+        }
+        await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
+        await page.locator(`${ALBUM} .swiper-button-fullscreen`).click();
+        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+        // Carried on into fullscreen, it starts again in its frame: wait until it plays steadily.
+        await page.waitForTimeout(1000);
+        await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-loading/, { timeout: 10_000 });
+        const before = await timeOf(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(before + 0.5);
+        const src = await page.locator(PLAYER).getAttribute('src');
+        const box = (await page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-wrapper`).boundingBox())!;
+        // Every class the big button gets after the clicks.
+        await page.locator(BIG).evaluate((button) => {
+            const seen: string[] = [];
+            (window as any).jzsaSeenLook = seen;
+            const watch = () => {
+                seen.push((button.classList.contains('jzsa-plyr-loading') ? 'loading ' : '') + (+getComputedStyle(button).opacity > 0.5 ? 'visible' : ''));
+                if (seen.length < 120) requestAnimationFrame(watch);
+            };
+            requestAnimationFrame(watch);
+        });
+        const points = [[0.5, 0.5], [0.15, 0.4], [0.85, 0.4]];
+        const clickAll = async () => {
+            for (const [x, y] of points) {
+                await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+                await page.waitForTimeout(400);
+            }
+        };
+        await clickAll();
+        expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', src!);
+        await expect(page.locator(PLAYER)).toHaveJSProperty('paused', false);
+        expect(((await page.evaluate(() => (window as any).jzsaSeenLook.slice())) as string[]).filter((look) => look !== '')).toEqual([]);
+
+        // Paused part way with the control bar: a click still does nothing.
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+        await expect(page.locator(PLAYER)).toHaveJSProperty('paused', true);
+        const pausedAt = await timeOf(page);
+        await clickAll();
+        expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', src!);
+        await expect(page.locator(PLAYER)).toHaveJSProperty('paused', true);
+        expect(await timeOf(page)).toBe(pausedAt);
+        await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-loading/);
+    });
 
     test('a slow start that gets its data late plays, without showing the error first @cross-browser', async ({ page }) => {
         await ready(page);
