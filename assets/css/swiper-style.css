@@ -3476,7 +3476,7 @@ html.jzsa-lightbox-open body {
 }
 
 /* A long wait: after 3 s the spinning arc becomes a ring that fills with what has
-   arrived, still breathing. Shape and motion only, in the controls color. */
+   arrived. Shape and motion only, in the controls color. */
 .jzsa-video-wrapper.jzsa-video-wait-progress .plyr__control--overlaid.jzsa-plyr-loading::after,
 .jzsa-video-wrapper.jzsa-video-wait-progress.jzsa-video-buffering .plyr__control--overlaid::after {
     border: 0;
@@ -3571,7 +3571,7 @@ html.jzsa-lightbox-open body {
     height: var(--jzsa-new-control-video-glyph);
 }
 
-/* After a failure the button shows a retry arrow that nudges now and then. */
+/* After a failure the button shows a retry arrow that nudges once. */
 .jzsa-video-wrapper .plyr__control--overlaid .jzsa-video-retry-icon {
     display: none;
 }
@@ -3594,12 +3594,12 @@ html.jzsa-lightbox-open body {
     position: relative;
     left: 0;
     transform-origin: 50% 50%;
-    animation: jzsa-video-nudge 3s ease-in-out infinite;
+    animation: jzsa-video-nudge 1s ease-in-out 0.6s 1 both; /* Once, as it appears: no repeated urging. */
 }
 
 @keyframes jzsa-video-nudge {
-    0%, 80%, 100% { transform: scale(var(--jzsa-video-retry-scale, 0.96)) rotate(0); }
-    88% { transform: scale(var(--jzsa-video-retry-scale, 0.96)) rotate(-40deg); }
+    0%, 100% { transform: scale(var(--jzsa-video-retry-scale, 0.96)) rotate(0); }
+    40% { transform: scale(var(--jzsa-video-retry-scale, 0.96)) rotate(-40deg); }
 }
 
 /* One short line under the play button, never in a corner. */
@@ -3620,7 +3620,7 @@ html.jzsa-lightbox-open body {
     background: var(--jzsa-info-background-color, rgba(0, 0, 0, 0.5));
     color: var(--jzsa-info-font-color, var(--jzsa-controls-color, #fff));
     opacity: 0;
-    transition: opacity 0.6s ease;
+    transition: opacity 1.5s ease; /* It comes and goes slowly: the visitor waits anyway. */
     z-index: 16;
     pointer-events: none;
 }

@@ -4063,10 +4063,46 @@
                 clearTimeout(noteTimer);
                 noteKind = kind;
                 $note.text(text);
+                // Only where it fits whole and covers nothing: otherwise the symbol alone
+                // tells it (the text is still read out).
+                if (!noteFits($note[0])) {
+                    $wrapper.removeClass('jzsa-video-note-on');
+                    return;
+                }
                 $wrapper.addClass('jzsa-video-note-on');
                 if (ms) {
                     noteTimer = setTimeout(hideNote, ms);
                 }
+            }
+
+            // The line is not cut short, lies inside the video, and touches no control,
+            // text or control bar that is shown over it, in this slide or tile or the album.
+            function noteFits(note) {
+                if (note.scrollWidth > note.clientWidth + 1) {
+                    return false;
+                }
+                var r = note.getBoundingClientRect();
+                var box = $wrapper[0].getBoundingClientRect();
+                if (r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom) {
+                    return false;
+                }
+                var scope = $albumContainer[0] || $wrapper[0];
+                var others = scope.querySelectorAll('.swiper-button-prev, .swiper-button-next, .swiper-button-fullscreen, ' +
+                    '.swiper-button-lightbox, .swiper-button-external-link, .swiper-button-download, .swiper-button-play-pause, ' +
+                    '.swiper-pagination, .jzsa-info-box, .jzsa-activity, .jzsa-lightbox-close, .plyr__controls, ' +
+                    '.jzsa-gallery-thumb-fs-btn, .jzsa-gallery-thumb-link-btn, .jzsa-gallery-thumb-download-btn, .jzsa-carousel-slide-overlay-btn');
+                for (var i = 0; i < others.length; i++) {
+                    var el = others[i];
+                    var style = window.getComputedStyle(el);
+                    if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) < 0.05) {
+                        continue;
+                    }
+                    var o = el.getBoundingClientRect();
+                    if (o.width > 0 && o.height > 0 && o.left < r.right && r.left < o.right && o.top < r.bottom && r.top < o.bottom) {
+                        return false;
+                    }
+                }
+                return true;
             }
 
             function hideNote() {

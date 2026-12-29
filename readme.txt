@@ -182,6 +182,9 @@ Contact: support@janzeman.com
 * Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
 * Changed: Once a video is clicked, its play button shows a pause sign in a thin spinning ring until the video plays (no triangle and no length); a click on it cancels the start. The same ring shows while a playing video waits for data. On a long wait the ring fills with how much of what the video needs has arrived after 3 s (it never goes back, and a glint runs round it while no data comes), and the first time on a page it says "Low connectivity" for a few seconds, with the first glint. A video that cannot be loaded shows a retry arrow and "Tap to try again" instead of a red triangle. On a connection slower than the video ("auto" quality), a Google video that has not started yet changes to 360p, and so do the next videos on the page.
 * Changed: A video paused part way keeps its control bar, so pause and play stay on the same button. The big play button only starts a video, and comes back when the video is at its start again.
+* Changed: A click on a playing or paused video in a slider, lightbox or fullscreen does nothing: it no longer pauses the video, moves to another photo or closes the viewer. The video's control bar plays and pauses it.
+* Changed: Text at the bottom of a video, such as the counter, is hidden while the video's control bar shows, instead of moving up over the picture.
+* Changed: A Google video that Google offers only as its original file plays only with video-quality="original"; otherwise it shows "Tap to try again".
 * Fixed: Google Photos videos start on the first click: they play from Google's web versions instead of the original file, which can be hundreds of MB, and the next video starts loading while one plays. Downloads still give the original.
 * Fixed: When a video cannot be loaded, the plugin more reliably tries another version or a new address and continues where the video stopped. A video left behind while it was still loading no longer starts later. On small screens a video no longer stops by itself right after the lightbox closes.
 * Fixed: A large video no longer starts its download over every few seconds while it is still loading.
@@ -474,7 +477,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.1.0 =
-Set the controls style in Settings: Classic, Soft, Circular, or Outline. Existing sites keep Classic; new installations use Outline. Photo information is placed beside the buttons when there is room, so existing galleries may look slightly different. Video controls are no longer blue by default; set video-controls-color to keep a color. Google Photos videos start faster.
+Set the controls style in Settings: Classic, Soft, Circular, or Outline. Existing sites keep Classic; new installations use Outline. Photo information is placed beside the buttons when there is room, so existing galleries may look slightly different. Video controls are no longer blue by default; set video-controls-color to keep a color. Google Photos videos start faster. A click on a playing video no longer pauses it: use its control bar.
 
 = 3.0.32 =
 Comment and reaction icons stay readable on light photos with a transparent info background.

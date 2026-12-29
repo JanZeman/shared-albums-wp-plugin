@@ -520,6 +520,30 @@ test.describe('Video recovery', () => {
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-stuck/);
     });
 
+    test('the line under the button shows only where it fits and covers nothing, else the glint alone tells it @cross-browser', async ({ page }) => {
+        test.setTimeout(60_000);
+        const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
+        await ready(page);
+        // Text of the album lies where the line would go (as in a small carousel tile).
+        await page.locator(WRAPPER).evaluate((wrapper) => {
+            const box = document.createElement('div');
+            box.className = 'jzsa-info-box';
+            box.textContent = 'In the way';
+            const r = wrapper.getBoundingClientRect();
+            Object.assign(box.style, { position: 'fixed', left: `${r.left + r.width / 2 - 80}px`, top: `${r.top + r.height / 2 + 34}px`, width: '160px', height: '30px', zIndex: '30' });
+            wrapper.closest('.jzsa-album')!.appendChild(box);
+        });
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-stuck/, { timeout: 10_000 });
+        // Never on, the whole time the line would have shown.
+        for (let i = 0; i < 6; i++) {
+            expect(await page.locator(WRAPPER).evaluate((wrapper) => wrapper.classList.contains('jzsa-video-note-on'))).toBe(false);
+            await page.waitForTimeout(250);
+        }
+        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button, '::after').animationName)).toBe('jzsa-video-glint');
+    });
+
     test('the ring of a wait never goes back, and a glint runs round it only while it stands @cross-browser', async ({ page }) => {
         test.setTimeout(60_000);
         const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
