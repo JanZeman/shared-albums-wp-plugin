@@ -354,7 +354,7 @@ test.describe('Video recovery', () => {
         await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/);
     });
 
-    test('a long wait spins, then fills its ring, then breathes, and says "Low connectivity" once a page for a moment @cross-browser', async ({ page }) => {
+    test('a long wait spins, then fills its ring, runs a glint round it while it stands, and says "Low connectivity" once a page for a moment @cross-browser', async ({ page }) => {
         test.setTimeout(90_000);
         const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
         const NOTE = `${WRAPPER} > .jzsa-video-note`;
@@ -368,18 +368,15 @@ test.describe('Video recovery', () => {
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-slow/);
         await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/, { timeout: 9_000 });
         await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-note-on/);
-        // Now the whole button breathes (it keeps trying), around its own center.
-        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button).animationName)).toContain('jzsa-video-breathe');
-        const centers: number[][] = [];
-        for (let i = 0; i < 8; i++) {
-            centers.push(await page.locator(BIG).evaluate((button) => { const r = button.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; }));
-            await page.waitForTimeout(150);
+        // No data, so the ring stands: a glint runs round it (it keeps trying), in every
+        // style, and the button itself stays as it is (no pulse).
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-stuck/);
+        for (const style of CONTROLS_STYLES) {
+            await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
+            const look = await page.locator(BIG).evaluate((button) => [getComputedStyle(button, '::after').animationName, getComputedStyle(button).animationName]);
+            expect(look, style).toEqual(['jzsa-video-glint', 'none']);
         }
-        expect(Math.max(...centers.map((c) => c[2])) - Math.min(...centers.map((c) => c[2]))).toBeGreaterThan(0.5);
-        for (const [x, y] of centers) {
-            expect(Math.abs(x - centers[0][0])).toBeLessThan(0.3);
-            expect(Math.abs(y - centers[0][1])).toBeLessThan(0.3);
-        }
+        await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
         await expect(page.locator(NOTE)).toHaveText('Low connectivity');
         // Only for a moment: then the ring alone tells it.
         await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-note-on/, { timeout: 5_000 });
@@ -476,6 +473,39 @@ test.describe('Video recovery', () => {
         await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m22$/);
     });
 
+    test('the ring of a wait never goes back, and a glint runs round it only while it stands @cross-browser', async ({ page }) => {
+        test.setTimeout(60_000);
+        const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
+        await ready(page);
+        await page.evaluate(() => document.getElementById('jzsa-e2e-video-inline')!.setAttribute('data-video-quality', '720p'));
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click();
+        await slowData(page, 0.5);
+        await expect.poll(() => fillOf(page), { timeout: 12_000 }).toBeGreaterThan(0.2);
+        // Growing: no glint.
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-stuck/);
+        // Another source starts from nothing (as 360p on a slow line does): far less ahead.
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
+            Object.defineProperty(video, 'buffered', { configurable: true, get: () => ({ length: 1, start: () => 0, end: () => 0.2 }) });
+        });
+        const before = await fillOf(page);
+        const fills: number[] = [];
+        for (let i = 0; i < 14; i++) {
+            fills.push(await fillOf(page));
+            await page.waitForTimeout(250);
+        }
+        expect(Math.min(...fills), fills.join(' ')).toBeGreaterThanOrEqual(before);
+        // Standing 2 s: the glint.
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-stuck/);
+        // Data again: it grows, and the glint goes.
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
+            const at = performance.now();
+            Object.defineProperty(video, 'buffered', { configurable: true, get: () => ({ length: 1, start: () => 0, end: () => 0.2 + (performance.now() - at) / 1000 * 3 }) });
+        });
+        await expect(page.locator(WRAPPER)).not.toHaveClass(/jzsa-video-wait-stuck/, { timeout: 3_000 });
+        expect(await fillOf(page)).toBeGreaterThan(before);
+    });
+
     test('from the click on, a start shows only its ring: no triangle and no duration @cross-browser', async ({ page }) => {
         await ready(page);
         const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
@@ -494,8 +524,8 @@ test.describe('Video recovery', () => {
         // The video owns the album: its counter is gone at once and stays gone once it plays.
         const counterShown = () => page.locator(`${ALBUM} > .swiper-pagination`).evaluate((el) => getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none');
         expect(await counterShown()).toBe(false);
-        // No breathing yet: that is for a slow wait.
-        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button).animationName)).not.toContain('jzsa-video-breathe');
+        // The button itself never pulses.
+        expect(await page.locator(BIG).evaluate((button) => getComputedStyle(button).animationName)).toBe('none');
         // The same size as before the click: the ring does not jump.
         for (const [style, look] of Object.entries(await buttonLooks(page))) {
             expect(look, style).toEqual({ triangle: false, ring: true, retry: false, size: idle[style].size });
@@ -535,7 +565,7 @@ test.describe('Video recovery', () => {
             }
             await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
 
-            await page.locator(BIG).click({ force: true }); // It breathes, so it is never "stable".
+            await page.locator(BIG).click({ force: true }); // Its ring moves, so it is never "stable".
             await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-loading/);
             await expect(page.locator(CANCEL)).toBeHidden();
             await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-show-duration/);

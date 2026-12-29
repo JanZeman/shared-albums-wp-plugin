@@ -3486,17 +3486,31 @@ html.jzsa-lightbox-open body {
     animation: none;
 }
 
-/* A slow wait (from 10 s, with "Low connectivity"): the button breathes, it keeps trying.
-   Circle, its edge and the ring grow a little together around its center and back, in
-   its own transform (centered, scaled with the container). */
-.jzsa-video-wrapper.jzsa-video-wait-slow .plyr__control--overlaid.jzsa-plyr-loading,
-.jzsa-video-wrapper.jzsa-video-wait-slow.jzsa-video-buffering .plyr__control--overlaid {
-    animation: jzsa-video-breathe 2.4s ease-in-out infinite;
+/* The fill stands still for 2 s: a glint runs from its end round the empty part of the
+   ring, again and again. Only forward, it takes nothing away: still trying. Browsers
+   without @property keep the ring still. */
+@property --jzsa-video-glint {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 0;
 }
 
-@keyframes jzsa-video-breathe {
-    0%, 100% { transform: translate(-50%, -50%) scale(var(--jzsa-play-scale)); }
-    50% { transform: translate(-50%, -50%) scale(calc(var(--jzsa-play-scale) * 1.04)); }
+.jzsa-video-wrapper.jzsa-video-wait-progress.jzsa-video-wait-stuck .plyr__control--overlaid.jzsa-plyr-loading::after,
+.jzsa-video-wrapper.jzsa-video-wait-progress.jzsa-video-wait-stuck.jzsa-video-buffering .plyr__control--overlaid::after {
+    --jzsa-video-glint-fill: calc(var(--jzsa-video-wait-fill, 0) * 1turn);
+    --jzsa-video-glint-head: calc((var(--jzsa-video-wait-fill, 0) + var(--jzsa-video-glint) * (1 - var(--jzsa-video-wait-fill, 0))) * 1turn);
+    background: conic-gradient(
+        var(--jzsa-video-controls-color, #fff) var(--jzsa-video-glint-fill),
+        color-mix(in srgb, var(--jzsa-video-controls-color, #fff) 30%, transparent) var(--jzsa-video-glint-fill)
+            max(var(--jzsa-video-glint-fill), calc(var(--jzsa-video-glint-head) - 0.13turn)),
+        color-mix(in srgb, var(--jzsa-video-controls-color, #fff) 90%, transparent) var(--jzsa-video-glint-head),
+        color-mix(in srgb, var(--jzsa-video-controls-color, #fff) 30%, transparent) 0);
+    animation: jzsa-video-glint 2.6s ease-in-out infinite;
+}
+
+@keyframes jzsa-video-glint {
+    from { --jzsa-video-glint: 0; }
+    to { --jzsa-video-glint: 1; }
 }
 
 /* No dashed keyboard focus ring of Plyr on the video's buttons and sliders: the
@@ -3590,9 +3604,9 @@ html.jzsa-lightbox-open body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .jzsa-video-wrapper.jzsa-video-wait-slow .plyr__control--overlaid,
+    .jzsa-video-wrapper.jzsa-video-wait-stuck .plyr__control--overlaid::after,
     .jzsa-video-wrapper .plyr__control--overlaid.jzsa-plyr-error .jzsa-video-retry-icon {
-        animation: none;
+        animation: none !important;
     }
 }
 
