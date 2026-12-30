@@ -2291,8 +2291,8 @@ class JZSA_Shared_Albums {
 	/**
 	 * Parse the quality Google Photos videos play in.
 	 *
-	 * Parameter: video-quality="auto" (default: 720p, upgraded to 1080p while
-	 * playing when the connection keeps up), "720p", "1080p" or "original".
+	 * Parameter: video-quality="auto" (default: 360p, 720p or 1080p for the player
+	 * size and the connection), "720p", "1080p" or "original".
 	 *
 	 * @param array $atts Shortcode attributes.
 	 * @return string "auto", "720p", "1080p" or "original"
