@@ -355,13 +355,19 @@ test.describe('Google video renditions - playback', () => {
             .toBeGreaterThan(0);
     });
 
-    test('loading ahead never downloads an original, and neither does a click @cross-browser', async ({ page }) => {
+    test('loading ahead never downloads an original, and neither does a click @cross-browser', async ({ page, browserName }) => {
         for (const rendition of ['m22', 'm37', 'm18']) google.missing.add(`jzsa-e2e-video-two=${rendition}`);
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
-        await expect(page.locator(NEXT_PLAYER)).toHaveAttribute('src', /=m18$/, { timeout: 10_000 });
+        // A failed load ahead tries no other rendition. WebKit gets no byte ranges from a
+        // mocked route, so the playing video never counts as loaded and nothing loads ahead.
+        if (browserName !== 'webkit') {
+            await expect.poll(() => google.requests, { timeout: 10_000 }).toContain('jzsa-e2e-video-two=m22');
+        }
         await page.waitForTimeout(1500);
-        expect(google.requests).not.toContain('jzsa-e2e-video-two=dv');
+        for (const rendition of ['m37', 'm18', 'dv']) {
+            expect(google.requests).not.toContain(`jzsa-e2e-video-two=${rendition}`);
+        }
 
         // Browsers report a missing rendition and a lost connection alike: the visitor gets
         // the error to try again, not a download of the original (Step 3, decision Q3).
