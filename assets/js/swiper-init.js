@@ -862,15 +862,15 @@
     }
 
     // How every video stops: it pauses, which also ends a start or a recovery under way
-    // (its playback session), and goes back to the beginning. Only the visitor's own
-    // pause keeps the moment. A viewer switch notes the moment of the video that plays
-    // beforehand and starts it there again (noteAlbumViewerSwitch,
+    // (its playback session), and goes back to the beginning. The visitor's own pause and
+    // a viewer switch (keepMoment) keep the moment. A viewer switch notes the moment of
+    // the video that plays beforehand and starts it there again (noteAlbumViewerSwitch,
     // rememberPlayingViewerVideo).
-    function stopVideo(videoEl) {
+    function stopVideo(videoEl, keepMoment) {
         try {
             videoEl.pause();
             // Also a video paused part way that has lost its frame (_jzsaReleaseFrame).
-            if (videoEl.currentTime) {
+            if (videoEl.currentTime && !keepMoment) {
                 videoEl.currentTime = 0;
             }
         } catch (e) { /* ignore */ }
@@ -878,12 +878,13 @@
         $(videoEl).closest('.jzsa-album, .jzsa-gallery-album').removeClass('jzsa-video-playing').trigger('jzsa:video-stopped');
     }
 
-    // The visitor leaves these videos: the whole page on a switch between inline,
-    // lightbox and fullscreen, so no hidden playback goes on; an album on a slide change.
-    function stopVideosIn(scope) {
+    // The visitor leaves these videos: an album on a slide change. On a switch between
+    // inline, lightbox and fullscreen (keepMoment) the whole page pauses, so no hidden
+    // playback goes on, and a paused video stays paused at its moment.
+    function stopVideosIn(scope, keepMoment) {
         $(scope).find('video.jzsa-video-player').each(function() {
             if (!neverPlayed(this)) {
-                stopVideo(this);
+                stopVideo(this, keepMoment);
             }
         });
     }
@@ -917,7 +918,7 @@
         var showHintsFn = showHints;
         rememberPlayingViewerVideo(element);
         noteAlbumViewerSwitch(element, !isFullscreen(element) || isLightboxPresentationActive(element));
-        stopVideosIn(document);
+        stopVideosIn(document, true);
         // When already in the lightbox, isFullscreen() treats lightbox-active as
         // fullscreen, which would wrongly prevent entering native fullscreen from
         // within the lightbox. Use the native API directly for the check instead.
@@ -1211,7 +1212,7 @@
             closeLightbox(_jzsaLightboxActiveEl);
         }
         noteAlbumViewerSwitch(element, true);
-        stopVideosIn(document);
+        stopVideosIn(document, true);
 
         var $el = $(element);
         var backdrop = getLightboxBackdrop();
@@ -1433,7 +1434,7 @@
         }
         rememberPlayingViewerVideo(element);
         noteAlbumViewerSwitch(element, false);
-        stopVideosIn(document);
+        stopVideosIn(document, true);
 
         var $el = $(element);
         var backdrop = _jzsaLightboxBackdrop;
@@ -2019,7 +2020,8 @@
         'heal-refresh-applied': true,
         'heal-refresh-failed': true,
         'heal-play-rejected': true,
-        'playback-failed': true
+        'playback-failed': true,
+        'quality-drop': true
     };
 
     function shortMediaUrl(url) {
@@ -2058,7 +2060,8 @@
     // moves on to the next one in GOOGLE_VIDEO_ORDER. Never on to the original:
     // browsers report a missing rendition and a lost connection alike, and a failing
     // connection must not start a download of hundreds of MB. Downloads keep the
-    // original. With "auto", attachQualityUpgrade adds 1080p while playing.
+    // original. With "auto", the adaptive quality (video-quality.js) picks the rendition
+    // of each start (adaptiveUrl).
     var GOOGLE_VIDEO_ORDER = {
         'auto': ['m22', 'm37', 'm18'],
         '720p': ['m22', 'm37', 'm18'],
@@ -2200,7 +2203,6 @@
                 return;
             }
             // No real video: the browser emptied the frame (moved).
-            // The frame also holds the 1080p copy (attachQualityUpgrade), which loads on its own.
             var loading = real && Array.prototype.some.call(real.ownerDocument.querySelectorAll('video'), isStillLoading);
             if (real && !real.ended && real.currentTime > 0.05 && isOnScreen(other) && !(starved && loading)) {
                 return;
@@ -2250,6 +2252,8 @@
             frame.addEventListener('load', function() {
                 // Moving a frame within the page empties it. The next play() starts over.
                 if (real && real.ownerDocument !== frame.contentDocument) {
+                    // A video paused part way goes on from its moment, as after _jzsaReleaseFrame.
+                    startAt = pausedAt;
                     real = null;
                     if (prefetchedVideo === videoEl) {
                         prefetchedVideo = null; // Its download ended with the move.
@@ -2306,8 +2310,9 @@
                     }
                 });
             });
-            ['pause', 'seeked'].forEach(function(type) {
+            ['pause', 'seeked', 'play'].forEach(function(type) {
                 video.addEventListener(type, function() {
+                    pausedAt = video === real && video.paused && !video.ended && video.currentTime > 0.05 ? video.currentTime : 0;
                     if (video === real && video.paused) {
                         showStill();
                     }
@@ -2331,13 +2336,13 @@
         // another video. A video paused part way shows a still of its picture instead, and its
         // frame only while it plays. One back at the start shows its poster (CSS).
         var still = null;
+        var pausedAt = 0; // The moment of a video paused part way, for a frame that the page moved.
         function showStill() {
             if (!real || !frame || real.ended || real.currentTime < 0.05) {
                 hideStill();
                 return;
             }
-            var copy = frame.contentDocument && frame.contentDocument.querySelector('video.jzsa-video-upgrade');
-            var source = copy && copy.readyState >= 2 && window.getComputedStyle(copy).opacity === '1' ? copy : real;
+            var source = real;
             if (source.readyState < 2 || !source.videoWidth) {
                 return;
             }
@@ -2482,7 +2487,7 @@
         }
         videoEl._jzsaVideoQuality = quality;
         var src = videoEl.getAttribute('src') || '';
-        var wanted = slowLineUrl(videoEl, src) || videoPlaybackUrl(src, quality);
+        var wanted = videoPlaybackUrl(src, quality);
         if (wanted !== src && videoEl.readyState === 0 && videoEl.networkState !== 2) {
             if (durationCache[src] && !durationCache[wanted]) {
                 durationCache[wanted] = durationCache[src];
@@ -2491,13 +2496,106 @@
         }
     }
 
-    /** The 360p URL of an "auto" Google video once the line proved slow, else ''. */
-    function slowLineUrl(videoEl, src) {
+    // ADAPTIVE QUALITY (video-quality="auto", Google renditions only)
+    //
+    // video-quality.js decides, the player acts: the rendition of a start is picked here from
+    // what the display needs and what the page has learned of the network; while it plays,
+    // the session's own tick feeds the video's monitor, and a drop it asks for goes through
+    // switchSource like any other source change. iCloud and originals are never judged, so
+    // they teach the page nothing.
+    var videoNetwork = null;
+    function pageVideoNetwork() {
+        if (!videoNetwork) {
+            videoNetwork = window.JZSAVideoQuality.createNetworkPreference({ saveData: shouldSaveData() });
+        }
+        return videoNetwork;
+    }
+
+    function nowSeconds() {
+        return (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
+    }
+
+    function adapts(videoEl, src) {
         var parsed = parseGoogleVideoUrl(src);
-        if (!slowVideoLine || videoEl._jzsaVideoQuality !== 'auto' || !parsed || parsed.rendition === 'm18' || parsed.rendition === 'dv') {
+        return videoEl._jzsaVideoQuality === 'auto' && !!window.JZSAVideoQuality && !!parsed && parsed.rendition !== 'dv';
+    }
+
+    /** Renditions this video may have: from its size, without the ones that did not load. */
+    function videoRenditions(videoEl) {
+        var width = parseInt(videoEl.getAttribute('data-jzsa-video-width'), 10) || videoEl.videoWidth;
+        var height = parseInt(videoEl.getAttribute('data-jzsa-video-height'), 10) || videoEl.videoHeight;
+        var missing = videoEl._jzsaMissingRenditions || [];
+        return window.JZSAVideoQuality.availableRenditions(width, height).filter(function(id) {
+            return missing.indexOf(id) === -1;
+        });
+    }
+
+    /** Device pixels of the short side the video takes on screen, as the box shows it now. */
+    function videoDisplayNeed(videoEl) {
+        var width = parseInt(videoEl.getAttribute('data-jzsa-video-width'), 10) || videoEl.videoWidth;
+        var height = parseInt(videoEl.getAttribute('data-jzsa-video-height'), 10) || videoEl.videoHeight;
+        var style = window.getComputedStyle ? window.getComputedStyle(videoEl) : null;
+        return window.JZSAVideoQuality.displayNeed({
+            boxW: videoEl.clientWidth,
+            boxH: videoEl.clientHeight,
+            dpr: window.devicePixelRatio || 1,
+            videoW: width,
+            videoH: height,
+            fit: style ? style.objectFit : 'contain'
+        });
+    }
+
+    /**
+     * The URL an "auto" Google video should start with now, else ''. commit false (a load
+     * ahead) asks without moving what the page has learned.
+     */
+    function adaptiveUrl(videoEl, src, commit) {
+        if (!adapts(videoEl, src)) {
             return '';
         }
-        return parsed.base + '=m18';
+        var rung = window.JZSAVideoQuality.pickRendition({
+            available: videoRenditions(videoEl),
+            need: videoDisplayNeed(videoEl),
+            network: pageVideoNetwork(),
+            now: nowSeconds(),
+            quality: 'auto',
+            commit: commit
+        });
+        return rung ? parseGoogleVideoUrl(src).base + '=' + rung : '';
+    }
+
+    /** The page has learned that only 360p goes: nothing loads ahead then. */
+    function slowVideoNetwork() {
+        return !!window.JZSAVideoQuality && pageVideoNetwork().peek(nowSeconds()) === 'm18';
+    }
+
+    /**
+     * A start loaded ahead is kept unless the page now wants less: a higher rendition is no
+     * reason to throw away what is there and start the wait over.
+     */
+    function keepLoadedAhead(videoEl, src, picked) {
+        var Q = window.JZSAVideoQuality;
+        var from = parseGoogleVideoUrl(src);
+        var to = parseGoogleVideoUrl(picked);
+        if (!videoEl._jzsaPrefetched || videoEl.readyState === 0 || !from || !to) {
+            return false;
+        }
+        var rungs = Q.RUNGS.map(function(r) { return r.id; });
+        return rungs.indexOf(to.rendition) <= rungs.indexOf(from.rendition);
+    }
+
+    /** Rendition to try at the start after src did not load: the adaptive order, else video-quality's. */
+    function nextStartUrl(videoEl, src) {
+        if (!adapts(videoEl, src)) {
+            return nextVideoPlaybackUrl(src, videoEl._jzsaVideoQuality);
+        }
+        var parsed = parseGoogleVideoUrl(src);
+        var missing = videoEl._jzsaMissingRenditions = videoEl._jzsaMissingRenditions || [];
+        if (missing.indexOf(parsed.rendition) === -1) {
+            missing.push(parsed.rendition);
+        }
+        var next = window.JZSAVideoQuality.nextRendition(parsed.rendition, missing);
+        return next ? parsed.base + '=' + next : '';
     }
 
     /** The visitor asked for less data, or the connection is very slow. */
@@ -2527,7 +2625,7 @@
      */
     function prefetchNextVideo(videoEl) {
         var real = videoEl._jzsaRealVideo ? videoEl._jzsaRealVideo() : null;
-        if (shouldSaveData() || slowVideoLine || prefetchedVideo || watchedFrames[0] !== videoEl ||
+        if (shouldSaveData() || prefetchedVideo || watchedFrames[0] !== videoEl || slowVideoNetwork() ||
             watchedFrames.length >= WATCHED_FRAMES_MAX || !real || real.paused || !isLoadedInFull(real) ||
             Array.prototype.some.call(real.ownerDocument.querySelectorAll('video'), isStillLoading)) {
             return;
@@ -2546,6 +2644,15 @@
             var parsed = parseGoogleVideoUrl(video.getAttribute('src') || '');
             if (parsed && parsed.rendition !== 'dv' && video._jzsaRealVideo &&
                 !video._jzsaPrefetched && video.readyState === 0 && video.networkState !== 2) {
+                // The rendition it would start with now, asked without changing what the page learned.
+                var src = video.getAttribute('src') || '';
+                var picked = adaptiveUrl(video, src, false);
+                if (picked && picked !== src) {
+                    if (durationCache[src] && !durationCache[picked]) {
+                        durationCache[picked] = durationCache[src];
+                    }
+                    video.setAttribute('src', picked);
+                }
                 video._jzsaPrefetched = true;
                 prefetchedVideo = video;
                 video.preload = 'metadata';
@@ -2555,34 +2662,8 @@
         }
     }
 
-    // QUALITY UPGRADE (video-quality="auto")
-    //
-    // A Google video starts in 720p, which starts quickly on any connection. While it
-    // plays, a muted 1080p copy loads in an invisible video element on top of it,
-    // from a few seconds ahead. Once the copy has enough data, it plays in step with
-    // the 720p video and becomes visible. Sound, controls and time stay with the 720p
-    // video, so nothing stops or jumps: when the copy falls behind or waits for data,
-    // it is hidden again and the 720p video simply shows through. The upgrade is
-    // dropped for good when the copy cannot keep up, or the moment the 720p video
-    // itself has to wait for data.
-    var UPGRADE_MIN_PLAYED_S = 3;
-    var UPGRADE_MIN_BUFFER_AHEAD_S = 8;
-    var UPGRADE_LEAD_S = 4;
-    var UPGRADE_READY_TIMEOUT_MS = 12000;
-    var UPGRADE_MAX_HIDDEN_MS = 6000;
-    var UPGRADE_MAX_MISSES = 2;
-    // Only a tiny thumbnail (a quarter of a device pixel per video pixel or less, about
-    // 90x160 CSS pixels on a Retina screen for a 720x1280 video) stays on 720p. 720p from
-    // Google has a low bit rate, so 1080p looks visibly sharper even without enlarging.
-    var UPGRADE_MIN_SCALE = 0.25;
-    var UPGRADE_IN_SYNC_S = 0.1;
-    var UPGRADE_RESYNC_S = 0.5;
-
     // "Low connectivity" shows once a page, the first time a video waits that long.
     var slowVideoNoteShown = false;
-    // Set once a start on this page found the line too slow for 720p: from then on
-    // "auto" videos start in 360p and the next video loads nothing ahead.
-    var slowVideoLine = false;
 
     /** Seconds of media loaded ahead of the current position. */
     function bufferedAhead(video) {
@@ -2594,273 +2675,6 @@
             }
         }
         return 0;
-    }
-
-    /** How much the video's own pixels are enlarged on screen (device pixels per video pixel). */
-    function videoUpscale(video, objectFit, devicePixelRatio) {
-        if (!video.videoWidth || !video.videoHeight || !video.clientWidth || !video.clientHeight) {
-            return 0;
-        }
-        var scaleX = video.clientWidth / video.videoWidth;
-        var scaleY = video.clientHeight / video.videoHeight;
-        var scale = objectFit === 'cover' ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY);
-        return scale * (devicePixelRatio || 1);
-    }
-
-    /**
-     * Returns the function that ends the upgrade for good: it stops the copy, frees
-     * its data and removes every listener. Safe to call more than once.
-     */
-    function attachQualityUpgrade(main, trace) {
-        if (main._jzsaDisposeUpgrade) {
-            return main._jzsaDisposeUpgrade;
-        }
-
-        var listeners = [];
-        function listen(type, handler) {
-            main.addEventListener(type, handler);
-            listeners.push([type, handler]);
-        }
-        var copy = null;
-        var failed = false;
-        var misses = 0;
-        var frame = null;
-        var readyTimer = null;
-        var hiddenSince = 0;
-        var lastCheck = 0;
-        var suspended = false; // The copy waits because the browser tab is hidden.
-
-        // The copy covers the player exactly, with the same fit (cover, contain) and corners.
-        function matchCopyLayout() {
-            if (copy) {
-                copyVideoFit(main, copy);
-            }
-        }
-
-        function upgradeUrl() {
-            var parsed = parseGoogleVideoUrl(main.getAttribute('src') || '');
-            return parsed && parsed.rendition === 'm22' ? parsed.base + '=m37' : '';
-        }
-
-        // Animation frames stop in a hidden tab, so nothing would keep the copy in step
-        // there, and nobody sees it.
-        function suspendInHiddenTab() {
-            if (copy && document.hidden && !suspended) {
-                suspended = true;
-                copy.pause();
-                setVisible(false);
-            }
-        }
-
-        function setVisible(visible) {
-            if (!copy) {
-                return;
-            }
-            copy.style.opacity = visible ? '1' : '0';
-            hiddenSince = visible ? 0 : (hiddenSince || Date.now());
-        }
-
-        function stop(reason, giveUp) {
-            if (frame) {
-                window.cancelAnimationFrame(frame);
-                frame = null;
-            }
-            clearTimeout(readyTimer);
-            document.removeEventListener('visibilitychange', suspendInHiddenTab);
-            if (copy) {
-                var old = copy;
-                copy = null;
-                suspended = false;
-                hiddenSince = 0;
-                try {
-                    old.pause();
-                    old.removeAttribute('src');
-                    old.load();
-                } catch (e) { /* ignore */ }
-                if (old.parentNode) {
-                    old.parentNode.removeChild(old);
-                }
-                trace('quality-upgrade-stop', { reason: reason, giveUp: !!giveUp });
-            }
-            if (giveUp) {
-                failed = true;
-            }
-        }
-
-        // Wait for the copy a few seconds ahead of the 720p video.
-        function waitAhead() {
-            copy.pause();
-            setVisible(false);
-            copy.currentTime = Math.min(main.currentTime + UPGRADE_LEAD_S, Math.max(0, (main.duration || 0) - 0.5));
-        }
-
-        function tick() {
-            frame = null;
-            if (!copy) {
-                return;
-            }
-            if (main.paused || main.ended) {
-                if (!copy.paused) {
-                    copy.pause();
-                }
-                return; // 'play' starts the loop again.
-            }
-            if (suspended) {
-                suspended = false;
-                waitAhead();
-                hiddenSince = Date.now();
-            }
-            var drift = copy.currentTime - main.currentTime;
-            if (copy.paused) {
-                if (drift < -0.3) {
-                    // The 720p video passed the point where the copy waits.
-                    if (++misses > UPGRADE_MAX_MISSES) {
-                        stop('not-ready-in-time', true);
-                        return;
-                    }
-                    waitAhead();
-                } else if (drift <= 0.03 && copy.readyState >= 3) {
-                    copy.playbackRate = main.playbackRate;
-                    var playing = copy;
-                    var start = copy.play();
-                    if (start && typeof start.catch === 'function') {
-                        start.catch(function() {
-                            if (copy === playing && !main.paused) {
-                                stop('copy-play-rejected', true);
-                            }
-                        });
-                    }
-                }
-            } else if (Math.abs(drift) > UPGRADE_RESYNC_S) {
-                if (++misses > UPGRADE_MAX_MISSES) {
-                    stop('out-of-step', true);
-                    return;
-                }
-                waitAhead();
-            } else {
-                // Nudge the copy's speed until it plays in step, in few and clear steps:
-                // some browsers (WebKit) stop to load again at every change of speed.
-                var nudge = Math.abs(drift) < 0.03 ? 0 : Math.round(Math.max(-0.1, Math.min(0.1, drift)) * 20) / 20;
-                var rate = main.playbackRate * (1 - nudge);
-                if (Math.abs(copy.playbackRate - rate) > 0.001) {
-                    copy.playbackRate = rate;
-                }
-            }
-            setVisible(!copy.paused && copy.readyState >= 3 && Math.abs(drift) < UPGRADE_IN_SYNC_S);
-            if (hiddenSince && Date.now() - hiddenSince > UPGRADE_MAX_HIDDEN_MS && copy.readyState >= 1) {
-                stop('cannot-keep-up', true);
-                return;
-            }
-            frame = window.requestAnimationFrame(tick);
-        }
-
-        function startLoop() {
-            if (copy && !frame) {
-                frame = window.requestAnimationFrame(tick);
-            }
-        }
-
-        function shouldStart() {
-            if (failed || copy || main.paused || document.hidden || shouldSaveData() ||
-                main._jzsaVideoQuality !== 'auto' || !upgradeUrl()) {
-                return false;
-            }
-            var left = (main.duration || 0) - main.currentTime;
-            if (main.currentTime < UPGRADE_MIN_PLAYED_S || left < UPGRADE_LEAD_S + 4 || main.readyState < 4) {
-                return false;
-            }
-            if (bufferedAhead(main) < Math.min(UPGRADE_MIN_BUFFER_AHEAD_S, left - 0.5)) {
-                return false;
-            }
-            return videoUpscale(main, window.getComputedStyle(main).objectFit, window.devicePixelRatio) > UPGRADE_MIN_SCALE;
-        }
-
-        function start() {
-            var url = upgradeUrl();
-            var real = main._jzsaRealVideo();
-            copy = real.ownerDocument.createElement('video');
-            // Not a jzsa-video-player: code that walks the players (Plyr, URL refresh,
-            // pausing) must not see the copy.
-            copy.className = 'jzsa-video-upgrade';
-            copy.setAttribute('style', 'position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;pointer-events:none;');
-            matchCopyLayout();
-            copy.setAttribute('aria-hidden', 'true');
-            copy.setAttribute('playsinline', '');
-            copy.setAttribute('disablepictureinpicture', '');
-            copy.muted = true;
-            copy.preload = 'auto';
-            copy.src = url;
-            real.parentNode.insertBefore(copy, real.nextSibling);
-            trace('quality-upgrade-start', { to: shortMediaUrl(url) });
-
-            copy.addEventListener('loadedmetadata', function() {
-                if (copy === this) {
-                    waitAhead();
-                    startLoop();
-                }
-            });
-            copy.addEventListener('error', function() {
-                if (copy === this) {
-                    stop('copy-error', true);
-                }
-            });
-            readyTimer = setTimeout(function() {
-                if (copy && copy.readyState < 3) {
-                    stop('copy-slow', true);
-                }
-            }, UPGRADE_READY_TIMEOUT_MS);
-            document.addEventListener('visibilitychange', suspendInHiddenTab);
-            copy.load();
-        }
-
-        listen('timeupdate', function() {
-            suspendInHiddenTab();
-            var now = Date.now();
-            if (suspended || now - lastCheck < 1000) {
-                return;
-            }
-            lastCheck = now;
-            if (copy) {
-                matchCopyLayout();
-            } else if (shouldStart()) {
-                start();
-            }
-        });
-        listen('play', startLoop);
-        listen('playing', startLoop);
-        // Not left to the loop: it does not run in a hidden tab.
-        listen('pause', function() {
-            if (copy && !main.isConnected) {
-                stop('removed', true);
-            } else if (copy && main.paused) {
-                copy.pause();
-            }
-        });
-        // The 720p video must never wait because of the copy.
-        listen('waiting', function() {
-            if (copy) {
-                stop('main-waiting', true);
-            } else if (main.currentTime > 1) {
-                failed = true; // Not even 720p keeps up.
-            }
-        });
-        listen('seeking', function() {
-            if (copy) {
-                waitAhead();
-            }
-        });
-        listen('ended', function() { stop('ended', false); });
-        listen('emptied', function() { stop('source-changed', false); });
-
-        main._jzsaDisposeUpgrade = function() {
-            stop('disposed', true);
-            listeners.forEach(function(entry) {
-                main.removeEventListener(entry[0], entry[1]);
-            });
-            listeners = [];
-            main._jzsaDisposeUpgrade = null;
-        };
-        return main._jzsaDisposeUpgrade;
     }
 
     /** Original file of a played Google rendition (for downloads). */
@@ -2897,6 +2711,12 @@
         var mediaIndexAttr = (typeof opts.mediaIndex === 'number' && opts.mediaIndex >= 0)
             ? ' data-jzsa-media-index="' + opts.mediaIndex + '"'
             : '';
+        // The video's own size, from the album: quality is chosen before anything loads.
+        var videoWidth = parseInt(opts.width, 10);
+        var videoHeight = parseInt(opts.height, 10);
+        var sizeAttr = videoWidth > 0 && videoHeight > 0
+            ? ' data-jzsa-video-width="' + videoWidth + '" data-jzsa-video-height="' + videoHeight + '"'
+            : '';
         return '<div class="jzsa-video-wrapper">' +
             '<video' +
             ' src="' + src + '"' +
@@ -2904,6 +2724,7 @@
             ' playsinline preload="none" disablepictureinpicture referrerpolicy="no-referrer"' +
             ' class="jzsa-video-player' + extraClass + '"' +
             mediaIndexAttr +
+            sizeAttr +
             styleAttr +
             '></video>' +
             '</div>';
@@ -3608,9 +3429,6 @@
             var wrapper = $(this).closest('.jzsa-video-wrapper')[0];
             applyVideoQuality(this);
             playInOwnFrame(this);
-            if (this._jzsaVideoQuality === 'auto') {
-                attachQualityUpgrade(this, traceVideoHeal);
-            }
             this._jzsaPlyr = new Plyr(this, {
                 iconUrl: (typeof jzsaAjax !== 'undefined' && jzsaAjax.plyrSvgUrl) || '',
                 controls: ['play-large', 'play', 'restart', 'progress', 'current-time', 'duration', 'mute', 'volume'],
@@ -3730,6 +3548,8 @@
 
             function startSession() {
                 endSession();
+                // A rendition that failed is skipped only within its playback: a new one tries it again.
+                videoEl._jzsaMissingRenditions = null;
                 session = {
                     started: false,
                     recovering: false,
@@ -3738,7 +3558,8 @@
                     position: videoEl.currentTime || 0,
                     deadline: null,
                     retry: null,
-                    look: null
+                    look: null,
+                    quality: null // The adaptive quality's monitor ("auto" Google videos), from the first tick.
                 };
                 armDeadline();
                 watchWait(session);
@@ -3753,6 +3574,9 @@
 
             function endSession() {
                 if (session) {
+                    if (session.quality) {
+                        session.quality.finish(nowSeconds()); // What it learned counts for the next videos.
+                    }
                     clearTimeout(session.deadline);
                     clearTimeout(session.retry);
                     clearInterval(session.look);
@@ -3787,6 +3611,12 @@
                     armDeadline();
                 }
             });
+            videoEl.addEventListener('loadstart', function() {
+                var parsed = session && session.quality ? parseGoogleVideoUrl(videoEl.getAttribute('src') || '') : null;
+                if (parsed) {
+                    session.quality.loadStarted(parsed.rendition, nowSeconds());
+                }
+            });
             videoEl.addEventListener('waiting', function() {
                 if (session && session.started && !videoEl.paused) {
                     armDeadline();
@@ -3816,7 +3646,7 @@
                 clearTimeout(s.deadline);
                 s.deadline = null;
                 var src = videoEl.getAttribute('src') || '';
-                var next = !hasPlayed(s) && reason === 'error' ? nextVideoPlaybackUrl(src, videoEl._jzsaVideoQuality) : '';
+                var next = !hasPlayed(s) && reason === 'error' ? nextStartUrl(videoEl, src) : '';
                 if (next) {
                     trace('rendition-fallback', { from: shortMediaUrl(src), to: shortMediaUrl(next) });
                     switchSource(videoEl, next, 0);
@@ -3837,8 +3667,8 @@
                 if (s.started && !$playLarge.hasClass('jzsa-plyr-loading')) {
                     $wrapper.addClass('jzsa-video-buffering');
                 }
-                // A start begins again with the first rendition; a video part way keeps its own.
-                var again = hasPlayed(s) ? src : slowLineUrl(videoEl, src) || videoPlaybackUrl(src, videoEl._jzsaVideoQuality);
+                // A start begins again with the rendition it would start with; a video part way keeps its own.
+                var again = hasPlayed(s) ? src : adaptiveUrl(videoEl, src, false) || videoPlaybackUrl(src, videoEl._jzsaVideoQuality);
                 trace('heal-start', { reason: reason, attempt: s.retries });
                 function load(url) {
                     switchSource(videoEl, url, s.position);
@@ -3950,7 +3780,7 @@
                     if (videoEl.paused || videoEl.ended || videoEl.seeking) {
                         lastTime = time;
                         movedAt = Date.now();
-                        return;
+                        return 0;
                     }
                     // Moved on, and past where this start or recovery began (its moment is
                     // kept fixed until then).
@@ -3963,7 +3793,7 @@
                         }
                         stopStallLimit();
                         $wrapper.removeClass('jzsa-video-buffering');
-                        return;
+                        return 0;
                     }
                     lastTime = time;
                     if (s.started && !s.recovering && Date.now() - movedAt >= STUCK_MS) {
@@ -3974,6 +3804,7 @@
                             armDeadline();
                         }
                     }
+                    return Date.now() - movedAt;
                 };
             }
 
@@ -3985,10 +3816,6 @@
             // short line under the button says why, for WAIT_NOTE_MS. A wait lasts until the picture moves: a browser that says
             // it plays without moving does not start it over. Shape and motion only: the
             // colors stay the controls colors of the album.
-            //
-            // A start in 720p or 1080p ("auto" only) whose data comes slower than the video
-            // plays changes to 360p before its first frame (once the speed is known, at
-            // WAIT_PROGRESS_MS at the earliest), and so do the next videos of the page.
             var WAIT_PROGRESS_MS = 3000;
             var WAIT_SLOW_MS = 10000;
             var WAIT_STUCK_MS = 2000;
@@ -4015,8 +3842,8 @@
                 var follow = followPicture(s);
                 // One tick for the session: the picture first, then how the wait looks.
                 s.look = setInterval(function() {
-                    follow();
-                    if (session !== s) {
+                    var still = follow();
+                    if (session !== s || followQuality(s, still)) {
                         return;
                     }
                     var waiting = $playLarge.hasClass('jzsa-plyr-loading') || $wrapper.hasClass('jzsa-video-buffering');
@@ -4049,12 +3876,6 @@
                     }
                     // Seconds of video that arrive per second.
                     var speed = rate.at && now - rate.at >= WAIT_RATE_MS ? (ahead - rate.ahead) / ((now - rate.at) / 1000) : null;
-                    // Too slow: data slower than the video plays, or none at all for WAIT_SLOW_MS.
-                    var tooSlow = (speed !== null && speed < 1 && waited >= WAIT_PROGRESS_MS) || (!rate.at && waited >= WAIT_SLOW_MS);
-                    if (tooSlow && changeToSlowLine(s, src, speed)) {
-                        rate = null;
-                        return;
-                    }
                     if (waited >= WAIT_PROGRESS_MS) {
                         var target = 0;
                         if (speed !== null && videoEl.duration > 0 && isFinite(videoEl.duration)) {
@@ -4087,23 +3908,54 @@
                 }, WAIT_TICK_MS);
             }
 
-            // Too slow before the picture has ever moved (a browser may already say it plays):
-            // 360p, for good on this page.
-            function changeToSlowLine(s, src, speed) {
-                if (s.position > 0.05 || videoEl.currentTime > 0.05 || videoEl._jzsaVideoQuality !== 'auto') {
+            // The adaptive quality of an "auto" Google video, on the session's own tick: its
+            // monitor watches the data and the picture, and a drop it asks for is a source
+            // change like any other (switchSource), at the video's moment once it has played.
+            // Returns true when the source changed. The session stays the one owner: the
+            // start and stall limits, the retries and the confirmation by a moving picture.
+            var STILL_WAITS_MS = 500; // A playing picture that stands this long waits, whatever the browser says.
+            function followQuality(s, still) {
+                var src = videoEl.getAttribute('src') || '';
+                if (s.recovering || !adapts(videoEl, src)) {
+                    return false; // A recovery under way owns the source until the picture moves again.
+                }
+                var t = nowSeconds();
+                var Q = window.JZSAVideoQuality;
+                if (!s.quality) {
+                    s.quality = Q.createMonitor({ rung: parseGoogleVideoUrl(src).rendition, network: pageVideoNetwork(),
+                        duration: videoEl.duration, available: videoRenditions(videoEl), t: t });
+                }
+                var metadata = videoEl.readyState >= 1 || (videoEl.buffered && videoEl.buffered.length > 0);
+                var end = metadata ? videoEl.currentTime + bufferedAhead(videoEl) : null;
+                var length = videoEl.duration > 0 && isFinite(videoEl.duration) ? videoEl.duration : 0;
+                var request = s.quality.observe({
+                    t: t,
+                    metadata: metadata,
+                    playing: s.started,
+                    waiting: s.started && still >= STILL_WAITS_MS,
+                    currentTime: videoEl.currentTime,
+                    bufferedEnd: end,
+                    duration: length,
+                    fullyBuffered: metadata && length > 0 && end >= length - 0.2
+                });
+                if (!request) {
                     return false;
                 }
-                // Only a video with a lower rendition proves the line slow: an iCloud start can be
-                // slow for its file layout alone, and must not put the page's Google videos in 360p.
-                var was = slowVideoLine;
-                slowVideoLine = true;
-                var slow = slowLineUrl(videoEl, src);
-                if (!slow) {
-                    slowVideoLine = was;
-                    return false;
+                var lower = parseGoogleVideoUrl(src).base + '=' + request.to;
+                trace('quality-drop', { reason: request.reason, from: shortMediaUrl(src), to: shortMediaUrl(lower) });
+                s.quality.lowered(request, t);
+                if (hasPlayed(s)) {
+                    // It goes on from its moment; standing still there, the stall limit and the
+                    // recovery take over as for any other wait.
+                    s.position = Math.max(s.position, videoEl.currentTime || 0);
+                    if (!$playLarge.hasClass('jzsa-plyr-loading')) {
+                        $wrapper.addClass('jzsa-video-buffering');
+                    }
                 }
-                trace('slow-line', { from: shortMediaUrl(src), to: shortMediaUrl(slow), speed: speed === null ? null : Math.round(speed * 100) / 100 });
-                switchSource(videoEl, slow, 0); // The start limit runs on: no data has come meanwhile.
+                switchSource(videoEl, lower, hasPlayed(s) ? s.position : 0);
+                if (hasPlayed(s)) {
+                    armDeadline(); // A start's limit runs on: a drop gives it no more time.
+                }
                 playNow(s);
                 return true;
             }
@@ -4218,10 +4070,11 @@
                 showLoadingUi(true);
                 trace('play-click');
                 var src = videoEl.getAttribute('src') || '';
+                var picked = s.position ? '' : adaptiveUrl(videoEl, src, true);
                 if (again) {
-                    switchSource(videoEl, s.position ? src : slowLineUrl(videoEl, src) || videoPlaybackUrl(src, videoEl._jzsaVideoQuality), s.position);
-                } else if (!s.position && slowLineUrl(videoEl, src)) {
-                    switchSource(videoEl, slowLineUrl(videoEl, src), 0); // Loaded ahead in 720p before the line proved slow.
+                    switchSource(videoEl, s.position ? src : picked || videoPlaybackUrl(src, videoEl._jzsaVideoQuality), s.position);
+                } else if (picked && picked !== src && !keepLoadedAhead(videoEl, src, picked)) {
+                    switchSource(videoEl, picked, 0);
                 }
                 playNow(s);
             });
@@ -4348,11 +4201,16 @@
                     cancelVideoPrefetch();
                 }
             });
-            // The playing video (and its 1080p copy) has loaded in full: the line is free for
-            // the next one. Checked as data comes and as it plays (the copy sends no events here).
+            // The playing video has loaded in full: the line is free for the next one, and
+            // what its loading showed of the line counts already for the one loaded ahead.
+            // Checked as data comes and as it plays.
             ['progress', 'timeupdate'].forEach(function(type) {
                 videoEl.addEventListener(type, function() {
                     if (session && session.started) {
+                        var real = videoEl._jzsaRealVideo ? videoEl._jzsaRealVideo() : null;
+                        if (session.quality && real && isLoadedInFull(real)) {
+                            session.quality.finish(nowSeconds());
+                        }
                         prefetchNextVideo(videoEl);
                     }
                 });
@@ -4374,7 +4232,6 @@
     function destroyVideoPlayer(videoEl) {
         if (prefetchedVideo === videoEl) { prefetchedVideo = null; }
         if (videoEl._jzsaDisposePlayback) { videoEl._jzsaDisposePlayback(); }
-        if (videoEl._jzsaDisposeUpgrade) { videoEl._jzsaDisposeUpgrade(); }
         if (videoEl._jzsaCloseFrame) { videoEl._jzsaCloseFrame(); }
         if (videoEl._jzsaPlyr) {
             try { videoEl._jzsaPlyr.destroy(); } catch (e) { /* ignore */ }
@@ -6265,7 +6122,9 @@
                         poster: lazyPoster ? '' : directMediaUrl(posterUrl),
                         lazyPoster: lazyPoster ? posterUrl : '',
                         mediaIndex: globalIndex,
-                        duration: photo.duration
+                        duration: photo.duration,
+                        width: photo.width,
+                        height: photo.height
                     }) +
                     tileInfoHtml +
                     tileOverlayButtons +
@@ -6885,7 +6744,7 @@
             // Ensure video playback is stopped consistently on fullscreen exit.
             rememberPlayingViewerVideo(containerElement);
             noteAlbumViewerSwitch(containerElement, false);
-            stopVideosIn(document);
+            stopVideosIn(document, true);
 
             // In carousel mode, restore the original multi-slide layout
             // but keep the same logical photo index the user was viewing in
@@ -10854,7 +10713,7 @@
 
             if (isVideo && !videoAsThumb) {
                 var videoSrc = photo.video || src;
-                mediaHtml = buildVideoHtml({ src: videoSrc, poster: src, mediaIndex: globalIndex, duration: photo.duration });
+                mediaHtml = buildVideoHtml({ src: videoSrc, poster: src, mediaIndex: globalIndex, duration: photo.duration, width: photo.width, height: photo.height });
             } else {
                 mediaHtml =
                     '<img class="jzsa-gallery-thumb' + tileFillClass + '"' +
@@ -11034,7 +10893,7 @@
 
                 if (isVideo && !videoAsThumb) {
                     var videoSrc = item.photo.video || src;
-                    mediaHtml = buildVideoHtml({ src: videoSrc, poster: src, mediaIndex: item.index, duration: item.photo.duration });
+                    mediaHtml = buildVideoHtml({ src: videoSrc, poster: src, mediaIndex: item.index, duration: item.photo.duration, width: item.photo.width, height: item.photo.height });
                 } else {
                     mediaHtml =
                         '<img class="jzsa-gallery-thumb jzsa-justified-thumb"' +

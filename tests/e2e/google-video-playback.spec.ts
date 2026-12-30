@@ -4,8 +4,8 @@ import { resolve } from 'path';
 import { gotoFixture } from './support/navigation';
 
 /**
- * Playback of Google's web renditions with the real player: the 720p video, the
- * muted 1080p copy that plays over it, the frame that keeps the Referer from Google
+ * Playback of Google's web renditions with the real player: one video in one rendition,
+ * the frame that keeps the Referer from Google
  * without touching the page's own referrer policy, and what is left once the player
  * stops or is discarded. Google's video URLs are answered with small local videos:
  * H.264 with sound for 720p, another one for 1080p.
@@ -14,9 +14,8 @@ import { gotoFixture } from './support/navigation';
 const FIXTURE_URL = '/?pagename=video-fixture';
 const ALBUM = '#jzsa-e2e-video-inline';
 const PLAYER = `${ALBUM} .swiper-slide-active video.jzsa-video-player`;
-/** The frame that a Google video plays in, together with its 1080p copy. */
+/** The frame that a Google video plays in. */
 const FRAME = '.swiper-slide-active .jzsa-video-frame';
-const COPY = 'video.jzsa-video-upgrade';
 const inFrame = (page: Page, album = ALBUM) => page.frameLocator(`${album} ${FRAME}`);
 const NEXT_PLAYER = `${ALBUM} video.jzsa-video-player[src*="jzsa-e2e-video-two"]`;
 const VIDEO_720P = readFileSync(resolve(__dirname, 'fixtures/video-14s.mp4'));
@@ -132,8 +131,8 @@ async function refreshFirstVideoTo(page: Page, name: string): Promise<void> {
 
 const timeOf = (page: Page) => page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.currentTime);
 
-async function waitForCopyPlaying(page: Page): Promise<void> {
-    await expect(inFrame(page).locator(COPY)).toHaveCSS('opacity', '1', { timeout: 15_000 });
+async function waitForPlaying(page: Page): Promise<void> {
+    await expect.poll(() => page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.5);
 }
 
 /** Pretend the visitor moved to another browser tab: no animation frames there. */
@@ -146,6 +145,9 @@ async function hideTab(page: Page): Promise<void> {
 }
 
 test.describe('Google video renditions - playback', () => {
+    // A Retina screen: the fixture's small sliders then need 720p (a 1x screen gets 360p there).
+    test.use({ deviceScaleFactor: 2 });
+
     let google: Google;
 
     test.beforeEach(async ({ page }) => {
@@ -156,29 +158,24 @@ test.describe('Google video renditions - playback', () => {
 
     test.afterEach(() => { expect(google.refused).toEqual([]); });
 
-    test('plays 720p with a silent 1080p copy and leaves the referrer policy alone @cross-browser', async ({ page }) => {
+    test('plays one 720p video in its own frame and leaves the referrer policy alone @cross-browser', async ({ page }) => {
         await gotoFixture(page, FIXTURE_URL);
         const before = await crossSiteReferer(page);
         expect(before).not.toBe('');
 
         await play(page);
         expect(await crossSiteReferer(page)).toBe(before);
-        await waitForCopyPlaying(page);
-        expect(await inFrame(page).locator(COPY).evaluate((copy: HTMLVideoElement) => [copy.muted, copy.videoHeight])).toEqual([true, 1080]);
-        expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => [video.muted, video.videoHeight])).toEqual([false, 720]);
-        // The copy stays in step without stopping again.
-        await page.waitForTimeout(2000);
-        const apart = await inFrame(page).locator(COPY).evaluate((copy: HTMLVideoElement) => {
-            const main = copy.ownerDocument.querySelector<HTMLVideoElement>('video:not(.jzsa-video-upgrade)')!;
-            return Math.abs(main.currentTime - copy.currentTime);
-        });
-        expect(apart).toBeLessThan(0.25);
-        await expect(inFrame(page).locator(COPY)).toHaveCSS('opacity', '1');
+        await waitForPlaying(page);
+        // One player with its sound: no second, silent copy in another rendition.
+        expect(await inFrame(page).locator('video').evaluateAll((videos) =>
+            videos.map((video) => [(video as HTMLVideoElement).muted, (video as HTMLVideoElement).videoHeight]))).toEqual([[false, 720]]);
 
         await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => { video.currentTime = 13; });
-        await expect(inFrame(page).locator(COPY)).toHaveCount(0, { timeout: 10_000 });
+        await page.waitForTimeout(1000);
+        expect(await inFrame(page).locator('video').count()).toBe(1);
         expect(await crossSiteReferer(page)).toBe(before);
-        expect(google.requests).not.toContain('jzsa-e2e-video-one=dv');
+        // Only the 720p rendition; WebKit's test route has no ranges, so a seek may ask it again.
+        expect([...new Set(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-one=')))]).toEqual(['jzsa-e2e-video-one=m22']);
     });
 
     for (const [policy, own, other] of [
@@ -294,46 +291,30 @@ test.describe('Google video renditions - playback', () => {
         expect(await crossSiteReferer(page)).toBe(before);
     });
 
-    test('the 1080p copy stops with the video in a hidden browser tab @cross-browser', async ({ page }) => {
-        await gotoFixture(page, FIXTURE_URL);
-        await play(page);
-        await waitForCopyPlaying(page);
-
-        // The browser may hold back "timeupdate" in a hidden tab, so do not wait for one.
-        await page.evaluate(() => window.addEventListener('timeupdate', (event) => event.stopImmediatePropagation(), true));
-        await hideTab(page);
-        expect(await inFrame(page).locator(COPY).evaluate((copy: HTMLVideoElement) => copy.paused)).toBe(true);
-        await expect(page.locator(PLAYER)).toHaveJSProperty('paused', false);
-        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.pause());
-        await page.waitForTimeout(500);
-        expect(await inFrame(page).locator(COPY).evaluate((copy: HTMLVideoElement) => copy.paused)).toBe(true);
-    });
-
-    test('removing the album ends the 1080p copy and its download @cross-browser', async ({ page }) => {
+    test('removing the album ends the video and its download @cross-browser', async ({ page }) => {
         await gotoFixture(page, FIXTURE_URL);
         const before = await crossSiteReferer(page);
         await play(page);
-        await waitForCopyPlaying(page);
+        await waitForPlaying(page);
         // The page keeps the videos: a handle to them would end with their frame.
         await page.locator(`${ALBUM} ${FRAME}`).evaluate((frame: HTMLIFrameElement) => {
             (window as any).kept = Array.from(frame.contentDocument!.querySelectorAll('video'));
         });
         // Paused, or without its media: WebKit leaves "paused" as it was when a frame ends.
         const stopped = () => page.evaluate(() => (window as any).kept.map((video: HTMLVideoElement) =>
-            (video.paused || video.currentTime === 0) &&
-            (!video.classList.contains('jzsa-video-upgrade') || !video.hasAttribute('src'))));
-        expect(await stopped()).toEqual([false, false]);
+            video.paused || video.currentTime === 0));
+        expect(await stopped()).toEqual([false]);
 
         await page.locator(ALBUM).evaluate((album) => album.remove());
 
-        await expect.poll(stopped).toEqual([true, true]);
+        await expect.poll(stopped).toEqual([true]);
         const requests = google.requests.length;
         await page.waitForTimeout(1500);
         expect(google.requests.length).toBe(requests);
         expect(await crossSiteReferer(page)).toBe(before);
     });
 
-    test('a visitor who saves data gets neither the 1080p copy nor the next video early', async ({ page }) => {
+    test('a visitor who saves data gets neither 1080p nor the next video early', async ({ page }) => {
         await page.addInitScript(() => {
             Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true, effectiveType: '4g' } });
         });
@@ -342,7 +323,7 @@ test.describe('Google video renditions - playback', () => {
         await expect.poll(() => page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.currentTime), { timeout: 10_000 })
             .toBeGreaterThan(5);
 
-        await expect(inFrame(page).locator(COPY)).toHaveCount(0);
+        expect(await inFrame(page).locator('video').count()).toBe(1);
         expect(google.requests).not.toContain('jzsa-e2e-video-one=m37');
         await expect(page.locator(NEXT_PLAYER)).toHaveAttribute('preload', 'none');
         await expect(page.locator(NEXT_PLAYER)).toHaveJSProperty('readyState', 0);
@@ -356,6 +337,7 @@ test.describe('Google video renditions - playback', () => {
     });
 
     test('loading ahead never downloads an original, and neither does a click @cross-browser', async ({ page, browserName }) => {
+        test.setTimeout(60_000); // The click's own error may take up to its 45 s below.
         for (const rendition of ['m22', 'm37', 'm18']) google.missing.add(`jzsa-e2e-video-two=${rendition}`);
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
@@ -610,14 +592,14 @@ test.describe('Google video renditions - playback', () => {
         });
     }
 
-    test('without a 1080p version the 720p video plays on @cross-browser', async ({ page }) => {
-        google.missing.add('jzsa-e2e-video-one=m37');
+    test('a start without its 720p plays the nearest lower rendition, never the original @cross-browser', async ({ page }) => {
+        google.missing.add('jzsa-e2e-video-one=m22');
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
-        await expect.poll(() => google.requests.includes('jzsa-e2e-video-one=m37'), { timeout: 10_000 }).toBe(true);
-        await expect(inFrame(page).locator(COPY)).toHaveCount(0);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m18$/);
         const time = await timeOf(page);
         await expect.poll(() => timeOf(page)).toBeGreaterThan(time + 1);
+        expect(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-one='))).toEqual(['jzsa-e2e-video-one=m22', 'jzsa-e2e-video-one=m18']);
     });
 
     test('pause, seek, the next video and a return never play two sounds @cross-browser', async ({ page }) => {
@@ -627,7 +609,7 @@ test.describe('Google video renditions - playback', () => {
             .filter((video) => !video.paused && !video.muted).length);
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
-        await waitForCopyPlaying(page);
+        await waitForPlaying(page);
         expect(await sounding()).toBe(1);
 
         await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => { video.currentTime = 9; });
@@ -646,7 +628,7 @@ test.describe('Google video renditions - playback', () => {
         expect(await sounding()).toBe(1);
     });
 
-    test('closing the lightbox carries the video on with one sound, and leaves no other video or copy playing @cross-browser', async ({ page }) => {
+    test('closing the lightbox carries the video on with one sound, and leaves no other video playing @cross-browser', async ({ page }) => {
         // A playing video goes on from the same moment after a switch of viewer (3.0.8).
         const album = page.locator('#jzsa-e2e-video-lightbox');
         const player = album.locator('.swiper-slide-active video.jzsa-video-player');
@@ -661,14 +643,14 @@ test.describe('Google video renditions - playback', () => {
         await album.locator('.swiper-button-lightbox').click();
         await expect(album).toHaveClass(/jzsa-lightbox-active/);
         await album.locator('.swiper-slide-active .plyr__control--overlaid').click();
-        await expect(inFrame(page, '#jzsa-e2e-video-lightbox').locator(COPY)).toHaveCSS('opacity', '1', { timeout: 15_000 });
+        await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.5);
         const closedAt = await player.evaluate((video: HTMLVideoElement) => video.currentTime);
 
         await page.keyboard.press('Escape');
         await expect(album).not.toHaveClass(/jzsa-lightbox-active/);
         await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.currentTime), { timeout: 10_000 }).toBeGreaterThan(closedAt + 0.5);
         expect(await playingInFrames(false)).toBe(1);
-        expect(await playingInFrames(true)).toBeLessThanOrEqual(1);
+        expect(await playingInFrames(true)).toBe(0);
         expect(await page.locator('video.jzsa-video-player').evaluateAll((videos) =>
             videos.filter((video) => !(video as HTMLVideoElement).paused).length)).toBe(1);
         expect(await sentReferers(page)).toEqual(before);
@@ -984,7 +966,7 @@ test.describe('Google video renditions - playback', () => {
             expect(await frame.evaluate((element) => element.isConnected)).toBe(true);
         });
 
-        test('a video playing into fullscreen and back plays on in its own frame', async ({ page }) => {
+        test('a video playing into fullscreen and back plays on in its own frame @cross-browser', async ({ page }) => {
             await gotoFixture(page, FIXTURE_URL);
             await startIn(page, OTHER);
             await startIn(page, ALBUM);
@@ -1035,27 +1017,6 @@ test.describe('Google video renditions - playback', () => {
             await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
             await startIn(page, ALBUM);
             expect(await timeIn(page, ALBUM)).toBeLessThan(4);
-        });
-
-        test('a loaded video whose 1080p copy still downloads loses its frame once another one starts @cross-browser', async ({ page }) => {
-            await gotoFixture(page, FIXTURE_URL);
-            await startIn(page, ALBUM);
-            await waitForCopyPlaying(page);
-            const frame = page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`);
-            // The video itself is loaded to its end and does not count as loading.
-            await expect.poll(() => frame.evaluate((element: HTMLIFrameElement) => {
-                const video = element.contentDocument!.querySelector('video:not(.jzsa-video-upgrade)') as HTMLVideoElement;
-                return video.buffered.length > 0 && video.buffered.end(video.buffered.length - 1) >= video.duration - 0.5;
-            }), { timeout: 10_000 }).toBe(true);
-            // Its copy goes on loading, as Firefox does with a paused one. Pretend it does here.
-            await frame.evaluate((element: HTMLIFrameElement) => {
-                const copy = element.contentDocument!.querySelector('video.jzsa-video-upgrade')!;
-                Object.defineProperty(copy, 'networkState', { get: () => 2 });
-                Object.defineProperty(copy, 'buffered', { get: () => ({ length: 1, start: () => 0, end: () => 3 }) });
-            });
-            await startIn(page, OTHER);
-            await expect(page.locator(`${ALBUM} .swiper-slide-active .jzsa-video-frame`)).toHaveCount(0);
-            expect(await keptFrames(page)).toBe(1);
         });
 
         test('a video without its frame never hears from its old one @cross-browser', async ({ page }) => {
@@ -1264,7 +1225,7 @@ test.describe('Google video renditions - playback', () => {
         });
 
         for (const viewer of ['lightbox', 'fullscreen'] as const) {
-            test(`a video playing into the ${viewer} and back goes on from the same moment${viewer === 'lightbox' ? ' @cross-browser' : ''}`, async ({ page }) => {
+            test(`a video playing into the ${viewer} and back goes on from the same moment @cross-browser`, async ({ page }) => {
                 const album = viewer === 'lightbox' ? OTHER : ALBUM;
                 await gotoFixture(page, FIXTURE_URL);
                 await startIn(page, album);
@@ -1291,6 +1252,93 @@ test.describe('Google video renditions - playback', () => {
                     await expect.poll(() => timeIn(page, album), { timeout: 10_000 }).toBeGreaterThan(before + 0.5);
                     expect(Math.min(...(await playedAt()))).toBeGreaterThan(2 - 0.3);
                     expect(await sounding(page)).toBe(1);
+                }
+            });
+        }
+
+        for (const viewer of ['lightbox', 'fullscreen'] as const) {
+            test(`a paused video stays paused at its moment into the ${viewer} and back @cross-browser`, async ({ page }) => {
+                const album = viewer === 'lightbox' ? OTHER : ALBUM;
+                await gotoFixture(page, FIXTURE_URL);
+                await startIn(page, album);
+                await expect.poll(() => timeIn(page, album), { timeout: 10_000 }).toBeGreaterThan(1.5);
+                await page.locator(`${album} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+                await expect(playerIn(page, album)).toHaveJSProperty('paused', true);
+                const moment = await timeIn(page, album);
+                for (const step of ['open', 'close']) {
+                    if (viewer === 'lightbox' && step === 'open') {
+                        await page.locator(album).hover();
+                        await page.locator(`${album} .swiper-button-lightbox`).click();
+                        await expect(page.locator(album)).toHaveClass(/jzsa-lightbox-active/);
+                    } else if (viewer === 'lightbox') {
+                        await page.keyboard.press('Escape');
+                        await expect(page.locator(album)).not.toHaveClass(/jzsa-lightbox-active/);
+                    } else if (step === 'open') {
+                        await page.locator(album).hover();
+                        await page.locator(`${album} .swiper-button-fullscreen`).click();
+                        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+                    } else {
+                        await page.evaluate(() => document.exitFullscreen()); // What Escape does.
+                        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+                    }
+                    await page.waitForTimeout(1000);
+                    await expect(playerIn(page, album)).toHaveJSProperty('paused', true);
+                    expect(Math.abs((await timeIn(page, album)) - moment)).toBeLessThan(0.05);
+                    // Its bar stays, as after the visitor's own pause (R4).
+                    await expect(page.locator(album)).toHaveClass(/jzsa-video-paused/);
+                    expect(await sounding(page)).toBe(0);
+                }
+            });
+        }
+
+        for (const paused of [false, true]) {
+            test(`a ${paused ? 'paused' : 'playing'} video from the lightbox into fullscreen and back keeps its moment @cross-browser`, async ({ page }) => {
+                // The lightbox album as viewer="both" with lightbox-fullscreen="button" renders it:
+                // a fullscreen button too, shown inside the lightbox.
+                await page.route((url) => /^\/(video-fixture\/)?$/.test(url.pathname), async (route) => {
+                    const response = await route.fetch();
+                    const body = (await response.text())
+                        .replace(/<div[^>]*id="jzsa-e2e-video-lightbox"[^>]*>/, (tag) => tag
+                            .replace('data-fullscreen-toggle="disabled"', 'data-fullscreen-toggle="button-only" data-lightbox-fullscreen="button"'))
+                        .replace(/<button[^>]*class="swiper-button-lightbox"/, (button) => '<div class="swiper-button-fullscreen"></div>' + button);
+                    await route.fulfill({ response, body });
+                });
+                await gotoFixture(page, FIXTURE_URL);
+                await expect(page.locator(OTHER)).toHaveAttribute('data-lightbox-fullscreen', 'button');
+                await startIn(page, OTHER);
+                await expect.poll(() => timeIn(page, OTHER), { timeout: 10_000 }).toBeGreaterThan(1.5);
+                if (paused) {
+                    await page.locator(`${OTHER} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+                    await expect(playerIn(page, OTHER)).toHaveJSProperty('paused', true);
+                }
+                const moment = await timeIn(page, OTHER);
+                await page.locator(OTHER).hover();
+                await page.locator(`${OTHER} .swiper-button-lightbox`).click();
+                await expect(page.locator(OTHER)).toHaveClass(/jzsa-lightbox-active/);
+                await page.waitForTimeout(800);
+                for (const step of ['open', 'close']) {
+                    const before = await timeIn(page, OTHER);
+                    if (step === 'open') {
+                        await page.locator(OTHER).hover();
+                        await page.locator(`${OTHER} > .swiper-button-fullscreen`).click();
+                        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+                    } else {
+                        await page.evaluate(() => document.exitFullscreen()); // What Escape does.
+                        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+                    }
+                    if (paused) {
+                        await page.waitForTimeout(1000);
+                        await expect(playerIn(page, OTHER)).toHaveJSProperty('paused', true);
+                        expect(Math.abs((await timeIn(page, OTHER)) - moment)).toBeLessThan(0.05);
+                        expect(await sounding(page)).toBe(0);
+                    } else {
+                        // The switch stops it and starts it again (roadmap 052): wait for that, then it goes on.
+                        await expect.poll(() => sounding(page), { timeout: 10_000 }).toBe(1);
+                        const resumed = await timeIn(page, OTHER);
+                        expect(resumed).toBeGreaterThan(before - 0.3);
+                        await expect.poll(() => timeIn(page, OTHER), { timeout: 10_000 }).toBeGreaterThan(resumed + 0.5);
+                        expect(await sounding(page)).toBe(1);
+                    }
                 }
             });
         }

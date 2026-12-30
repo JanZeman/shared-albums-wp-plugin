@@ -457,9 +457,16 @@ class JZSA_Shared_Albums {
 			true
 		);
 		wp_enqueue_script(
+			'jzsa-video-quality',
+			plugins_url( 'assets/js/video-quality.js', $this->plugin_file ),
+			array(),
+			$this->get_asset_version( 'assets/js/video-quality.js' ),
+			true
+		);
+		wp_enqueue_script(
 			'jzsa-init',
 			plugins_url( 'assets/js/swiper-init.js', $this->plugin_file ),
-			array( 'jquery', 'swiper-js', 'plyr-js', 'jzsa-layout-inline-adapter' ),
+			array( 'jquery', 'swiper-js', 'plyr-js', 'jzsa-layout-inline-adapter', 'jzsa-video-quality' ),
 			$script_version,
 			true
 		);
@@ -2284,8 +2291,8 @@ class JZSA_Shared_Albums {
 	/**
 	 * Parse the quality Google Photos videos play in.
 	 *
-	 * Parameter: video-quality="auto" (default: 720p, upgraded to 1080p while
-	 * playing when the connection keeps up), "720p", "1080p" or "original".
+	 * Parameter: video-quality="auto" (default: 360p, 720p or 1080p for the player
+	 * size and the connection), "720p", "1080p" or "original".
 	 *
 	 * @param array $atts Shortcode attributes.
 	 * @return string "auto", "720p", "1080p" or "original"

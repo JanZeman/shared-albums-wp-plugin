@@ -170,6 +170,9 @@ const fillOf = (page: Page) => page.locator(`${ALBUM} .swiper-slide-active .jzsa
     .evaluate((wrapper: HTMLElement) => Number(wrapper.style.getPropertyValue('--jzsa-video-wait-fill') || 0));
 
 test.describe('Video recovery', () => {
+    // A Retina screen: the fixture's small sliders then need 720p (a 1x screen gets 360p there).
+    test.use({ deviceScaleFactor: 2 });
+
     let google: Google;
 
     test.beforeEach(async ({ page }) => {
@@ -631,6 +634,9 @@ test.describe('Video recovery', () => {
         expect(built).toBeLessThan(videos);
         expect(left.stopped).toBeLessThanOrEqual(2 * built);
         await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+        // A forced click lands where the button is: not while the slide still moves.
+        await expect.poll(() => page.locator(ALBUM).evaluate((album: any) => album.swiper.animating)).toBe(false);
+        await expect(page.locator(`${ALBUM} .swiper-pagination`)).toContainText('1 / 3');
 
         // A start still under way ends when the visitor leaves it.
         google.held.add('jzsa-e2e-video-one');
@@ -722,7 +728,8 @@ test.describe('Video recovery', () => {
         });
         await ready(page);
         await play(page);
-        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(2);
+        // Early enough that the 14 s video is still playing when its 10 s stall limit ends.
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(1);
         // The picture stops; the browser says it plays, and sends nothing else.
         const frozenAt = await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => {
             const own = Object.getOwnPropertyDescriptor(video, 'currentTime')!;
@@ -733,7 +740,7 @@ test.describe('Video recovery', () => {
             return at;
         });
         await expect.poll(() => heal.some((line) => line.includes('heal-start')), { timeout: 16_000 }).toBe(true);
-        expect(heal.find((line) => line.includes('heal-start'))).toContain('no-data');
+        expect(heal.find((line) => line.includes("heal-start"))).toContain("no-data");
         await page.evaluate(() => (window as any).jzsaE2eThaw());
         await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(frozenAt + 0.5);
         expect(await timeOf(page)).toBeGreaterThan(frozenAt - 0.5);
