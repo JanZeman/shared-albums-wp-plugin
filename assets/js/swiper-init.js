@@ -3909,8 +3909,8 @@
             var STILL_WAITS_MS = 500; // A playing picture that stands this long waits, whatever the browser says.
             function followQuality(s, still) {
                 var src = videoEl.getAttribute('src') || '';
-                if (!adapts(videoEl, src)) {
-                    return false;
+                if (s.recovering || !adapts(videoEl, src)) {
+                    return false; // A recovery under way owns the source until the picture moves again.
                 }
                 var t = nowSeconds();
                 var Q = window.JZSAVideoQuality;
@@ -3924,7 +3924,7 @@
                 var request = s.quality.observe({
                     t: t,
                     metadata: metadata,
-                    playing: s.started && !s.recovering,
+                    playing: s.started,
                     waiting: s.started && still >= STILL_WAITS_MS,
                     currentTime: videoEl.currentTime,
                     bufferedEnd: end,
@@ -3938,9 +3938,9 @@
                 trace('quality-drop', { reason: request.reason, from: shortMediaUrl(src), to: shortMediaUrl(lower) });
                 s.quality.lowered(request, t);
                 if (hasPlayed(s)) {
-                    // As a recovery: only the picture moving on past its moment confirms it.
+                    // It goes on from its moment; standing still there, the stall limit and the
+                    // recovery take over as for any other wait.
                     s.position = Math.max(s.position, videoEl.currentTime || 0);
-                    s.recovering = true;
                     if (!$playLarge.hasClass('jzsa-plyr-loading')) {
                         $wrapper.addClass('jzsa-video-buffering');
                     }
@@ -4194,11 +4194,16 @@
                     cancelVideoPrefetch();
                 }
             });
-            // The playing video (and its 1080p copy) has loaded in full: the line is free for
-            // the next one. Checked as data comes and as it plays (the copy sends no events here).
+            // The playing video has loaded in full: the line is free for the next one, and
+            // what its loading showed of the line counts already for the one loaded ahead.
+            // Checked as data comes and as it plays.
             ['progress', 'timeupdate'].forEach(function(type) {
                 videoEl.addEventListener(type, function() {
                     if (session && session.started) {
+                        var real = videoEl._jzsaRealVideo ? videoEl._jzsaRealVideo() : null;
+                        if (session.quality && real && isLoadedInFull(real)) {
+                            session.quality.finish(nowSeconds());
+                        }
                         prefetchNextVideo(videoEl);
                     }
                 });

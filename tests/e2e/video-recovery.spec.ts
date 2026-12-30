@@ -634,6 +634,9 @@ test.describe('Video recovery', () => {
         expect(built).toBeLessThan(videos);
         expect(left.stopped).toBeLessThanOrEqual(2 * built);
         await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+        // A forced click lands where the button is: not while the slide still moves.
+        await expect.poll(() => page.locator(ALBUM).evaluate((album: any) => album.swiper.animating)).toBe(false);
+        await expect(page.locator(`${ALBUM} .swiper-pagination`)).toContainText('1 / 3');
 
         // A start still under way ends when the visitor leaves it.
         google.held.add('jzsa-e2e-video-one');
