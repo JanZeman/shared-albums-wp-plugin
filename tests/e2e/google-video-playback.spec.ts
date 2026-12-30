@@ -1291,6 +1291,58 @@ test.describe('Google video renditions - playback', () => {
             });
         }
 
+        for (const paused of [false, true]) {
+            test(`a ${paused ? 'paused' : 'playing'} video from the lightbox into fullscreen and back keeps its moment @cross-browser`, async ({ page }) => {
+                // The lightbox album as viewer="both" with lightbox-fullscreen="button" renders it:
+                // a fullscreen button too, shown inside the lightbox.
+                await page.route((url) => /^\/(video-fixture\/)?$/.test(url.pathname), async (route) => {
+                    const response = await route.fetch();
+                    const body = (await response.text())
+                        .replace(/<div[^>]*id="jzsa-e2e-video-lightbox"[^>]*>/, (tag) => tag
+                            .replace('data-fullscreen-toggle="disabled"', 'data-fullscreen-toggle="button-only" data-lightbox-fullscreen="button"'))
+                        .replace(/<button[^>]*class="swiper-button-lightbox"/, (button) => '<div class="swiper-button-fullscreen"></div>' + button);
+                    await route.fulfill({ response, body });
+                });
+                await gotoFixture(page, FIXTURE_URL);
+                await expect(page.locator(OTHER)).toHaveAttribute('data-lightbox-fullscreen', 'button');
+                await startIn(page, OTHER);
+                await expect.poll(() => timeIn(page, OTHER), { timeout: 10_000 }).toBeGreaterThan(1.5);
+                if (paused) {
+                    await page.locator(`${OTHER} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+                    await expect(playerIn(page, OTHER)).toHaveJSProperty('paused', true);
+                }
+                const moment = await timeIn(page, OTHER);
+                await page.locator(OTHER).hover();
+                await page.locator(`${OTHER} .swiper-button-lightbox`).click();
+                await expect(page.locator(OTHER)).toHaveClass(/jzsa-lightbox-active/);
+                await page.waitForTimeout(800);
+                for (const step of ['open', 'close']) {
+                    const before = await timeIn(page, OTHER);
+                    if (step === 'open') {
+                        await page.locator(OTHER).hover();
+                        await page.locator(`${OTHER} > .swiper-button-fullscreen`).click();
+                        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+                    } else {
+                        await page.evaluate(() => document.exitFullscreen()); // What Escape does.
+                        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+                    }
+                    if (paused) {
+                        await page.waitForTimeout(1000);
+                        await expect(playerIn(page, OTHER)).toHaveJSProperty('paused', true);
+                        expect(Math.abs((await timeIn(page, OTHER)) - moment)).toBeLessThan(0.05);
+                        expect(await sounding(page)).toBe(0);
+                    } else {
+                        // The switch stops it and starts it again (roadmap 052): wait for that, then it goes on.
+                        await expect.poll(() => sounding(page), { timeout: 10_000 }).toBe(1);
+                        const resumed = await timeIn(page, OTHER);
+                        expect(resumed).toBeGreaterThan(before - 0.3);
+                        await expect.poll(() => timeIn(page, OTHER), { timeout: 10_000 }).toBeGreaterThan(resumed + 0.5);
+                        expect(await sounding(page)).toBe(1);
+                    }
+                }
+            });
+        }
+
         test.describe('in a gallery', () => {
             const GALLERY_URL = '/?pagename=video-gallery-fixture';
             const GALLERY = '.jzsa-gallery-album';
