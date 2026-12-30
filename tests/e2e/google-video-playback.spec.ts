@@ -966,7 +966,7 @@ test.describe('Google video renditions - playback', () => {
             expect(await frame.evaluate((element) => element.isConnected)).toBe(true);
         });
 
-        test('a video playing into fullscreen and back plays on in its own frame', async ({ page }) => {
+        test('a video playing into fullscreen and back plays on in its own frame @cross-browser', async ({ page }) => {
             await gotoFixture(page, FIXTURE_URL);
             await startIn(page, OTHER);
             await startIn(page, ALBUM);
@@ -1225,7 +1225,7 @@ test.describe('Google video renditions - playback', () => {
         });
 
         for (const viewer of ['lightbox', 'fullscreen'] as const) {
-            test(`a video playing into the ${viewer} and back goes on from the same moment${viewer === 'lightbox' ? ' @cross-browser' : ''}`, async ({ page }) => {
+            test(`a video playing into the ${viewer} and back goes on from the same moment @cross-browser`, async ({ page }) => {
                 const album = viewer === 'lightbox' ? OTHER : ALBUM;
                 await gotoFixture(page, FIXTURE_URL);
                 await startIn(page, album);
@@ -1252,6 +1252,39 @@ test.describe('Google video renditions - playback', () => {
                     await expect.poll(() => timeIn(page, album), { timeout: 10_000 }).toBeGreaterThan(before + 0.5);
                     expect(Math.min(...(await playedAt()))).toBeGreaterThan(2 - 0.3);
                     expect(await sounding(page)).toBe(1);
+                }
+            });
+        }
+
+        for (const viewer of ['lightbox', 'fullscreen'] as const) {
+            test(`a paused video goes back to its start into the ${viewer} and back, as a video the visitor leaves @cross-browser`, async ({ page }) => {
+                const album = viewer === 'lightbox' ? OTHER : ALBUM;
+                await gotoFixture(page, FIXTURE_URL);
+                await startIn(page, album);
+                await expect.poll(() => timeIn(page, album), { timeout: 10_000 }).toBeGreaterThan(1.5);
+                await page.locator(`${album} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
+                await expect(playerIn(page, album)).toHaveJSProperty('paused', true);
+                for (const step of ['open', 'close']) {
+                    if (viewer === 'lightbox' && step === 'open') {
+                        await page.locator(album).hover();
+                        await page.locator(`${album} .swiper-button-lightbox`).click();
+                        await expect(page.locator(album)).toHaveClass(/jzsa-lightbox-active/);
+                    } else if (viewer === 'lightbox') {
+                        await page.keyboard.press('Escape');
+                        await expect(page.locator(album)).not.toHaveClass(/jzsa-lightbox-active/);
+                    } else if (step === 'open') {
+                        await page.locator(album).hover();
+                        await page.locator(`${album} .swiper-button-fullscreen`).click();
+                        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+                    } else {
+                        await page.evaluate(() => document.exitFullscreen()); // What Escape does.
+                        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+                    }
+                    await page.waitForTimeout(1000);
+                    await expect(playerIn(page, album)).toHaveJSProperty('paused', true);
+                    expect(await timeIn(page, album)).toBe(0);
+                    await expect(page.locator(`${album} .swiper-slide-active .plyr__control--overlaid`)).toBeVisible();
+                    expect(await sounding(page)).toBe(0);
                 }
             });
         }
