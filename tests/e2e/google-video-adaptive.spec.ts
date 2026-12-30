@@ -176,6 +176,25 @@ test.describe('Google video renditions - adaptive quality', () => {
         expect(await renditionOf(page)).toBe('m22');
     });
 
+    test('a 720p that failed once is tried again when the visitor starts the video again', async ({ page }) => {
+        google.missing.add('jzsa-e2e-video-one=m22');
+        await gotoFixture(page, FIXTURE_URL);
+        await play(page);
+        await expect.poll(() => renditionOf(page), { timeout: 15_000 }).toBe('m18');
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.5);
+        // The failure was only for a while. Leaving the video ends its playback.
+        google.missing.delete('jzsa-e2e-video-one=m22');
+        await page.locator(`${ALBUM} > .swiper-button-next`).click();
+        await expect(page.locator(`${ALBUM} .swiper-pagination`)).toContainText('2 / 3');
+        await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+        await expect(page.locator(`${ALBUM} .swiper-pagination`)).toContainText('1 / 3');
+        await expect.poll(() => page.locator(ALBUM).evaluate((album: any) => album.swiper.animating)).toBe(false);
+        await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(0.5);
+        expect(await renditionOf(page)).toBe('m22');
+        expect(google.requests.filter((id) => id === 'jzsa-e2e-video-one=m22').length).toBe(2);
+    });
+
     test('a line too slow from the start lowers the video before its first picture @cross-browser', async ({ page }) => {
         google.slow.set('jzsa-e2e-video-one=m22', 0);
         await gotoFixture(page, FIXTURE_URL);

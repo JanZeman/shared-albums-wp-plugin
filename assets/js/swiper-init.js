@@ -3543,6 +3543,8 @@
 
             function startSession() {
                 endSession();
+                // A rendition that failed is skipped only within its playback: a new one tries it again.
+                videoEl._jzsaMissingRenditions = null;
                 session = {
                     started: false,
                     recovering: false,

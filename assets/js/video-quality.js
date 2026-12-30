@@ -245,7 +245,7 @@
         var bestRung = null;
 
         function freshLoad(t) {
-            return { start: t, meta: null, b0: 0, waitSince: null, stalls: [], grow: null, played: false };
+            return { start: t, meta: null, b0: 0, waitSince: null, stalls: [], grow: null, played: false, at: null };
         }
 
         function lowerThan(id) {
@@ -303,6 +303,19 @@
                     load.b0 = buffered === null ? (s.currentTime || 0) : buffered;
                     load.grow = { t: s.t, b: load.b0, last: load.b0, lastT: null };
                 }
+                // A seek moves the buffered end without any loading: keep what was measured up to
+                // here and measure afresh from the new position.
+                var now = s.currentTime || 0;
+                if (load.at && (now < load.at.v - 0.5 || now > load.at.v + (s.t - load.at.t) + 1)) {
+                    if (load.grow.lastT !== null) {
+                        measure(load.grow.lastT, load.grow.last);
+                    }
+                    load.meta = s.t;
+                    load.b0 = buffered === null ? now : buffered;
+                    load.grow = { t: s.t, b: load.b0, last: load.b0, lastT: null };
+                    load.waitSince = null;
+                }
+                load.at = { v: now, t: s.t };
                 if (s.playing) {
                     load.played = true;
                 }

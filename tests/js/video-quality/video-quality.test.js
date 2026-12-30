@@ -355,3 +355,36 @@ describe('regressions found by the generated sessions', () => {
         expect(r.accepted).toHaveLength(0);
     });
 });
+
+describe('seeking is not loading', () => {
+    // A 720p video on a line that loads it at `rate` x real time; at `seekAt` the visitor jumps to `to`.
+    function playWithSeek(rate, seekAt, to, end) {
+        const n = net();
+        n.startVideo(0);
+        const m = Q.createMonitor({ rung: 'm22', network: n, duration: 120, available: ALL, t: 0 });
+        let req = null;
+        m.observe({ t: 0, metadata: true, currentTime: 0, bufferedEnd: 0 });
+        for (let t = 0.25; t <= end + 1e-9; t += 0.25) {
+            const after = t >= seekAt;
+            const ct = after ? to + (t - seekAt) * 0.5 : t * 0.5;
+            const be = after ? to + (t - seekAt) * rate : t * rate;
+            req = m.observe({ t, metadata: true, playing: true, currentTime: ct, bufferedEnd: Math.max(be, ct), duration: 120 }) || req;
+        }
+        return { n, m, req, best: m.finish(end) };
+    }
+    test('a jump from 2 s to 80 s on a 1.2x line is no proof of a fast line: the next video stays 720p', () => {
+        const r = playWithSeek(1.2, 2, 80, 6);
+        expect(r.best).toBeLessThan(Q.LIMITS.UP_RATE);
+        expect(r.n.startVideo(7)).toBe('m22');
+    });
+    test('loading measured before the jump still counts: a 2x line still earns 1080p for the next video', () => {
+        const r = playWithSeek(2, 3, 80, 4);
+        expect(r.best).toBeGreaterThanOrEqual(Q.LIMITS.UP_RATE);
+        expect(r.best).toBeLessThan(2.5);
+        expect(r.n.startVideo(5)).toBe('m37');
+    });
+    test('a jump back is no slow line: no drop', () => {
+        const r = playWithSeek(2, 6, 1, 12);
+        expect(r.req).toBeNull();
+    });
+});
