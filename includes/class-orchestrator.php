@@ -457,9 +457,16 @@ class JZSA_Shared_Albums {
 			true
 		);
 		wp_enqueue_script(
+			'jzsa-video-quality',
+			plugins_url( 'assets/js/video-quality.js', $this->plugin_file ),
+			array(),
+			$this->get_asset_version( 'assets/js/video-quality.js' ),
+			true
+		);
+		wp_enqueue_script(
 			'jzsa-init',
 			plugins_url( 'assets/js/swiper-init.js', $this->plugin_file ),
-			array( 'jquery', 'swiper-js', 'plyr-js', 'jzsa-layout-inline-adapter' ),
+			array( 'jquery', 'swiper-js', 'plyr-js', 'jzsa-layout-inline-adapter', 'jzsa-video-quality' ),
 			$script_version,
 			true
 		);

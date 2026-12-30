@@ -66,6 +66,9 @@ async function playing(page: Page, album: string): Promise<void> {
 }
 
 test.describe('Video players made on the first play', () => {
+    // A Retina screen: the fixture's small sliders then need 720p (a 1x screen gets 360p there).
+    test.use({ deviceScaleFactor: 2 });
+
     let refused: string[];
 
     test.beforeEach(async ({ page }) => {

@@ -187,8 +187,8 @@ describe('playing in a frame of its own', () => {
     });
 });
 
-describe('quality upgrade measurements', () => {
-    const { bufferedAhead, videoUpscale } = loadHelpers(['bufferedAhead', 'videoUpscale']);
+describe('buffered data', () => {
+    const { bufferedAhead } = loadHelpers(['bufferedAhead']);
 
     function ranges(list) {
         return { length: list.length, start: (i) => list[i][0], end: (i) => list[i][1] };
@@ -200,28 +200,13 @@ describe('quality upgrade measurements', () => {
         expect(bufferedAhead({ currentTime: 0, buffered: ranges([]) })).toBe(0);
     });
 
-    test('measures how much 720p is enlarged on screen', () => {
-        const landscape = { videoWidth: 1280, videoHeight: 720, clientWidth: 1000, clientHeight: 560 };
-
-        expect(videoUpscale(landscape, 'contain', 1)).toBeCloseTo(0.778, 2);
-        expect(videoUpscale(landscape, 'contain', 2)).toBeCloseTo(1.556, 2);
-
-        const portraitInWideBox = { videoWidth: 720, videoHeight: 1280, clientWidth: 1000, clientHeight: 560 };
-        expect(videoUpscale(portraitInWideBox, 'contain', 1)).toBeCloseTo(0.4375, 3);
-        expect(videoUpscale(portraitInWideBox, 'cover', 1)).toBeCloseTo(1.389, 2);
-    });
-
-    test('reports nothing before the video size is known', () => {
-        expect(videoUpscale({ videoWidth: 0, videoHeight: 0, clientWidth: 100, clientHeight: 100 }, 'contain', 2)).toBe(0);
-    });
 });
 
 describe('discarding video players', () => {
-    test('ends retries, the 1080p copy and the download', () => {
+    test('ends retries and the download', () => {
         const calls = [];
         const video = {
             _jzsaDisposePlayback: () => calls.push('playback'),
-            _jzsaDisposeUpgrade: () => calls.push('upgrade'),
             _jzsaCloseFrame: () => calls.push('frame'),
             _jzsaPlyr: { destroy: () => calls.push('plyr') },
             pause: () => calls.push('pause'),
@@ -232,7 +217,7 @@ describe('discarding video players', () => {
 
         destroyPlyrInContainer({ find: () => ({ each: (fn) => fn.call(video) }) });
 
-        expect(calls).toEqual(['playback', 'upgrade', 'frame', 'plyr', 'pause', 'remove src', 'load']);
+        expect(calls).toEqual(['playback', 'frame', 'plyr', 'pause', 'remove src', 'load']);
         expect(video._jzsaPlyr).toBeNull();
     });
 

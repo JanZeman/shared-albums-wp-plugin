@@ -111,6 +111,9 @@ async function expectPlaying(wrapper: Locator): Promise<void> {
 }
 
 test.describe('Several videos on a page', () => {
+    // A Retina screen: the fixture's small sliders then need 720p (a 1x screen gets 360p there).
+    test.use({ deviceScaleFactor: 2 });
+
     test.beforeEach(async ({ page }) => {
         await serveSlowly(page);
         await gotoFixture(page, GALLERY_URL);
