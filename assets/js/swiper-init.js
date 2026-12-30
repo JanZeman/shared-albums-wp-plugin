@@ -782,6 +782,21 @@
         });
     }
 
+    // A video paused part way in one player (a gallery tile or its viewer) shows in the other
+    // paused at the same moment, with its control bar, as after the visitor's own pause.
+    function showPausedAt(video, time) {
+        if (!video || !(time > 0.05)) {
+            return;
+        }
+        ensureVideoPlayer(video);
+        try { video.currentTime = time; } catch (e) { /* Stays at its start instead. */ }
+        video.dispatchEvent(new Event('pause'));
+    }
+
+    function pausedPartWay(video) {
+        return !!video && video.paused && !video.ended && !video.error && video.currentTime > 0.05;
+    }
+
     // Slider and carousel albums open the viewer on the album itself, and every switch
     // between inline, lightbox and fullscreen stops all videos. Note what the video was
     // doing before such a switch, then start it again once the switch has settled: a
@@ -802,7 +817,8 @@
             setTimeout(function() { resumeAlbumVideoAfterSwitch(element); }, 350);
             return;
         }
-        var autoplay = opening && element.getAttribute('data-viewer-video-autoplay') === 'true' && !!video;
+        // Autoplay starts a video at its start; one the visitor paused part way stays paused.
+        var autoplay = opening && element.getAttribute('data-viewer-video-autoplay') === 'true' && !!video && !pausedPartWay(video);
         if (playingAt === null && !autoplay) {
             $(element).removeData('jzsaViewerSwitch');
             return;
@@ -854,11 +870,12 @@
         }
         var video = $(element).find('.swiper-slide-active video.jzsa-video-player')[0];
         var index = video ? parseInt(video.getAttribute('data-jzsa-media-index') || '', 10) : NaN;
-        if (!video || video.paused || video.ended || isNaN(index)) {
+        var paused = pausedPartWay(video);
+        if (!video || (video.paused && !paused) || video.ended || isNaN(index)) {
             $(element).removeData('jzsaPlayingVideo');
             return;
         }
-        $(element).data('jzsaPlayingVideo', { index: index, time: video.currentTime, at: Date.now() });
+        $(element).data('jzsaPlayingVideo', { index: index, time: video.currentTime, paused: paused, at: Date.now() });
     }
 
     // How every video stops: it pauses, which also ends a start or a recovery under way
@@ -1886,7 +1903,7 @@
             var playing = $el.data('jzsaPlayingVideo');
             $el.removeData('jzsaPlayingVideo');
             if (playing && Date.now() - playing.at < 3000) {
-                $('#' + galleryId).trigger('jzsa:continue-video', [playing.index, playing.time]);
+                $('#' + galleryId).trigger('jzsa:continue-video', [playing.index, playing.time, playing.paused]);
             }
         }
     }
@@ -12672,12 +12689,16 @@
         // closure, so the computation happens here rather than in the
         // fullscreen exit handler.
         // A video that was playing in the viewer carries on in its tile (player tiles only).
-        $container.off('jzsa:continue-video').on('jzsa:continue-video', function(_e, mediaIndex, time) {
+        $container.off('jzsa:continue-video').on('jzsa:continue-video', function(_e, mediaIndex, time, paused) {
             setTimeout(function() {
                 var tileVideo = $container.find('video.jzsa-video-player[data-jzsa-media-index="' + mediaIndex + '"]').filter(function() {
                     return !($slideshow && $slideshow[0] && $slideshow[0].contains(this));
                 })[0];
                 if (!tileVideo || !tileVideo.paused) {
+                    return;
+                }
+                if (paused) {
+                    showPausedAt(tileVideo, time); // Paused in the viewer: paused in its tile too.
                     return;
                 }
                 ensureVideoPlayer(tileVideo);
@@ -12830,6 +12851,8 @@
                 return !$slideshow[0].contains(this);
             })[0];
             var continueFrom = tileVideo && !tileVideo.paused && !tileVideo.ended ? tileVideo.currentTime : null;
+            // One paused part way shows paused at its moment in the viewer, and autoplay leaves it so.
+            var pausedFrom = pausedPartWay(tileVideo) ? tileVideo.currentTime : null;
             var swiper = swipers[slideshowId];
             if (swiper) {
                 if (swiper.params.loop && typeof swiper.slideToLoop === 'function') {
@@ -12852,14 +12875,20 @@
             // A thumbnail video tile has no player of its own: the video starts in the viewer.
             var openedPhoto = getContainerPhotos($container)[safeIndex];
             var opensVideo = !!openedPhoto && openedPhoto.type === 'video';
-            var startsOnOpen = opensVideo && $container.attr('data-viewer-video-autoplay') === 'true';
+            var startsOnOpen = opensVideo && pausedFrom === null && $container.attr('data-viewer-video-autoplay') === 'true';
             if (startsOnOpen || continueFrom !== null) {
                 // Still inside the click: unlock the video for the start below.
                 unlockVideoForLaterStart($slideshow.find('.swiper-slide-active video')[0]);
+            }
+            if (startsOnOpen || continueFrom !== null || pausedFrom !== null) {
                 // Opening resets the slides (each slide change pauses every video),
-                // so the real start comes a moment later.
+                // so the real start or the paused moment comes a moment later.
                 setTimeout(function() {
-                    startActiveSlideVideo($slideshow, 0, continueFrom);
+                    if (pausedFrom !== null) {
+                        showPausedAt($slideshow.find('.swiper-slide-active video.jzsa-video-player')[0], pausedFrom);
+                    } else {
+                        startActiveSlideVideo($slideshow, 0, continueFrom);
+                    }
                 }, 200);
             }
         }

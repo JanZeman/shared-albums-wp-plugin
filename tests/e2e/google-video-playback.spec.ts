@@ -1291,6 +1291,35 @@ test.describe('Google video renditions - playback', () => {
             });
         }
 
+        test('with viewer-video-autoplay a video paused part way stays paused when the lightbox opens and closes @cross-browser', async ({ page }) => {
+            await page.route((url) => /^\/(video-fixture\/)?$/.test(url.pathname), async (route) => {
+                const response = await route.fetch();
+                const body = (await response.text()).replace(/<div[^>]*id="jzsa-e2e-video-lightbox"[^>]*>/, (tag) => tag.replace('<div', '<div data-viewer-video-autoplay="true"'));
+                await route.fulfill({ response, body });
+            });
+            await gotoFixture(page, FIXTURE_URL);
+            await expect(page.locator(OTHER)).toHaveAttribute('data-viewer-video-autoplay', 'true');
+            await startIn(page, OTHER);
+            await expect.poll(() => timeIn(page, OTHER), { timeout: 10_000 }).toBeGreaterThan(1.5);
+            await bar(page, OTHER).click();
+            await expect(playerIn(page, OTHER)).toHaveJSProperty('paused', true);
+            const moment = await timeIn(page, OTHER);
+            for (const step of ['open', 'close']) {
+                if (step === 'open') {
+                    await page.locator(OTHER).hover();
+                    await page.locator(`${OTHER} .swiper-button-lightbox`).click();
+                    await expect(page.locator(OTHER)).toHaveClass(/jzsa-lightbox-active/);
+                } else {
+                    await page.keyboard.press('Escape');
+                    await expect(page.locator(OTHER)).not.toHaveClass(/jzsa-lightbox-active/);
+                }
+                await page.waitForTimeout(1000);
+                await expect(playerIn(page, OTHER)).toHaveJSProperty('paused', true);
+                expect(Math.abs((await timeIn(page, OTHER)) - moment)).toBeLessThan(0.05);
+                expect(await sounding(page)).toBe(0);
+            }
+        });
+
         for (const paused of [false, true]) {
             test(`a ${paused ? 'paused' : 'playing'} video from the lightbox into fullscreen and back keeps its moment @cross-browser`, async ({ page }) => {
                 // The lightbox album as viewer="both" with lightbox-fullscreen="button" renders it:
@@ -1377,6 +1406,108 @@ test.describe('Google video renditions - playback', () => {
                 const sinceTile = (await tilePlayedAt()).filter((time) => time > before + 0.5 || time < 0.5);
                 expect(Math.min(...sinceTile)).toBeGreaterThan(inViewer - 0.3);
                 await expect(page.locator(VIEWER_PLAYER)).toHaveJSProperty('paused', true);
+                expect(await sounding(page)).toBe(1);
+            });
+
+            const VIEWER_WRAPPER = '.jzsa-gallery-slideshow .swiper-slide-active .jzsa-video-wrapper';
+            const TILE_WRAPPER = `${TILE} >> nth=0 >> .jzsa-video-wrapper`;
+            const ICLOUD = 'https://cvws.icloud-content.com/B/jzsa-e2e/video-one.mp4';
+            // The gallery fixture, with viewer-video-autoplay="true" or its first video from iCloud
+            // (played by the page's own video element, without a frame).
+            async function galleryAs(page: Page, { autoplay = false, icloud = false } = {}): Promise<void> {
+                await page.route((url) => /video-gallery-fixture/.test(url.search), async (route) => {
+                    const response = await route.fetch();
+                    let body = await response.text();
+                    if (autoplay) body = body.replace(/<div([^>]*class="[^"]*jzsa-gallery-album)/, '<div data-viewer-video-autoplay="true"$1');
+                    if (icloud) body = body.split('https:\\/\\/lh3.googleusercontent.com\\/jzsa-e2e-video-one=dv').join(ICLOUD.replace(/\//g, '\\/'));
+                    await route.fulfill({ response, body });
+                });
+                if (icloud) {
+                    await page.route(`${ICLOUD}**`, async (route) => {
+                        const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || 'bytes=0-')!;
+                        const from = Number(range[1]);
+                        const to = range[2] ? Number(range[2]) : VIDEO_720P.length - 1;
+                        await route.fulfill({
+                            status: 206,
+                            body: VIDEO_720P.subarray(from, to + 1),
+                            contentType: 'video/mp4',
+                            headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${VIDEO_720P.length}` },
+                        }).catch(() => {});
+                    });
+                }
+                await gotoFixture(page, GALLERY_URL);
+                await ready(page, GALLERY);
+                if (icloud) await expect(page.locator(TILE_PLAYER)).toHaveAttribute('src', ICLOUD);
+            }
+            async function pauseTileAt(page: Page): Promise<number> {
+                await page.locator(TILE).first().locator('.plyr__control--overlaid').click();
+                await expect.poll(() => tileTime(page), { timeout: 10_000 }).toBeGreaterThan(2);
+                await page.locator(TILE).first().locator('.plyr__controls [data-plyr="play"]').click();
+                await expect(page.locator(TILE_PLAYER)).toHaveJSProperty('paused', true);
+                return tileTime(page);
+            }
+            async function openViewer(page: Page): Promise<void> {
+                await page.locator(TILE).first().hover();
+                await page.locator(TILE).first().locator('.jzsa-gallery-thumb-fs-btn').click();
+                await expect(page.locator(VIEWER_PLAYER)).toHaveAttribute('src', /video-one/);
+                await page.waitForTimeout(1000);
+            }
+            async function closeViewer(page: Page): Promise<void> {
+                await page.keyboard.press('Escape');
+                await expect(page.locator('.jzsa-lightbox-backdrop.jzsa-lightbox-visible')).toHaveCount(0);
+                await page.waitForTimeout(1000);
+            }
+
+            for (const icloud of [false, true]) {
+            test(`a ${icloud ? 'iCloud' : 'Google'} video paused in its tile is paused at the same moment in the viewer, with its bar @cross-browser`, async ({ page }) => {
+                await galleryAs(page, { icloud });
+                const moment = await pauseTileAt(page);
+                await openViewer(page);
+                await expect(page.locator(VIEWER_PLAYER)).toHaveJSProperty('paused', true);
+                expect(Math.abs((await viewerTime(page)) - moment)).toBeLessThan(0.05);
+                await expect(page.locator(VIEWER_WRAPPER)).toHaveClass(/jzsa-video-paused/);
+                expect(await sounding(page)).toBe(0);
+                // Play there goes on from that moment.
+                await page.locator(`${VIEWER_WRAPPER} .plyr__controls [data-plyr="play"]`).click();
+                await expect.poll(() => viewerTime(page), { timeout: 10_000 }).toBeGreaterThan(moment + 0.5);
+                await expect(page.locator(TILE_PLAYER)).toHaveJSProperty('paused', true);
+                if (!icloud) expect(await sounding(page)).toBe(1); // iCloud plays in the page's own element.
+            });
+
+            test(`a ${icloud ? 'iCloud' : 'Google'} video paused in the viewer is paused at the same moment in its tile, with its bar @cross-browser`, async ({ page }) => {
+                await galleryAs(page, { icloud });
+                await openViewer(page);
+                await page.locator(`${VIEWER_WRAPPER} .plyr__control--overlaid`).click();
+                await expect.poll(() => viewerTime(page), { timeout: 10_000 }).toBeGreaterThan(2);
+                await page.locator(`${VIEWER_WRAPPER} .plyr__controls [data-plyr="play"]`).click();
+                await expect(page.locator(VIEWER_PLAYER)).toHaveJSProperty('paused', true);
+                const moment = await viewerTime(page);
+                await closeViewer(page);
+                await expect(page.locator(TILE_PLAYER)).toHaveJSProperty('paused', true);
+                expect(Math.abs((await tileTime(page)) - moment)).toBeLessThan(0.05);
+                await expect(page.locator(TILE_WRAPPER)).toHaveClass(/jzsa-video-paused/);
+                expect(await sounding(page)).toBe(0);
+            });
+
+            }
+
+            test('with viewer-video-autoplay a tile paused part way stays paused in the viewer and after it @cross-browser', async ({ page }) => {
+                await galleryAs(page, { autoplay: true });
+                const moment = await pauseTileAt(page);
+                await openViewer(page);
+                await expect(page.locator(VIEWER_PLAYER)).toHaveJSProperty('paused', true);
+                expect(Math.abs((await viewerTime(page)) - moment)).toBeLessThan(0.05);
+                expect(await sounding(page)).toBe(0);
+                await closeViewer(page);
+                await expect(page.locator(TILE_PLAYER)).toHaveJSProperty('paused', true);
+                expect(Math.abs((await tileTime(page)) - moment)).toBeLessThan(0.05);
+                expect(await sounding(page)).toBe(0);
+            });
+
+            test('with viewer-video-autoplay an untouched tile video still starts in the viewer @cross-browser', async ({ page }) => {
+                await galleryAs(page, { autoplay: true });
+                await openViewer(page);
+                await expect.poll(() => viewerTime(page), { timeout: 10_000 }).toBeGreaterThan(0.5);
                 expect(await sounding(page)).toBe(1);
             });
 
