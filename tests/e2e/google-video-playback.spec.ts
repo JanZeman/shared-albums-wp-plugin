@@ -174,7 +174,8 @@ test.describe('Google video renditions - playback', () => {
         await page.waitForTimeout(1000);
         expect(await inFrame(page).locator('video').count()).toBe(1);
         expect(await crossSiteReferer(page)).toBe(before);
-        expect(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-one='))).toEqual(['jzsa-e2e-video-one=m22']);
+        // Only the 720p rendition; WebKit's test route has no ranges, so a seek may ask it again.
+        expect([...new Set(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-one=')))]).toEqual(['jzsa-e2e-video-one=m22']);
     });
 
     for (const [policy, own, other] of [
