@@ -473,6 +473,48 @@ test.describe('Video recovery', () => {
         expect(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-two'))).toEqual(['jzsa-e2e-video-two=m18']);
     });
 
+    test('a slow iCloud start keeps its slow look but leaves the next Google videos of the page in 720p @cross-browser', async ({ page }) => {
+        test.setTimeout(60_000);
+        const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
+        const ICLOUD = 'https://cvws.icloud-content.com/B/jzsa-e2e/video.mp4';
+        let icloudRequests = 0;
+        let releaseICloud = () => {};
+        const icloudReleased = new Promise<void>((done) => { releaseICloud = done; });
+        await page.route(`${ICLOUD}**`, async (route) => {
+            icloudRequests++;
+            await icloudReleased;
+            const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || 'bytes=0-')!;
+            const from = Number(range[1]);
+            const to = range[2] ? Number(range[2]) : VIDEO_720P.length - 1;
+            await route.fulfill({
+                status: 206,
+                body: VIDEO_720P.subarray(from, to + 1),
+                contentType: 'video/mp4',
+                headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${VIDEO_720P.length}` },
+            }).catch(() => {});
+        });
+        await ready(page);
+        // The first video comes from Apple, which has no 360p to change to.
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement, url) => video.setAttribute('src', url), ICLOUD);
+        await page.locator(BIG).click();
+        await slowData(page, 0.3);
+
+        await expect(page.locator(WRAPPER)).toHaveClass(/jzsa-video-wait-slow/, { timeout: 15_000 });
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', ICLOUD);
+        expect(icloudRequests).toBeGreaterThan(0);
+        await page.evaluate(() => (window as any).jzsaE2eRealData());
+        releaseICloud();
+        await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+
+        for (const slide of [2, 3]) {
+            await page.locator(`${ALBUM} > .swiper-button-next`).click();
+            await expect(page.locator(`${ALBUM} .swiper-pagination`)).toContainText(`${slide} / 3`);
+        }
+        await play(page);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-two=m22$/);
+        expect(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-two=m18'))).toEqual([]);
+    });
+
     test('a start whose data comes faster than it plays stays in 720p @cross-browser', async ({ page }) => {
         await ready(page);
         google.held.add('jzsa-e2e-video-one');

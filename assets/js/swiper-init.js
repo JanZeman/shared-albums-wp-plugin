@@ -4093,9 +4093,13 @@
                 if (s.position > 0.05 || videoEl.currentTime > 0.05 || videoEl._jzsaVideoQuality !== 'auto') {
                     return false;
                 }
+                // Only a video with a lower rendition proves the line slow: an iCloud start can be
+                // slow for its file layout alone, and must not put the page's Google videos in 360p.
+                var was = slowVideoLine;
                 slowVideoLine = true;
                 var slow = slowLineUrl(videoEl, src);
                 if (!slow) {
+                    slowVideoLine = was;
                     return false;
                 }
                 trace('slow-line', { from: shortMediaUrl(src), to: shortMediaUrl(slow), speed: speed === null ? null : Math.round(speed * 100) / 100 });
