@@ -1257,13 +1257,14 @@ test.describe('Google video renditions - playback', () => {
         }
 
         for (const viewer of ['lightbox', 'fullscreen'] as const) {
-            test(`a paused video goes back to its start into the ${viewer} and back, as a video the visitor leaves @cross-browser`, async ({ page }) => {
+            test(`a paused video stays paused at its moment into the ${viewer} and back @cross-browser`, async ({ page }) => {
                 const album = viewer === 'lightbox' ? OTHER : ALBUM;
                 await gotoFixture(page, FIXTURE_URL);
                 await startIn(page, album);
                 await expect.poll(() => timeIn(page, album), { timeout: 10_000 }).toBeGreaterThan(1.5);
                 await page.locator(`${album} .swiper-slide-active .plyr__controls [data-plyr="play"]`).click();
                 await expect(playerIn(page, album)).toHaveJSProperty('paused', true);
+                const moment = await timeIn(page, album);
                 for (const step of ['open', 'close']) {
                     if (viewer === 'lightbox' && step === 'open') {
                         await page.locator(album).hover();
@@ -1282,8 +1283,9 @@ test.describe('Google video renditions - playback', () => {
                     }
                     await page.waitForTimeout(1000);
                     await expect(playerIn(page, album)).toHaveJSProperty('paused', true);
-                    expect(await timeIn(page, album)).toBe(0);
-                    await expect(page.locator(`${album} .swiper-slide-active .plyr__control--overlaid`)).toBeVisible();
+                    expect(Math.abs((await timeIn(page, album)) - moment)).toBeLessThan(0.05);
+                    // Its bar stays, as after the visitor's own pause (R4).
+                    await expect(page.locator(album)).toHaveClass(/jzsa-video-paused/);
                     expect(await sounding(page)).toBe(0);
                 }
             });

@@ -200,7 +200,9 @@ test.describe('Video - deterministic browser behavior', () => {
         await album.locator('.swiper-button-fullscreen:not(.jzsa-gallery-thumb-fs-btn)').click({ force: true });
 
         await expect(album).not.toHaveClass(/jzsa-video-playing/);
-        await expectStopped(album);
+        // Paused at its moment, not rewound: the switch carries a playing video on from there.
+        await expect.poll(() => album.locator('video.jzsa-video-player').evaluateAll((videos: HTMLVideoElement[]) =>
+            videos.length > 0 && videos.every((element) => element.paused))).toBe(true);
 
         await page.keyboard.press('Escape');
     });

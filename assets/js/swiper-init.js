@@ -862,15 +862,15 @@
     }
 
     // How every video stops: it pauses, which also ends a start or a recovery under way
-    // (its playback session), and goes back to the beginning. Only the visitor's own
-    // pause keeps the moment. A viewer switch notes the moment of the video that plays
-    // beforehand and starts it there again (noteAlbumViewerSwitch,
+    // (its playback session), and goes back to the beginning. The visitor's own pause and
+    // a viewer switch (keepMoment) keep the moment. A viewer switch notes the moment of
+    // the video that plays beforehand and starts it there again (noteAlbumViewerSwitch,
     // rememberPlayingViewerVideo).
-    function stopVideo(videoEl) {
+    function stopVideo(videoEl, keepMoment) {
         try {
             videoEl.pause();
             // Also a video paused part way that has lost its frame (_jzsaReleaseFrame).
-            if (videoEl.currentTime) {
+            if (videoEl.currentTime && !keepMoment) {
                 videoEl.currentTime = 0;
             }
         } catch (e) { /* ignore */ }
@@ -878,12 +878,13 @@
         $(videoEl).closest('.jzsa-album, .jzsa-gallery-album').removeClass('jzsa-video-playing').trigger('jzsa:video-stopped');
     }
 
-    // The visitor leaves these videos: the whole page on a switch between inline,
-    // lightbox and fullscreen, so no hidden playback goes on; an album on a slide change.
-    function stopVideosIn(scope) {
+    // The visitor leaves these videos: an album on a slide change. On a switch between
+    // inline, lightbox and fullscreen (keepMoment) the whole page pauses, so no hidden
+    // playback goes on, and a paused video stays paused at its moment.
+    function stopVideosIn(scope, keepMoment) {
         $(scope).find('video.jzsa-video-player').each(function() {
             if (!neverPlayed(this)) {
-                stopVideo(this);
+                stopVideo(this, keepMoment);
             }
         });
     }
@@ -917,7 +918,7 @@
         var showHintsFn = showHints;
         rememberPlayingViewerVideo(element);
         noteAlbumViewerSwitch(element, !isFullscreen(element) || isLightboxPresentationActive(element));
-        stopVideosIn(document);
+        stopVideosIn(document, true);
         // When already in the lightbox, isFullscreen() treats lightbox-active as
         // fullscreen, which would wrongly prevent entering native fullscreen from
         // within the lightbox. Use the native API directly for the check instead.
@@ -1211,7 +1212,7 @@
             closeLightbox(_jzsaLightboxActiveEl);
         }
         noteAlbumViewerSwitch(element, true);
-        stopVideosIn(document);
+        stopVideosIn(document, true);
 
         var $el = $(element);
         var backdrop = getLightboxBackdrop();
@@ -1433,7 +1434,7 @@
         }
         rememberPlayingViewerVideo(element);
         noteAlbumViewerSwitch(element, false);
-        stopVideosIn(document);
+        stopVideosIn(document, true);
 
         var $el = $(element);
         var backdrop = _jzsaLightboxBackdrop;
@@ -2251,6 +2252,8 @@
             frame.addEventListener('load', function() {
                 // Moving a frame within the page empties it. The next play() starts over.
                 if (real && real.ownerDocument !== frame.contentDocument) {
+                    // A video paused part way goes on from its moment, as after _jzsaReleaseFrame.
+                    startAt = pausedAt;
                     real = null;
                     if (prefetchedVideo === videoEl) {
                         prefetchedVideo = null; // Its download ended with the move.
@@ -2307,8 +2310,9 @@
                     }
                 });
             });
-            ['pause', 'seeked'].forEach(function(type) {
+            ['pause', 'seeked', 'play'].forEach(function(type) {
                 video.addEventListener(type, function() {
+                    pausedAt = video === real && video.paused && !video.ended && video.currentTime > 0.05 ? video.currentTime : 0;
                     if (video === real && video.paused) {
                         showStill();
                     }
@@ -2332,6 +2336,7 @@
         // another video. A video paused part way shows a still of its picture instead, and its
         // frame only while it plays. One back at the start shows its poster (CSS).
         var still = null;
+        var pausedAt = 0; // The moment of a video paused part way, for a frame that the page moved.
         function showStill() {
             if (!real || !frame || real.ended || real.currentTime < 0.05) {
                 hideStill();
@@ -6758,7 +6763,7 @@
             // Ensure video playback is stopped consistently on fullscreen exit.
             rememberPlayingViewerVideo(containerElement);
             noteAlbumViewerSwitch(containerElement, false);
-            stopVideosIn(document);
+            stopVideosIn(document, true);
 
             // In carousel mode, restore the original multi-slide layout
             // but keep the same logical photo index the user was viewing in
