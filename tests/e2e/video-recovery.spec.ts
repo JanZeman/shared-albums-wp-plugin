@@ -548,6 +548,69 @@ test.describe('Video recovery', () => {
         expect(await page.evaluate(() => (window as any).jzsaE2ePauses)).toBe(0);
     });
 
+    test('leaving a slide or switching the viewer stops only the videos that played or are starting, and those still stop and rewind @cross-browser', async ({ page }) => {
+        test.setTimeout(60_000);
+        await ready(page);
+        const videos = await page.evaluate(() => {
+            const w = window as any;
+            w.jzsaE2eNeedless = 0;
+            w.jzsaE2eStopped = 0;
+            const pause = HTMLMediaElement.prototype.pause;
+            HTMLMediaElement.prototype.pause = function (this: HTMLVideoElement & { _jzsaPlyr?: unknown }) {
+                if (this.classList.contains('jzsa-video-player') && !this._jzsaPlyr) w.jzsaE2eNeedless++;
+                return pause.call(this);
+            };
+            w.jQuery(document).on('jzsa:video-stopped', () => { w.jzsaE2eStopped++; });
+            return document.querySelectorAll('video.jzsa-video-player').length;
+        });
+        expect(videos).toBeGreaterThan(2);
+        const counts = () => page.evaluate(() => ({ needless: (window as any).jzsaE2eNeedless, stopped: (window as any).jzsaE2eStopped }));
+        const reset = () => page.evaluate(() => { (window as any).jzsaE2eNeedless = 0; (window as any).jzsaE2eStopped = 0; });
+
+        // A slide change with nothing played touches no video.
+        await page.locator(ALBUM).hover();
+        await page.locator(`${ALBUM} > .swiper-button-next`).click();
+        await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+        expect(await counts()).toEqual({ needless: 0, stopped: 0 });
+
+        // A playing video still stops and rewinds when the visitor leaves it.
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(1);
+        const played = page.locator(`${ALBUM} video.jzsa-video-player`).first();
+        await reset();
+        await page.locator(`${ALBUM} > .swiper-button-next`).click();
+        await expect.poll(() => played.evaluate((video: HTMLVideoElement) => video.paused && video.currentTime === 0)).toBe(true);
+        const left = await counts();
+        expect(left.needless).toBe(0);
+        expect(left.stopped).toBeGreaterThan(0);
+        // The stop's own event and the pause's, for each video with a player (the one that
+        // played, the next one loaded ahead), never one for each video of the page.
+        const built = await page.evaluate(() => [...document.querySelectorAll('video.jzsa-video-player')].filter((video: any) => video._jzsaPlyr).length);
+        expect(built).toBeLessThan(videos);
+        expect(left.stopped).toBeLessThanOrEqual(2 * built);
+        await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+
+        // A start still under way ends when the visitor leaves it.
+        google.held.add('jzsa-e2e-video-one');
+        await page.locator(BIG).click({ force: true });
+        await page.locator(`${ALBUM} > .swiper-button-next`).click(); // Started or still starting (a browser may have it all).
+        await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+        await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-loading/);
+        google.held.clear();
+        google.release();
+        await page.waitForTimeout(1000);
+        expect(await played.evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+        expect((await counts()).needless).toBe(0);
+
+        // Into fullscreen and back: the viewer switch touches no video that never played.
+        await reset();
+        await page.locator(`${ALBUM} .swiper-button-fullscreen`).click();
+        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+        await page.evaluate(() => document.exitFullscreen()); // As Esc does.
+        await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+        expect((await counts()).needless).toBe(0);
+    });
+
     test('the big button takes the video controls color in every style: triangle, duration and the arc that waits @cross-browser', async ({ page }) => {
         // The fixture sets video-controls-color #00b2ff; nothing on the button may stay white.
         const blue = /0, 178, 255|0\.698039/; // rgb(0, 178, 255), or as color-mix gives it back
@@ -842,6 +905,75 @@ test.describe('Video recovery', () => {
 
         await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
         await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-error/);
+    });
+
+    test('a video that gave up and that the visitor left and came back to starts from its beginning, as every left video does @cross-browser', async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.route('**/admin-ajax.php', (route) => {
+            if (!(route.request().postData() || '').includes('jzsa_refresh_urls')) return route.fallback();
+            return route.fulfill({ status: 500, body: '' });
+        });
+        await ready(page);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(3);
+        for (const rendition of ['m22', 'm37', 'm18', 'dv']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
+        await breakConnection(page);
+        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 60_000 });
+
+        // Away and back: leaving rewinds a video, the one that gave up too.
+        google.missing.clear();
+        await page.locator(`${ALBUM} > .swiper-button-next`).click();
+        await page.locator(`${ALBUM} > .swiper-button-prev`).click();
+        await page.locator(BIG).click({ force: true });
+        await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+        expect(await timeOf(page)).toBeLessThan(1.5);
+    });
+
+    test('a refresh of the album URLs that never answers does not hold the recovery: it goes on and ends within its limits @cross-browser', async ({ page }) => {
+        test.setTimeout(120_000);
+        const heal: string[] = [];
+        page.on('console', (message) => { if (message.text().includes('[JZSA_HEAL_TRACE]')) heal.push(message.text()); });
+        await page.route('**/admin-ajax.php', (route) => {
+            if (!(route.request().postData() || '').includes('jzsa_refresh_urls')) return route.fallback();
+            // Never answered.
+        });
+        await ready(page);
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(2);
+        for (const rendition of ['m22', 'm37', 'm18', 'dv']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
+        await breakConnection(page);
+        await expect.poll(() => heal.some((line) => line.includes('heal-refresh-failed')), { timeout: 20_000 }).toBe(true);
+        // The attempts go on to their end: an error the visitor can retry, at its moment.
+        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 60_000 });
+        expect(heal.some((line) => line.includes('playback-failed'))).toBe(true);
+    });
+
+    test('a visitor who pauses while fresh album URLs are on their way is not restarted by their late answer @cross-browser', async ({ page }) => {
+        test.setTimeout(60_000);
+        let answer: () => void = () => {};
+        let asked = 0;
+        await ready(page);
+        const photos = JSON.parse((await page.locator(ALBUM).getAttribute('data-all-photos'))!);
+        photos[0].video = photos[0].video.replace('jzsa-e2e-video-one', 'jzsa-e2e-video-one-fresh');
+        await page.route('**/admin-ajax.php', async (route) => {
+            if (!(route.request().postData() || '').includes('jzsa_refresh_urls')) return route.fallback();
+            asked++;
+            await new Promise<void>((done) => { answer = done; setTimeout(done, 5_000); }); // Late, within the time limit.
+            await route.fulfill({ json: { success: true, data: { photos } } }).catch(() => {});
+        });
+        await play(page);
+        await expect.poll(() => timeOf(page), { timeout: 10_000 }).toBeGreaterThan(2);
+        for (const rendition of ['m22', 'm37', 'm18', 'dv']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
+        await breakConnection(page);
+        await expect.poll(() => asked, { timeout: 15_000 }).toBe(1);
+        // The visitor pauses with the bar while the answer is still on its way.
+        await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.pause());
+        const src = await page.locator(PLAYER).getAttribute('src');
+        answer();
+        await page.waitForTimeout(2_000);
+        expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+        expect(await page.locator(PLAYER).getAttribute('src')).toBe(src);
+        await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-loading/);
     });
 
     test('fresh album URLs leave a video that has loaded alone', async ({ page }) => {

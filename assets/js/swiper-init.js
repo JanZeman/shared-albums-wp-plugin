@@ -894,17 +894,24 @@
     // lightbox and fullscreen, so no hidden playback goes on; an album on a slide change.
     function stopVideosIn(scope) {
         $(scope).find('video.jzsa-video-player').each(function() {
-            stopVideo(this);
+            if (!neverPlayed(this)) {
+                stopVideo(this);
+            }
         });
+    }
+
+    // A video without its player has never played: there is nothing to stop. Its pause()
+    // would cost Safari on iOS about 11 ms each (about 1 s on a page of 100 videos).
+    // Every start, a pending one too, builds the player first (ensureVideoPlayer).
+    function neverPlayed(videoEl) {
+        return videoEl.paused && !videoEl._jzsaPlyr;
     }
 
     // Only one video plays on the page. Every other one pauses where it is, as if the
     // visitor had paused it, and a start or a recovery still under way ends.
     function stopOtherVideos(current) {
         $('video.jzsa-video-player').not(current).each(function() {
-            // A video without its player has never played: nothing to stop. Its pause()
-            // would cost Safari on iOS about 11 ms each (about 1 s on a page of 100 videos).
-            if (this.paused && !this._jzsaPlyr) {
+            if (neverPlayed(this)) {
                 return;
             }
             try { this.pause(); } catch (e) { /* ignore */ }
@@ -2930,6 +2937,8 @@
             request = _refreshPromises[albumUrl] = $.ajax({
                 url: jzsaAjax.ajaxUrl,
                 type: 'POST',
+                // A recovery waits for it: a server that does not answer in 10 s counts as a failure.
+                timeout: 10000,
                 data: {
                     action: 'jzsa_refresh_urls',
                     nonce: jzsaAjax.refreshNonce,
@@ -3659,7 +3668,6 @@
 
             var playbackState = VIDEO_STATE_IDLE;
             var session = null;
-            var resumeAt = 0; // Where a video that gave up goes on when the visitor tries again.
             // Play button starts in default triangle state - allow duration badge to show.
             $wrapper.addClass('jzsa-show-duration');
             var plyrRef = this._jzsaPlyr;
@@ -3708,12 +3716,11 @@
                     recovering: false,
                     retries: 0,
                     refreshed: false,
-                    position: resumeAt || videoEl.currentTime || 0,
+                    position: videoEl.currentTime || 0,
                     deadline: null,
                     retry: null,
                     look: null
                 };
-                resumeAt = 0;
                 armDeadline();
                 watchWait(session);
                 return session;
@@ -3854,11 +3861,15 @@
 
             function failPlayback(reason, extra) {
                 var s = session;
-                resumeAt = s && hasPlayed(s) ? s.position : 0;
                 endSession();
                 trace('playback-failed', $.extend({ reason: reason }, extra || {}));
                 // Nothing plays under the error, not even a start that is still under way.
                 pauseVideo.call(videoEl);
+                // The video keeps its moment for a try again, as a paused one does, and so
+                // loses it like any other when the visitor leaves it (stopVideo).
+                try {
+                    videoEl.currentTime = s && hasPlayed(s) ? s.position : 0;
+                } catch (e) { /* ignore */ }
                 $playLarge.addClass('jzsa-plyr-error');
                 addRetryIcon();
                 showNote(jzsaI18n('videoTapToTryAgain') || 'Tap to try again', 0, 'retry');

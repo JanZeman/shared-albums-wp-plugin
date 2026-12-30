@@ -25,7 +25,7 @@ describe('refreshAlbumUrls', () => {
         const requests = [];
         const applied = [];
         const { refreshAlbumUrls } = loadHelpers(['refreshAlbumUrls'], {
-            $: { ajax: () => { const request = promise(); requests.push(request); return request; } },
+            $: { ajax: (options) => { const request = promise(); request.options = options; requests.push(request); return request; } },
             _refreshPromises: {},
             jzsaAjax: { ajaxUrl: '/', refreshNonce: 'nonce' },
             applyBrowserPlayableVideos: (photos) => photos,
@@ -58,5 +58,13 @@ describe('refreshAlbumUrls', () => {
         refreshAlbumUrls(album('A'), 'video 1');
 
         expect(requests.length).toBe(2);
+    });
+
+    test('a request that gets no answer ends within a bounded time, so a recovery waiting for it goes on', () => {
+        const { refreshAlbumUrls, requests, album } = setup();
+        refreshAlbumUrls(album('A'), 'video 1');
+
+        expect(requests[0].options.timeout).toBeGreaterThan(0);
+        expect(requests[0].options.timeout).toBeLessThanOrEqual(15000);
     });
 });
