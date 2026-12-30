@@ -1491,6 +1491,64 @@ test.describe('Google video renditions - playback', () => {
 
             }
 
+            // The viewer's other videos, by media index: none of them may take the paused moment.
+            const otherViewerVideos = (page: Page) => page.locator('.jzsa-gallery-slideshow video.jzsa-video-player').evaluateAll((videos: HTMLVideoElement[]) =>
+                videos.filter((video) => !/video-one/.test(video.getAttribute('src') || '')).map((video) => [video.currentTime > 0.05, video.closest('.jzsa-video-wrapper')!.classList.contains('jzsa-video-paused'), video.paused]));
+
+            test('a paused tile moment goes to its own video only, when the visitor moves on in the viewer at once @cross-browser', async ({ page }) => {
+                await galleryAs(page);
+                const moment = await pauseTileAt(page);
+                await page.locator(TILE).first().hover();
+                await page.locator(TILE).first().locator('.jzsa-gallery-thumb-fs-btn').click();
+                // On to the album's second video before the handoff step.
+                await page.locator('.jzsa-gallery-slideshow').evaluate((el: any) => el.swiper.slideTo(3, 0));
+                await page.waitForTimeout(1200);
+                await expect(page.locator(VIEWER_PLAYER)).toHaveAttribute('src', /video-two/);
+                expect((await otherViewerVideos(page)).every(([moved, barred, paused]) => !moved && !barred && paused)).toBe(true);
+                expect(await sounding(page)).toBe(0);
+                expect(Math.abs((await tileTime(page)) - moment)).toBeLessThan(0.05);
+            });
+
+            test('a paused tile stays where it was when the viewer closes at once @cross-browser', async ({ page }) => {
+                await galleryAs(page);
+                const moment = await pauseTileAt(page);
+                await page.locator(TILE).first().hover();
+                await page.locator(TILE).first().locator('.jzsa-gallery-thumb-fs-btn').click();
+                await page.keyboard.press('Escape');
+                await expect(page.locator('.jzsa-lightbox-backdrop.jzsa-lightbox-visible')).toHaveCount(0);
+                await page.waitForTimeout(1200);
+                await expect(page.locator(TILE_PLAYER)).toHaveJSProperty('paused', true);
+                expect(Math.abs((await tileTime(page)) - moment)).toBeLessThan(0.05);
+                await expect(page.locator(TILE_WRAPPER)).toHaveClass(/jzsa-video-paused/);
+                expect(await sounding(page)).toBe(0);
+                // Open again on the second video: it starts at its beginning.
+                await page.locator(TILE).nth(1).hover();
+                await page.locator(TILE).nth(1).locator('.jzsa-gallery-thumb-fs-btn').click();
+                await page.waitForTimeout(1200);
+                await expect(page.locator(VIEWER_PLAYER)).toHaveAttribute('src', /video-two/);
+                expect(await viewerTime(page)).toBe(0);
+                await expect(page.locator(VIEWER_WRAPPER)).not.toHaveClass(/jzsa-video-paused/);
+            });
+
+            test('a moment paused in the viewer goes back to its own tile only, also when the visitor at once opens another tile @cross-browser', async ({ page }) => {
+                await galleryAs(page);
+                await openViewer(page);
+                await page.locator(`${VIEWER_WRAPPER} .plyr__control--overlaid`).click();
+                await expect.poll(() => viewerTime(page), { timeout: 10_000 }).toBeGreaterThan(2);
+                await page.locator(`${VIEWER_WRAPPER} .plyr__controls [data-plyr="play"]`).click();
+                await expect(page.locator(VIEWER_PLAYER)).toHaveJSProperty('paused', true);
+                const moment = await viewerTime(page);
+                await page.keyboard.press('Escape');
+                // Before the tile's handoff step: the second video's tile, started at once.
+                await page.locator(TILE).nth(1).locator('.plyr__control--overlaid').click();
+                await page.waitForTimeout(1200);
+                const tiles = page.locator(`${TILE} video.jzsa-video-player`);
+                expect(Math.abs((await tiles.nth(0).evaluate((video: HTMLVideoElement) => video.currentTime)) - moment)).toBeLessThan(0.05);
+                await expect(tiles.nth(0)).toHaveJSProperty('paused', true);
+                await expect.poll(() => tiles.nth(1).evaluate((video: HTMLVideoElement) => !video.paused), { timeout: 10_000 }).toBe(true);
+                expect(await sounding(page)).toBe(1);
+            });
+
             test('with viewer-video-autoplay a tile paused part way stays paused in the viewer and after it @cross-browser', async ({ page }) => {
                 await galleryAs(page, { autoplay: true });
                 const moment = await pauseTileAt(page);

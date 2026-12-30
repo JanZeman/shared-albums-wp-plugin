@@ -12884,8 +12884,13 @@
                 // Opening resets the slides (each slide change pauses every video),
                 // so the real start or the paused moment comes a moment later.
                 setTimeout(function() {
+                    // Only for the opened video, still in the open viewer: the visitor may have moved on or closed it.
+                    var viewerVideo = $slideshow.find('.swiper-slide-active video.jzsa-video-player')[0];
+                    if (!viewerVideo || viewerVideo.getAttribute('data-jzsa-media-index') !== String(safeIndex) || !isFullscreen($slideshow[0])) {
+                        return;
+                    }
                     if (pausedFrom !== null) {
-                        showPausedAt($slideshow.find('.swiper-slide-active video.jzsa-video-player')[0], pausedFrom);
+                        showPausedAt(viewerVideo, pausedFrom);
                     } else {
                         startActiveSlideVideo($slideshow, 0, continueFrom);
                     }
