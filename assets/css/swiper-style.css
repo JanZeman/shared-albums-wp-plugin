@@ -1445,6 +1445,26 @@ html.jzsa-lightbox-open body {
     user-select: none;
 }
 
+/* A viewer of a large album has hundreds of full-screen slides. iOS Safari closes the
+   page (or itself) on the first swipe when they all stay drawn: Swiper's iOS rule gives
+   every slide its own 3D layer (.swiper-ios .swiper-slide translate3d), and each video
+   slide keeps a full-screen video layer. No slide keeps the 3D layer (the wrapper that a
+   swipe moves has its own), and in the lightbox and fullscreen only the slide on screen
+   and its two neighbours, the ones a swipe shows, are drawn. */
+.jzsa-album.swiper-ios .swiper-slide {
+    transform: none;
+}
+
+.jzsa-album.jzsa-pseudo-fullscreen .swiper-slide:not(.swiper-slide-active):not(.swiper-slide-prev):not(.swiper-slide-next),
+.jzsa-album.jzsa-lightbox-active .swiper-slide:not(.swiper-slide-active):not(.swiper-slide-prev):not(.swiper-slide-next),
+.jzsa-album:fullscreen .swiper-slide:not(.swiper-slide-active):not(.swiper-slide-prev):not(.swiper-slide-next) {
+    visibility: hidden;
+}
+
+.jzsa-album:-webkit-full-screen .swiper-slide:not(.swiper-slide-active):not(.swiper-slide-prev):not(.swiper-slide-next) {
+    visibility: hidden;
+}
+
 .jzsa-album:fullscreen .swiper-slide,
 .jzsa-album:-webkit-full-screen .swiper-slide,
 .jzsa-album.jzsa-pseudo-fullscreen .swiper-slide {

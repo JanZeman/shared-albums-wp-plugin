@@ -194,6 +194,7 @@ Contact: support@janzeman.com
 * Fixed: After clicking through photos in the lightbox or fullscreen, the slideshow countdown ring no longer stays on screen while the slideshow is running.
 * Fixed: On right-to-left sites the previous and next arrows no longer lie on top of each other.
 * Fixed: Galleries can continue loading photos and refreshing expired media URLs after cache eviction.
+* Fixed: On iPhone and iPad, the lightbox or fullscreen of a large album no longer closes the page (or Safari) at the first swipe.
 * Changed: Album chunk and refresh requests support signed, album-specific access tokens as an alternative to valid action-specific nonces, so cached pages can recover after album cache eviction. Legacy nonce-based requests remain supported.
 
 = 3.0.32 =
