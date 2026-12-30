@@ -4439,22 +4439,20 @@
     }
 
     // ========================================================================
-    // Video duration prefetch
+    // Video duration
     // ========================================================================
 
     /**
-     * Lightweight metadata-only prefetch: probes each video to discover its
-     * duration (a few KB per video) and displays a duration badge on the
-     * video wrapper. No full video data is downloaded. Durations are cached
-     * so they persist across DOM rebuilds (e.g. fullscreen toggle).
+     * Album data carries each video's length, except on classic iCloud links, where
+     * Apple sends none. Only there a detached video element reads it from the video's
+     * metadata, one video at a time. Every video gets one try per page visit.
      */
     var durationCache = {};      // src -> formatted duration text
-    var durationQueue = [];      // pending src values
-    var durationQueued = {};     // src -> true when queued
-    var durationInFlight = {};   // src -> true when probe is running
-    var durationPrefetchActive = 0;
-    var durationPrefetchScheduled = false;
-    var DURATION_PREFETCH_WORKERS = 3;
+    var durationQueue = [];      // sources still to probe
+    var durationTried = {};      // src -> true once queued, whatever the outcome
+    var durationProbing = false;
+    var DURATION_PROBE_TIMEOUT_MS = 20000;
+    var CLASSIC_ICLOUD_ALBUM_PATTERN = /^https?:\/\/(www\.)?icloud\.com\/sharedalbum\//i;
 
     function getVideoSrc(videoEl) {
         return videoEl.currentSrc || videoEl.src || videoEl.getAttribute('src') || '';
@@ -4483,7 +4481,7 @@
     }
 
     // Duration label of a gallery video thumbnail that does not play inline (gallery-video-inline="false").
-    // iCloud sends the length; otherwise it is filled in by the duration prefetch.
+    // Empty when the album data has no length; the duration probe fills it on classic iCloud albums.
     function buildVideoTileDurationHtml(photo) {
         var seconds = photo && parseFloat(photo.duration);
         var text = seconds > 0 ? formatDurationText(seconds) : '';
@@ -4509,73 +4507,64 @@
         });
     }
 
-    function queueDurationPrefetch(src) {
-        // Google refuses its renditions to a request from the page itself.
-        if (!src || isGoogleRendition(src) || durationCache[src] || durationInFlight[src] || durationQueued[src]) {
+    /** Probe the video behind el later, if it is on a classic iCloud album. */
+    function queueDurationProbe(el, src) {
+        if (!src || durationCache[src] || durationTried[src]) {
             return;
         }
-        durationQueued[src] = true;
+        var album = el.closest('[data-album-url]');
+        if (!album || !CLASSIC_ICLOUD_ALBUM_PATTERN.test(album.getAttribute('data-album-url'))) {
+            return;
+        }
+        durationTried[src] = true;
         durationQueue.push(src);
     }
 
-    function processDurationPrefetchQueue() {
-        while (durationPrefetchActive < DURATION_PREFETCH_WORKERS && durationQueue.length) {
-            var src = durationQueue.shift();
-            delete durationQueued[src];
-            if (!src || durationCache[src] || durationInFlight[src]) {
-                continue;
-            }
-
-            durationPrefetchActive++;
-            durationInFlight[src] = true;
-
-            (function(videoSrc) {
-                var probe = document.createElement('video');
-                probe.preload = 'metadata';
-                var done = false;
-
-                function cleanup() {
-                    if (done) {
-                        return;
-                    }
-                    done = true;
-                    probe.onloadedmetadata = null;
-                    probe.onerror = null;
-                    probe.src = '';
-                    probe = null;
-                    delete durationInFlight[videoSrc];
-                    durationPrefetchActive = Math.max(0, durationPrefetchActive - 1);
-                    if (durationCache[videoSrc]) {
-                        applyDurationLabels();
-                    }
-                    processDurationPrefetchQueue();
-                }
-
-                probe.onloadedmetadata = function() {
-                    if (isFinite(probe.duration) && probe.duration > 0) {
-                        durationCache[videoSrc] = formatDurationText(probe.duration);
-                    }
-                    cleanup();
-                };
-                probe.onerror = function() {
-                    cleanup();
-                };
-                probe.src = videoSrc;
-            })(src);
+    function probeNextDuration() {
+        if (durationProbing || !durationQueue.length) {
+            return;
         }
+        durationProbing = true;
+
+        var src = durationQueue.shift();
+        var probe = document.createElement('video');
+
+        function finish() {
+            clearTimeout(timer);
+            probe.onloadedmetadata = null;
+            probe.onerror = null;
+            // Removing the source and loading again is what ends the download.
+            probe.removeAttribute('src');
+            probe.load();
+            durationProbing = false;
+            probeNextDuration();
+        }
+
+        var timer = setTimeout(finish, DURATION_PROBE_TIMEOUT_MS);
+        probe.onloadedmetadata = function() {
+            if (isFinite(probe.duration) && probe.duration > 0) {
+                durationCache[src] = formatDurationText(probe.duration);
+                applyDurationLabels();
+            }
+            finish();
+        };
+        probe.onerror = finish;
+        probe.preload = 'metadata';
+        probe.src = src;
     }
 
+    /** Show the known lengths in scope, and look up the missing ones of classic iCloud albums. */
     function scheduleDurationPrefetch($scope) {
         applyDurationLabels($scope);
 
         var $videos = $scope ? $scope.find('video.jzsa-video-player') : $('video.jzsa-video-player');
         $videos.each(function() {
-            queueDurationPrefetch(getVideoSrc(this));
+            queueDurationProbe(this, getVideoSrc(this));
         });
         var $labels = $scope ? $scope.find('.jzsa-gallery-video-duration') : $('.jzsa-gallery-video-duration');
         $labels.each(function() {
             if (!this.textContent) {
-                queueDurationPrefetch(this.getAttribute('data-video-src'));
+                queueDurationProbe(this, this.getAttribute('data-video-src'));
             }
         });
 
@@ -4583,16 +4572,8 @@
             return;
         }
 
-        if (durationPrefetchScheduled) {
-            return;
-        }
-        durationPrefetchScheduled = true;
-
         var schedule = window.requestIdleCallback || function(cb) { setTimeout(cb, 500); };
-        schedule(function() {
-            durationPrefetchScheduled = false;
-            processDurationPrefetchQueue();
-        });
+        schedule(probeNextDuration);
     }
 
     // Helper: Format a timestamp (ms since epoch) as a short locale date string.

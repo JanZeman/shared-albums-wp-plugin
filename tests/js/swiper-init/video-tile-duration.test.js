@@ -9,7 +9,7 @@ describe('video tile duration label', () => {
         expect(buildVideoTileDurationHtml({ duration: 31.9, video: 'v.mp4' })).toContain('>0:31</span>');
     });
 
-    test('stays empty for the prefetch to fill when the length is unknown', () => {
+    test('stays empty when the album data has no length', () => {
         const html = buildVideoTileDurationHtml({ video: 'https://x/v=dv' });
         expect(html).toContain('data-video-src="https://x/v=dv"');
         expect(html).toContain('"></span>');
