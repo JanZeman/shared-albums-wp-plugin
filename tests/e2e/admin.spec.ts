@@ -74,15 +74,6 @@ test.describe('Admin - Guide page', () => {
 
         await page.goto(GUIDE_URL);
 
-        // The flag PHP uses to switch the preload off. Checked directly because it pins the
-        // mechanism, while the request count below pins the effect. Soft, so that a failure
-        // here still lets the behavioral assertion run and report its own number.
-        // Note: wp_localize_script casts booleans to strings, so this is "1" or "".
-        const preloadFlag = await page.evaluate(
-            () => (window as unknown as { jzsaAjax?: { preloadFullImages?: unknown } }).jzsaAjax?.preloadFullImages
-        );
-        expect.soft(preloadFlag, 'jzsaAjax.preloadFullImages must be falsy in the admin').toBeFalsy();
-
         // Samples load in a background queue independent of scrolling, so the measurement is
         // only meaningful once that queue has drained.
         await page.waitForFunction(

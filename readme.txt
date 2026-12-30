@@ -185,12 +185,13 @@ Contact: support@janzeman.com
 * Changed: A click on a playing or paused video in a slider, lightbox or fullscreen does nothing: it no longer pauses the video, moves to another photo or closes the viewer. The video's control bar plays and pauses it.
 * Changed: Text at the bottom of a video, such as the counter, is hidden while the video's control bar shows, instead of moving up over the picture.
 * Changed: A Google video that Google offers only as its original file plays only with video-quality="original"; otherwise it shows "Tap to try again".
-* Fixed: Google Photos videos start on the first click: they play from Google's web versions instead of the original file, which can be hundreds of MB, and the next video starts loading while one plays. Downloads still give the original.
+* Fixed: Google Photos videos start on the first click: they play from Google's web versions instead of the original file, which can be hundreds of MB, and the next video starts loading once the playing one has loaded in full. Downloads still give the original.
 * Fixed: When a video cannot be loaded, the plugin more reliably tries another version or a new address and continues where the video stopped. A video left behind while it was still loading no longer starts later. On small screens a video no longer stops by itself right after the lightbox closes.
 * Fixed: A large video no longer starts its download over every few seconds while it is still loading.
 * Fixed: Large galleries scroll more smoothly.
 * Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
 * Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.
+* Changed: Full-size photos load only in the lightbox and fullscreen: the current photo first, then the next, the previous and the one after next. Photos left behind stop loading. Albums on the page no longer download full-size photos ahead, so videos start sooner.
 * Fixed: After clicking through photos in the lightbox or fullscreen, the slideshow countdown ring no longer stays on screen while the slideshow is running.
 * Fixed: On right-to-left sites the previous and next arrows no longer lie on top of each other.
 * Fixed: Galleries can continue loading photos and refreshing expired media URLs after cache eviction.

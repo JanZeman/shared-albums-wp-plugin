@@ -541,18 +541,6 @@
 		return jzsaI18n(long ? 'openAlbumGooglePhotos' : 'openInGooglePhotos');
 	}
 
-	// Whether to speculatively warm the browser cache with full-resolution images before any
-	// viewer is opened. PHP turns this off in the admin, where no viewer is ever opened.
-	// wp_localize_script casts booleans to strings ("1" and ""), hence the truthiness check
-	// rather than a strict comparison. A missing key means a payload from before this flag
-	// existed, so fall back to preloading and keep the historical behavior.
-	function jzsaShouldPreloadFullImages() {
-		if (typeof jzsaAjax === 'undefined' || typeof jzsaAjax.preloadFullImages === 'undefined') {
-			return true;
-		}
-		return !!jzsaAjax.preloadFullImages;
-	}
-
 	function jzsaEscapeAttr(value) {
 		return String(value)
 			.replace(/&/g, '&amp;')
@@ -2163,15 +2151,22 @@
     // (Firefox) do for a paused video. A video paused part way that is on the screen keeps
     // its frame too, so it goes on at once, up to WATCHED_FRAMES_MAX frames, until it is
     // scrolled away, or until the playing video runs out of data while it still downloads.
-    // A video that only loaded ahead (prefetchNextVideo) has a frame of its own that is not
-    // counted here. Checked on play() and again once the video has started ('play'), when
-    // the player has stopped the others.
+    // The one video that loads ahead (prefetchNextVideo) counts too: it only starts while
+    // fewer frames are open, and gives way to any video that plays. Checked on play() and
+    // again once the video has started ('play'), when the player has stopped the others.
     var WATCHED_FRAMES_KEPT = 2;
     var WATCHED_FRAMES_MAX = 6;
     var watchedFrames = [];
     var framesOnScreen = null;
 
     function keepWatchedFrame(videoEl) {
+        // The video loaded ahead plays: it is watched now. Another one than the one that
+        // played last: the video loaded ahead is no longer needed.
+        if (prefetchedVideo === videoEl) {
+            prefetchedVideo = null;
+        } else if (watchedFrames[0] !== videoEl) {
+            cancelVideoPrefetch();
+        }
         var index = watchedFrames.indexOf(videoEl);
         if (index >= 0) {
             watchedFrames.splice(index, 1);
@@ -2226,11 +2221,14 @@
             box.top < window.innerHeight && box.left < window.innerWidth;
     }
 
-    function isStillLoading(video) {
+    // All of it, in one piece: a copy that started ahead (or a seek) leaves gaps.
+    function isLoadedInFull(video) {
         var buffered = video.buffered;
-        // All of it, in one piece: a copy that started ahead (or a seek) leaves gaps.
-        var loadedInFull = buffered.length === 1 && buffered.start(0) <= 0.5 && buffered.end(0) >= video.duration - 0.5;
-        return video.networkState === video.NETWORK_LOADING && !loadedInFull;
+        return buffered.length === 1 && buffered.start(0) <= 0.5 && buffered.end(0) >= video.duration - 0.5;
+    }
+
+    function isStillLoading(video) {
+        return video.networkState === video.NETWORK_LOADING && !isLoadedInFull(video);
     }
 
     function playInOwnFrame(videoEl) {
@@ -2253,6 +2251,9 @@
                 // Moving a frame within the page empties it. The next play() starts over.
                 if (real && real.ownerDocument !== frame.contentDocument) {
                     real = null;
+                    if (prefetchedVideo === videoEl) {
+                        prefetchedVideo = null; // Its download ended with the move.
+                    }
                     videoEl.dispatchEvent(new Event('pause'));
                     videoEl.dispatchEvent(new Event('emptied'));
                 }
@@ -2505,13 +2506,30 @@
         return !!connection && (!!connection.saveData || /2g$/.test(connection.effectiveType || ''));
     }
 
+    // The one video on the page that loads ahead (prefetchNextVideo), until it plays.
+    var prefetchedVideo = null;
+
+    /** Close the frame of the video loaded ahead, if any: its download ends with it. */
+    function cancelVideoPrefetch() {
+        var video = prefetchedVideo;
+        prefetchedVideo = null;
+        if (video && video._jzsaCloseFrame) {
+            video._jzsaCloseFrame();
+        }
+    }
+
     /**
-     * Load the start of the next video in the same slider while one plays, so it
-     * starts at once when the visitor moves on. Only Google renditions (the
-     * original would load in full) and only videos that have not loaded yet.
+     * Load the start of the next video in the same slider once the playing one has loaded
+     * in full, so it starts at once when the visitor moves on and never takes the line from
+     * the one that plays. One video on the page at a time, each at most once (a failed or
+     * cancelled one is not tried again), only Google renditions (the original would load in
+     * full) and only while the page keeps fewer frames than it may.
      */
     function prefetchNextVideo(videoEl) {
-        if (shouldSaveData() || slowVideoLine) {
+        var real = videoEl._jzsaRealVideo ? videoEl._jzsaRealVideo() : null;
+        if (shouldSaveData() || slowVideoLine || prefetchedVideo || watchedFrames[0] !== videoEl ||
+            watchedFrames.length >= WATCHED_FRAMES_MAX || !real || real.paused || !isLoadedInFull(real) ||
+            Array.prototype.some.call(real.ownerDocument.querySelectorAll('video'), isStillLoading)) {
             return;
         }
         var slide = videoEl.closest ? videoEl.closest('.swiper-slide') : null;
@@ -2529,6 +2547,7 @@
             if (parsed && parsed.rendition !== 'dv' && video._jzsaRealVideo &&
                 !video._jzsaPrefetched && video.readyState === 0 && video.networkState !== 2) {
                 video._jzsaPrefetched = true;
+                prefetchedVideo = video;
                 video.preload = 'metadata';
                 video.load();
             }
@@ -3913,7 +3932,7 @@
                 $albumContainer.addClass('jzsa-video-playing');
                 if (first) {
                     trace('playback-confirmed');
-                    prefetchNextVideo(videoEl);
+                    prefetchNextVideo(videoEl); // Already loaded in full (short, or in the cache).
                 }
             }
 
@@ -4318,15 +4337,21 @@
                     recover('error');
                     return;
                 }
-                // The start of a video loaded ahead (prefetchNextVideo) that this rendition
-                // does not have: the next one, ready for the visitor's play.
-                var failedSrc = videoEl.getAttribute('src') || '';
-                var nextSrc = videoEl._jzsaPrefetched ? nextVideoPlaybackUrl(failedSrc, videoEl._jzsaVideoQuality) : '';
-                if (nextSrc) {
-                    trace('rendition-fallback-prefetch', { from: shortMediaUrl(failedSrc), to: shortMediaUrl(nextSrc) });
-                    videoEl.setAttribute('src', nextSrc);
-                    videoEl.load();
+                // Loading ahead (prefetchNextVideo) is optional: a failure only closes its frame,
+                // and the visitor's play starts the video like any other.
+                if (videoEl === prefetchedVideo) {
+                    trace('prefetch-failed');
+                    cancelVideoPrefetch();
                 }
+            });
+            // The playing video (and its 1080p copy) has loaded in full: the line is free for
+            // the next one. Checked as data comes and as it plays (the copy sends no events here).
+            ['progress', 'timeupdate'].forEach(function(type) {
+                videoEl.addEventListener(type, function() {
+                    if (session && session.started) {
+                        prefetchNextVideo(videoEl);
+                    }
+                });
             });
         });
     }
@@ -4343,6 +4368,7 @@
     }
 
     function destroyVideoPlayer(videoEl) {
+        if (prefetchedVideo === videoEl) { prefetchedVideo = null; }
         if (videoEl._jzsaDisposePlayback) { videoEl._jzsaDisposePlayback(); }
         if (videoEl._jzsaDisposeUpgrade) { videoEl._jzsaDisposeUpgrade(); }
         if (videoEl._jzsaCloseFrame) { videoEl._jzsaCloseFrame(); }
@@ -8269,9 +8295,16 @@
     }
 
     // Helper: Setup progressive image loading
+    //
+    // Full-resolution photos load only in a viewer (fullscreen or lightbox), for the slides
+    // -1, 0, +1 and +2 around the current one, one after another in the order 0, +1, -1, +2,
+    // so the photo on screen has the line to itself. A photo that leaves that window before
+    // it has loaded is cancelled (all of them when the viewer closes), so it never holds up
+    // the one the visitor stopped at. Outside a viewer only the smaller previews load.
     function setupProgressiveImageLoading(swiper, $container) {
         var fullImageRegistry = {};
         var fullscreenGateToken = 0;
+        var fullImageWindowToken = 0;
 
         function setFullscreenQualityGate(active) {
             if (!$container || !$container.length) {
@@ -8331,10 +8364,15 @@
             fullImageRegistry[fullSrc] = entry;
 
             var tempImg = new Image();
+            entry.image = tempImg;
             tempImg.referrerPolicy = 'no-referrer';
             tempImg.onload = function() {
                 var settle = function() {
+                    if (fullImageRegistry[fullSrc] !== entry) {
+                        return; // Cancelled while it was decoded.
+                    }
                     entry.state = 'loaded';
+                    entry.image = null;
                     entry.onLoad.forEach(function(cb) {
                         cb();
                     });
@@ -8350,6 +8388,7 @@
             };
             tempImg.onerror = function() {
                 entry.state = 'error';
+                entry.image = null;
                 entry.onError.forEach(function(cb) {
                     cb();
                 });
@@ -8357,6 +8396,25 @@
                 entry.onError = [];
             };
             tempImg.src = fullSrc;
+        }
+
+        // Cancel the full photos still loading that none of these URLs needs. A cancelled photo
+        // is forgotten, neither loaded nor failed, so asking for it again starts it anew, and
+        // its callbacks never come. Removing the source makes the browser drop the request.
+        function cancelFullImagesExcept(keptSrcs) {
+            Object.keys(fullImageRegistry).forEach(function(fullSrc) {
+                var entry = fullImageRegistry[fullSrc];
+                if (entry.state !== 'loading' || keptSrcs.indexOf(fullSrc) >= 0) {
+                    return;
+                }
+                delete fullImageRegistry[fullSrc];
+                if (entry.image) {
+                    entry.image.onload = null;
+                    entry.image.onerror = null;
+                    entry.image.removeAttribute('src');
+                    entry.image = null;
+                }
+            });
         }
 
         function markImageAsFullLoaded($img, fullSrc) {
@@ -8367,27 +8425,8 @@
                 $img.attr('src', fullSrc);
             }
             $img.data('full-loaded', true);
-            $img.data('full-prefetched', true);
             $img.addClass('jzsa-full-loaded');
             $img.removeClass('jzsa-image-error');
-        }
-
-        function preloadFullImage($img) {
-            if (!$img || !$img.length) {
-                return;
-            }
-
-            var fullSrc = $img.attr('data-full-src');
-            if (!fullSrc || $img.data('full-prefetched') || $img.data('full-loaded') === true) {
-                return;
-            }
-
-            ensureFullImageCached(fullSrc, function() {
-                if (!$img.closest('html').length) {
-                    return;
-                }
-                $img.data('full-prefetched', true);
-            });
         }
 
         // Swap to full source (never preview) once the full image is cached.
@@ -8477,18 +8516,20 @@
             }
         }
 
-        function processOffsets(offsets, processor) {
-            if (!swiper || !swiper.slides || !swiper.slides.length) {
+        // Each photo starts once the one before it has loaded (or failed), so the first has the
+        // line to itself. A newer window ends the turn of an older one.
+        function loadFullImagesInTurn(imgs, windowToken) {
+            if (!imgs.length || windowToken !== fullImageWindowToken) {
                 return;
             }
-            var currentIndex = swiper.activeIndex;
-            offsets.forEach(function(offset) {
-                var targetIndex = currentIndex + offset;
-                var $img = getSlideImageAt(targetIndex);
-                if ($img) {
-                    processor($img);
-                }
-            });
+            var next = function() {
+                loadFullImagesInTurn(imgs.slice(1), windowToken);
+            };
+            if (isRenderedAsFull(imgs[0])) {
+                next();
+                return;
+            }
+            loadFullImage(imgs[0], next, next);
         }
 
         // The slide already shows a loaded smaller version of its own photo.
@@ -8512,6 +8553,7 @@
         function runProgressiveLoadingCycle() {
             loadNearbySlidePreviews();
             var inFullscreen = !$container || !$container.length || isFullscreen($container[0]);
+            fullImageWindowToken += 1;
 
             if (inFullscreen) {
                 var $currentImg = getSlideImageAt(swiper.activeIndex);
@@ -8550,29 +8592,22 @@
                     setFullscreenQualityGate(false);
                 }
 
-                // Fullscreen rule: keep visible and nearby queue in full-res.
-                processOffsets([1, -1, 2, -2], loadFullImage);
-
-                // Preload a few more ahead for smooth browsing; never the whole album.
-                processOffsets([3, -3, 4, -4], preloadFullImage);
+                // The window, in the order it loads: current, next, previous, second next.
+                // Visitors browse forward more often than back.
+                var inWindow = [0, 1, -1, 2].map(function(offset) {
+                    return getSlideImageAt(swiper.activeIndex + offset);
+                }).filter(Boolean);
+                cancelFullImagesExcept(inWindow.map(function($img) {
+                    return $img.attr('data-full-src');
+                }));
+                loadFullImagesInTurn(inWindow, fullImageWindowToken);
                 return;
             }
 
             fullscreenGateToken += 1;
             setFullscreenQualityGate(false);
-
-            // Outside fullscreen this is purely speculative: it never changes what is on screen
-            // (the thumbnail keeps its preview src), it only warms the browser cache so the
-            // quality gate does not appear if a viewer is opened later. The admin never opens
-            // one, so PHP switches it off there -- see preloadFullImages in class-orchestrator.
-            // Deliberately the only gated step: the branch above and the unconditional first
-            // call below still run, because fullscreen entry depends on their gate bookkeeping.
-            if (!jzsaShouldPreloadFullImages() || isHiddenGalleryViewer()) {
-                return;
-            }
-
-            // Outside fullscreen, keep previews on screen but warm the cache for likely next images.
-            processOffsets([0, 1, -1, 2], preloadFullImage);
+            // Outside a viewer the slides keep their previews: no full photo loads or goes on loading.
+            cancelFullImagesExcept([]);
         }
 
         runProgressiveLoadingCycle();

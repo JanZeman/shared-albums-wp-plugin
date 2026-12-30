@@ -87,8 +87,8 @@ describe('playing in a frame of its own', () => {
         // The only property of a media element that jsdom does not know.
         Object.defineProperty(HTMLMediaElement.prototype, 'error', { configurable: true, get: () => null });
         const { playInOwnFrame } = loadHelpers(
-            ['playInOwnFrame', 'isGoogleRendition', 'parseGoogleVideoUrl', 'copyVideoFit', 'keepWatchedFrame', 'trimWatchedFrames', 'isOnScreen', 'isStillLoading'],
-            { document, window, Event, Element, HTMLMediaElement, HTMLVideoElement },
+            ['playInOwnFrame', 'isGoogleRendition', 'parseGoogleVideoUrl', 'copyVideoFit', 'keepWatchedFrame', 'cancelVideoPrefetch', 'trimWatchedFrames', 'isOnScreen', 'isStillLoading', 'isLoadedInFull'],
+            { document, window, Event, Element, HTMLMediaElement, HTMLVideoElement, prefetchedVideo: null },
             ['GOOGLE_VIDEO_URL_PATTERN', 'MEDIA_SETTINGS', 'MEDIA_STATE', 'MEDIA_EVENTS', 'WATCHED_FRAMES_KEPT', 'WATCHED_FRAMES_MAX', 'watchedFrames', 'framesOnScreen']
         );
         playInOwnFrame(video);
@@ -228,7 +228,7 @@ describe('discarding video players', () => {
             removeAttribute: (name) => calls.push('remove ' + name),
             load: () => calls.push('load'),
         };
-        const { destroyPlyrInContainer } = loadHelpers(['destroyVideoPlayer', 'destroyPlyrInContainer']);
+        const { destroyPlyrInContainer } = loadHelpers(['destroyVideoPlayer', 'destroyPlyrInContainer'], { prefetchedVideo: null });
 
         destroyPlyrInContainer({ find: () => ({ each: (fn) => fn.call(video) }) });
 
@@ -291,7 +291,7 @@ describe('frames kept for watched videos', () => {
 
     function load() {
         list = [];
-        return loadHelpers(['keepWatchedFrame', 'trimWatchedFrames', 'isOnScreen', 'isStillLoading'], { watchedFrames: list, window }, ['WATCHED_FRAMES_KEPT', 'WATCHED_FRAMES_MAX', 'framesOnScreen']);
+        return loadHelpers(['keepWatchedFrame', 'cancelVideoPrefetch', 'trimWatchedFrames', 'isOnScreen', 'isStillLoading', 'isLoadedInFull'], { watchedFrames: list, window, prefetchedVideo: null }, ['WATCHED_FRAMES_KEPT', 'WATCHED_FRAMES_MAX', 'framesOnScreen']);
     }
 
     test('keeps the one playing and the one before; an older one gives up its frame', () => {
