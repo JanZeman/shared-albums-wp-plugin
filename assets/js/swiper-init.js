@@ -791,6 +791,11 @@
         ensureVideoPlayer(video);
         try { video.currentTime = time; } catch (e) { /* Stays at its start instead. */ }
         video.dispatchEvent(new Event('pause'));
+        // Not loaded yet, so the bar knows no length: the album's, as Plyr writes it (00:14).
+        var known = durationCache[getVideoSrc(video)];
+        if (known && !(video.duration > 0 && isFinite(video.duration))) {
+            $(video).closest('.jzsa-video-wrapper').find('.plyr__time--duration').text(/^\d:/.test(known) ? '0' + known : known);
+        }
     }
 
     function pausedPartWay(video) {
@@ -889,6 +894,11 @@
             // Also a video paused part way that has lost its frame (_jzsaReleaseFrame).
             if (videoEl.currentTime && !keepMoment) {
                 videoEl.currentTime = 0;
+                if (videoEl.readyState === 0) {
+                    // Never loaded (a moment handed over by showPausedAt): no seek, so no 'seeked'
+                    // that takes its paused look away. Say it, as playInOwnFrame does.
+                    videoEl.dispatchEvent(new Event('seeked'));
+                }
             }
         } catch (e) { /* ignore */ }
         // A video already paused reports no pause (as for a drag on its bar).

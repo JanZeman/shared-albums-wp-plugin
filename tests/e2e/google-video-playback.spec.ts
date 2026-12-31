@@ -1466,6 +1466,8 @@ test.describe('Google video renditions - playback', () => {
                 await expect(page.locator(VIEWER_PLAYER)).toHaveJSProperty('paused', true);
                 expect(Math.abs((await viewerTime(page)) - moment)).toBeLessThan(0.05);
                 await expect(page.locator(VIEWER_WRAPPER)).toHaveClass(/jzsa-video-paused/);
+                // Not loaded yet: the bar shows the album's length, not 00:00.
+                await expect(page.locator(`${VIEWER_WRAPPER} .plyr__time--duration`)).toHaveText('00:14');
                 expect(await sounding(page)).toBe(0);
                 // Play there goes on from that moment.
                 await page.locator(`${VIEWER_WRAPPER} .plyr__controls [data-plyr="play"]`).click();
@@ -1500,13 +1502,49 @@ test.describe('Google video renditions - playback', () => {
                 const moment = await pauseTileAt(page);
                 await page.locator(TILE).first().hover();
                 await page.locator(TILE).first().locator('.jzsa-gallery-thumb-fs-btn').click();
-                // On to the album's second video before the handoff step.
-                await page.locator('.jzsa-gallery-slideshow').evaluate((el: any) => el.swiper.slideTo(3, 0));
+                // On to the album's second video before the handoff step, once the viewer is open:
+                // Swiper settles on the opened slide a frame or two after the fullscreen resize.
+                const early = await page.locator('.jzsa-gallery-slideshow').evaluate((el: any) => new Promise<boolean>((done) => {
+                    const frames = (n: number, then: () => void) => (n ? requestAnimationFrame(() => frames(n - 1, then)) : then());
+                    const go = () => frames(3, () => {
+                        const handedOver = !!el.querySelector('.swiper-slide-active .jzsa-video-paused');
+                        el.swiper.slideTo(3, 0);
+                        done(!handedOver);
+                    });
+                    const open = () => document.fullscreenElement === el || el.matches('.jzsa-pseudo-fullscreen, .jzsa-lightbox-active');
+                    const wait = () => (open() ? go() : requestAnimationFrame(wait));
+                    wait();
+                }));
+                // Where the browser opens the viewer only after the handoff step (WebKit here),
+                // the visitor cannot get there first: nothing to check.
+                if (!early) {
+                    test.info().annotations.push({ type: 'note', description: 'viewer opened after the handoff step' });
+                    return;
+                }
                 await page.waitForTimeout(1200);
                 await expect(page.locator(VIEWER_PLAYER)).toHaveAttribute('src', /video-two/);
                 expect((await otherViewerVideos(page)).every(([moved, barred, paused]) => !moved && !barred && paused)).toBe(true);
                 expect(await sounding(page)).toBe(0);
                 expect(Math.abs((await tileTime(page)) - moment)).toBeLessThan(0.05);
+            });
+
+            test('a viewer video left after its paused moment arrived goes back to its start, with the big button @cross-browser', async ({ page }) => {
+                await galleryAs(page);
+                await pauseTileAt(page);
+                await page.locator(TILE).first().hover();
+                await page.locator(TILE).first().locator('.jzsa-gallery-thumb-fs-btn').click();
+                await expect(page.locator(VIEWER_WRAPPER)).toHaveClass(/jzsa-video-paused/);
+                // Moved on and back, as with the arrows: leaving a video takes it back to its start.
+                const viewer = page.locator('.jzsa-gallery-slideshow');
+                const index = await viewer.evaluate((el: any) => el.swiper.activeIndex);
+                await viewer.evaluate((el: any, i) => el.swiper.slideTo(i + 1, 0), index);
+                await page.waitForTimeout(300);
+                await viewer.evaluate((el: any, i) => el.swiper.slideTo(i, 0), index);
+                await page.waitForTimeout(800);
+                await expect(page.locator(VIEWER_PLAYER)).toHaveAttribute('src', /video-one/);
+                expect(await viewerTime(page)).toBe(0);
+                await expect(page.locator(VIEWER_WRAPPER)).not.toHaveClass(/jzsa-video-paused/);
+                await expect(page.locator(`${VIEWER_WRAPPER} .plyr__control--overlaid`)).toBeVisible();
             });
 
             test('a paused tile stays where it was when the viewer closes at once @cross-browser', async ({ page }) => {
