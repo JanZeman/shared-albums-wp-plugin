@@ -1409,15 +1409,39 @@ test.describe('Google video renditions - playback', () => {
                 expect(await sounding(page)).toBe(1);
             });
 
+            for (const close of ['its button', 'the browser']) {
+            test(`a video playing in the fullscreen viewer goes on in its tile when ${close} closes it @cross-browser`, async ({ page }) => {
+                await galleryAs(page, { fullscreen: true });
+                await page.locator(TILE).first().locator('.plyr__control--overlaid').click();
+                await expect.poll(() => tileTime(page), { timeout: 10_000 }).toBeGreaterThan(2);
+                await page.locator(TILE).first().hover();
+                await page.locator(TILE).first().locator('.jzsa-gallery-thumb-fs-btn').click();
+                await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+                const before = await tileTime(page);
+                await expect.poll(() => viewerTime(page), { timeout: 10_000 }).toBeGreaterThan(before + 0.5);
+
+                const inViewer = await viewerTime(page);
+                if (close === 'its button') await page.locator('.jzsa-gallery-slideshow .swiper-button-fullscreen').click();
+                else await page.evaluate(() => document.exitFullscreen());
+                await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+                await expect.poll(() => tileTime(page), { timeout: 10_000 }).toBeGreaterThan(inViewer + 0.5);
+                await expect(page.locator(TILE_PLAYER)).toHaveJSProperty('paused', false);
+                await expect(page.locator(VIEWER_PLAYER)).toHaveJSProperty('paused', true);
+                expect(await sounding(page)).toBe(1);
+            });
+            }
+
             const VIEWER_WRAPPER = '.jzsa-gallery-slideshow .swiper-slide-active .jzsa-video-wrapper';
             const TILE_WRAPPER = `${TILE} >> nth=0 >> .jzsa-video-wrapper`;
             const ICLOUD = 'https://cvws.icloud-content.com/B/jzsa-e2e/video-one.mp4';
             // The gallery fixture, with viewer-video-autoplay="true" or its first video from iCloud
             // (played by the page's own video element, without a frame).
-            async function galleryAs(page: Page, { autoplay = false, icloud = false } = {}): Promise<void> {
+            async function galleryAs(page: Page, { autoplay = false, icloud = false, fullscreen = false } = {}): Promise<void> {
                 await page.route((url) => /video-gallery-fixture/.test(url.search), async (route) => {
                     const response = await route.fetch();
                     let body = await response.text();
+                    // The viewer as fullscreen instead of the lightbox.
+                    if (fullscreen) body = body.replace('data-lightbox-toggle="button-only"', 'data-lightbox-toggle="disabled"').replace('data-fullscreen-toggle="disabled"', 'data-fullscreen-toggle="button-only"');
                     if (autoplay) body = body.replace(/<div([^>]*class="[^"]*jzsa-gallery-album)/, '<div data-viewer-video-autoplay="true"$1');
                     if (icloud) body = body.split('https:\\/\\/lh3.googleusercontent.com\\/jzsa-e2e-video-one=dv').join(ICLOUD.replace(/\//g, '\\/'));
                     await route.fulfill({ response, body });

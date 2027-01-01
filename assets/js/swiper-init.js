@@ -876,6 +876,12 @@
         var video = $(element).find('.swiper-slide-active video.jzsa-video-player')[0];
         var index = video ? parseInt(video.getAttribute('data-jzsa-media-index') || '', 10) : NaN;
         var paused = pausedPartWay(video);
+        // The button and then the fullscreen change both announce the same exit. The
+        // video is already stopped by the second notice, so the first one stands.
+        var noted = $(element).data('jzsaPlayingVideo');
+        if (video && video.paused && noted && !noted.paused && noted.index === index && Date.now() - noted.at < 500) {
+            return;
+        }
         if (!video || (video.paused && !paused) || video.ended || isNaN(index)) {
             $(element).removeData('jzsaPlayingVideo');
             return;
