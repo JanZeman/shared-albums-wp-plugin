@@ -479,7 +479,7 @@ Contact: support@janzeman.com
 == Upgrade Notice ==
 
 = 3.1.0 =
-Set the controls style in Settings: Classic, Soft, Circular, or Outline. Existing sites keep Classic; new installations use Outline. Photo information is placed beside the buttons when there is room, so existing galleries may look slightly different. Video controls are no longer blue by default; set video-controls-color to keep a color. Google Photos videos start faster. A click on a playing video no longer pauses it: use its control bar.
+Existing sites keep the Classic controls style. Galleries may look a bit different: video controls are white, not blue (set video-controls-color for a color), and small players start in 360p. Google videos start faster. A click on a playing video no longer pauses it.
 
 = 3.0.32 =
 Comment and reaction icons stay readable on light photos with a transparent info background.

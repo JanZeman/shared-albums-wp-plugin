@@ -187,6 +187,10 @@ test.describe('Full photos load only in a viewer, around the current one', () =>
 });
 
 test.describe('The next video loads ahead only once the playing one has loaded', () => {
+    // At 1x the fixture's player is small enough for adaptive quality to start in 360p.
+    // These tests are about the order of loading, so keep the usual first rendition.
+    test.use({ deviceScaleFactor: 2 });
+
     const FIXTURE_URL = '/?pagename=video-fixture';
     const ALBUM = '#jzsa-e2e-video-inline';
     const OTHER = '#jzsa-e2e-video-lightbox';

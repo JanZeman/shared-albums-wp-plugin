@@ -751,6 +751,8 @@ test.describe('Video recovery', () => {
         test.setTimeout(60_000);
         const WRAPPER = `${ALBUM} .swiper-slide-active .jzsa-video-wrapper`;
         await ready(page);
+        // The text below is placed by viewport position, so the click must not scroll the page.
+        await page.locator(WRAPPER).evaluate((wrapper) => wrapper.scrollIntoView({ block: 'center' }));
         // Text of the album lies where the line would go (as in a small carousel tile).
         await page.locator(WRAPPER).evaluate((wrapper) => {
             const box = document.createElement('div');

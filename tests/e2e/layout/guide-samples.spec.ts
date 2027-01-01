@@ -45,8 +45,14 @@ async function checkViewer(page: Page, album: Locator, caseId: string, problems:
     const mode = await album.getAttribute('data-mode');
     let opened = false;
     if (mode === 'gallery' && await album.getAttribute('data-lightbox-toggle') !== 'disabled') {
-        await album.locator('.jzsa-gallery-item:visible').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
-        opened = true;
+        // The tile's own lightbox button. A click elsewhere on a tile can hit its
+        // "open in Google Photos" button, whose new tab leaves this page in the
+        // background, where every animation frame takes seconds.
+        const button = album.locator('.jzsa-gallery-item:visible').first().locator('.jzsa-gallery-thumb-fs-btn.swiper-button-lightbox');
+        if (await button.count()) {
+            await button.first().evaluate((element: HTMLElement) => element.click());
+            opened = true;
+        }
     } else {
         await reveal(page, album);
         const button = album.locator(':scope > .swiper-button-lightbox');
@@ -57,7 +63,8 @@ async function checkViewer(page: Page, album: Locator, caseId: string, problems:
     }
     if (!opened) return;
     const viewer = page.locator('.jzsa-lightbox-backdrop .jzsa-album.jzsa-lightbox-active').first();
-    if (!(await viewer.isVisible({ timeout: 3_000 }).catch(() => false))) return;
+    // isVisible() does not wait, so wait for the viewer to open.
+    if (!(await viewer.waitFor({ timeout: 3_000 }).then(() => true, () => false))) return;
     await viewer.evaluate(() => new Promise((resolve) => setTimeout(resolve, 250)));
     await reveal(page, viewer);
     problems.push(...describe(caseId, 'lightbox', await layoutViolations(viewer, { viewer: true })));
@@ -74,6 +81,8 @@ test.describe('Layout of the Guide samples', () => {
             await useAssetsRevision(page);
             const pages = await samplePages(page);
             expect(pages, 'Guide sample pages were seeded').toBeGreaterThan(0);
+            // A sample's control may open a new tab. Close it, so that this page stays in front.
+            page.context().on('page', (popup) => popup.close());
             const problems: string[] = [];
             let checked = 0;
             for (let p = 1; p <= pages; p++) {
