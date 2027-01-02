@@ -41,7 +41,8 @@ test.describe('Admin - Guide structure', () => {
         await expect(logo).toBeVisible();
         await expect(logo).toHaveAttribute('width', '48');
         await expect(logo).toHaveAttribute('height', '48');
-        await expect(logo).toHaveAttribute('src', /icon-256x256-gray\.gif/);
+        await expect(logo).toHaveAttribute('src', /icon-112x112\.gif/);
+        await expect(logo).toHaveCSS('filter', 'grayscale(1)');
 
         const logoBox = await logo.boundingBox();
         const titleBox = await page.locator('.jzsa-admin-page-title').boundingBox();

@@ -117,7 +117,7 @@ required_files=(
     "assets/images/controls/comment-filled.svg"
     "assets/images/controls/heart-filled.svg"
     "assets/icon-admin.svg"
-    "assets/icon-256x256-gray.gif"
+    "assets/icon-112x112.gif"
     "assets/images/guide-banner/cabin.jpg"
     "assets/images/guide-banner/dog.jpg"
     "assets/images/guide-banner/horse.jpg"
@@ -139,7 +139,6 @@ required_files=(
     "assets/vendor/plyr/plyr.css"
     "assets/vendor/plyr/plyr.min.js"
     "assets/vendor/plyr/plyr.svg"
-    "assets/icon-256x256.gif"
 )
 for relative_path in "${required_files[@]}"; do
     if [[ ! -f "${PACKAGE_DIR}/${relative_path}" ]]; then

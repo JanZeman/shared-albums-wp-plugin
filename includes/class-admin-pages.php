@@ -797,7 +797,7 @@ class JZSA_Admin_Pages {
 	private function render_admin_page_header() {
 		?>
 		<h1 class="jzsa-admin-page-header">
-			<img class="jzsa-admin-page-logo" src="<?php echo esc_url( JZSA_PLUGIN_URL . 'assets/icon-256x256-gray.gif' ); ?>" alt="" aria-hidden="true" width="48" height="48">
+			<img class="jzsa-admin-page-logo" src="<?php echo esc_url( JZSA_PLUGIN_URL . 'assets/icon-112x112.gif' ); ?>" alt="" aria-hidden="true" width="48" height="48">
 			<span class="jzsa-admin-page-title"><?php echo esc_html( get_admin_page_title() ); ?></span>
 			<span class="jzsa-version">v<?php echo esc_html( JZSA_VERSION ); ?></span>
 		</h1>
@@ -3466,7 +3466,7 @@ class JZSA_Admin_Pages {
 		}
 		$dismiss_nonce  = wp_create_nonce( 'jzsa_dismiss_announcement' );
 		$settings_url   = self::get_settings_page_url() . '#jzsa-controls-style-settings';
-		$logo_url       = JZSA_PLUGIN_URL . 'assets/icon-256x256.gif';
+		$logo_url       = JZSA_PLUGIN_URL . 'assets/icon-112x112.gif';
 		?>
 		<style>
 		#jzsa-announcement {
