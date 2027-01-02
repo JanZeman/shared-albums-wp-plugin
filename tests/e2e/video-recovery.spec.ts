@@ -750,6 +750,19 @@ test.describe('Video recovery', () => {
         await expect(restart).toHaveCSS('color', 'rgb(0, 178, 255)');
     });
 
+    test('the frames of the newer styles take a controls color of the album, and keep their own without one @cross-browser', async ({ page }) => {
+        await ready(page);
+        const frame = (style: string, color: string) => page.locator(ALBUM).evaluate((album: HTMLElement, [name, value]) => {
+            album.setAttribute('data-jzsa-controls-style', name);
+            album.style.setProperty('--jzsa-controls-color', value);
+            return getComputedStyle(album.querySelector('.swiper-button-fullscreen')!).borderTopColor;
+        }, [style, color]);
+        for (const style of CONTROLS_STYLES.filter((name) => name !== 'classic')) {
+            await expect.poll(() => frame(style, '#00b2ff'), { message: style }).toMatch(/0\.698039|0, 178, 255/); // Polled: the color fades in.
+            await expect.poll(() => frame(style, '#ffffff'), { message: style }).toMatch(/^rgba\(255, 255, 255, 0\./); // The default stays.
+        }
+    });
+
     test('a start the browser calls playing but that never moves still gives up at its start limit, loads nothing ahead, and never counts as started @cross-browser', async ({ page }) => {
         test.setTimeout(90_000);
         const heal: string[] = [];
