@@ -262,7 +262,7 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
-    test('uses the warned image-only profile instead of returning a failed plan to overlapping CSS', () => {
+    test('hides only the texts, with a warning, when no layout can be calculated', () => {
         const { host } = fixture();
         const failedEngine = {
             computeLayout: engine.computeLayout,
@@ -274,11 +274,11 @@ describe('inline progressive layout adapter', () => {
         const warning = document.getElementById('jzsa-layout-warning-' + host.id);
 
         expect(plan).toMatchObject({ status: 'ok', reason: 'safe-image-only-fallback',
-            hidden: ['action-0', 'action-1', 'info.title'] });
+            hidden: ['info.title'] });
         const restore = adapter.apply(host, plan);
         expect(restore).toBeTypeOf('function');
         expect(warning.hidden).toBe(false);
-        expect(getComputedStyle(host.querySelector('.swiper-button-fullscreen')).display).toBe('none');
+        expect(getComputedStyle(host.querySelector('.swiper-button-fullscreen')).display).not.toBe('none');
         restore();
     });
 

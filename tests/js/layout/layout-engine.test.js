@@ -106,33 +106,53 @@ describe('progressive layout planning', () => {
         expect(result.placements.map(({ id }) => id)).toEqual(['action-primary']);
     });
 
-    describe('keeps both arrows or neither when a small photo has no room for every control', () => {
+    describe('arrows stay wherever they physically fit', () => {
         const control = (id, priority, anchor, y, extra = {}) => ({ id, kind: 'control', priority, anchor, y, order: 0,
             minWidth: 24, wrap: false, measurement: { state: 'known', width: 24, height: 24 }, ...extra });
-        const arrows = (extra = {}) => [
-            control('previous', 90, 'left', 60, { group: 'arrows' }),
-            control('next', 90, 'right', 60, { group: 'arrows', ...extra }),
+        // Arrows keep their side: preferredX is where the stylesheet put them.
+        const arrows = (width, y, extra = {}) => [
+            control('previous', 90, 'left', y, { group: 'arrows', role: 'arrow', lockX: true, preferredX: 0, order: 8 }),
+            control('next', 90, 'right', y, { group: 'arrows', role: 'arrow', lockX: true, preferredX: width - 24, order: 9, ...extra }),
         ];
         const viewers = [control('lightbox', 100, 'right', 4), control('fullscreen', 100, 'left', 4)];
-        const plan = (size, items, controlsStyle) => computeProgressiveLayout(input({
-            stage: { x: 0, y: 0, width: 160, height: size }, items, controlsStyle }));
+        const download = (y) => control('download', 60, 'left', y);
+        const plan = (width, height, items, controlsStyle) => computeProgressiveLayout(input({
+            stage: { x: 0, y: 0, width, height }, items, controlsStyle }));
         const shown = (result) => result.placements.map(({ id }) => id).sort();
 
         test.each([
-            ['Classic, one control allowed', 60, [...arrows()], 'classic', []],
-            ['Classic, use the remaining slot when the arrow pair cannot fit', 60, [...arrows(), control('download', 60, 'left', 4)], 'classic', ['download']],
-            ['Classic, room for the viewer button and both arrows', 100, [viewers[0], ...arrows()], 'classic', ['lightbox', 'next', 'previous']],
-            ['Classic, two viewer buttons take the room', 100, [...viewers, ...arrows()], 'classic', ['fullscreen', 'lightbox']],
-            ['Classic, fill the third slot without splitting arrows', 100, [...viewers, ...arrows(), control('download', 60, 'left', 35)], 'classic', ['download', 'fullscreen', 'lightbox']],
-            ['modern, one control allowed', 30, [...arrows()], 'outline', []],
-            ['modern, use the remaining slot when the arrow pair cannot fit', 30, [...arrows(), control('download', 60, 'left', 3)], 'outline', ['download']],
-            ['modern, two viewer buttons take the room', 100, [...viewers, ...arrows()], 'outline', ['fullscreen', 'lightbox']],
-            ['a focused arrow keeps its pair', 100, [...viewers, ...arrows({ pinned: true })], 'classic', ['fullscreen', 'next', 'previous']],
-        ])('%s', (name, size, items, style, expected) => {
-            const result = plan(size, items, style);
+            ['Classic, although only one control is counted', 160, 60, arrows(160, 30), 'classic', ['next', 'previous']],
+            ['modern, although only one control is counted', 160, 30, arrows(160, 3), 'outline', ['next', 'previous']],
+            ['Classic, both viewer buttons and both arrows', 160, 100, [...viewers, ...arrows(160, 60)], 'classic', ['fullscreen', 'lightbox', 'next', 'previous']],
+            ['other buttons still give way', 160, 100, [...viewers, ...arrows(160, 60), download(35)], 'classic', ['fullscreen', 'lightbox', 'next', 'previous']],
+            ['the viewer button before the arrows when both cannot fit', 60, 40, [viewers[0], ...arrows(60, 4)], 'outline', ['lightbox']],
+            ['exactly 4 px between the arrows is not touching', 52, 40, arrows(52, 8), 'outline', ['next', 'previous']],
+            ['less than 4 px between the arrows is touching', 51, 40, arrows(51, 8), 'outline', []],
+            ['arrows that cannot fit at all take no button with them', 40, 60, [viewers[1], ...arrows(40, 30)], 'outline', ['fullscreen']],
+            ['a focused arrow keeps its pair', 160, 100, [...viewers, ...arrows(160, 60, { pinned: true })], 'classic', ['fullscreen', 'lightbox', 'next', 'previous']],
+        ])('%s', (name, width, height, items, style, expected) => {
+            const result = plan(width, height, items, style);
             expect(result.status).toBe('ok');
             expect(shown(result)).toEqual(expected);
         });
+    });
+
+    test('ranks fullscreen, then arrows, then other buttons', () => {
+        const button = (id, priority, anchor, x) => ({ id, kind: 'control', priority, anchor, y: 0, order: 0,
+            preferredX: x, minWidth: 24, wrap: false, measurement: { state: 'known', width: 24, height: 24 } });
+        const arrow = (id, anchor, x, order) => ({ ...button(id, 90, anchor, x), order, group: 'arrows',
+            role: 'arrow', lockX: true });
+        // As the surface narrows, the least important goes first.
+        const shown = (width) => computeProgressiveLayout(input({ stage: { x: 0, y: 0, width, height: 200 },
+            controlsStyle: 'outline', items: [
+                { ...button('fullscreen', 100, 'right', width - 24), fixed: true },
+                { ...button('download', 60, 'left', 0), fixed: true },
+                arrow('previous', 'left', 0, 8), arrow('next', 'right', width - 24, 9)] }))
+            .placements.map(({ id }) => id).sort();
+
+        expect(shown(200)).toEqual(['download', 'fullscreen', 'next', 'previous']);
+        expect(shown(90)).toEqual(['fullscreen', 'next', 'previous']);
+        expect(shown(50)).toEqual(['fullscreen']);
     });
 
     test('hides even pinned controls below the 24px minimum surface size', () => {

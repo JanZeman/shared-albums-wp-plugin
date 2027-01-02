@@ -1521,3 +1521,52 @@ test('information does not jump when the album finishes loading and its controls
     expect(loading).toEqual(loaded);
     await page.evaluate(() => (window as any).controller.dispose());
 });
+
+for (const [width, height] of [[280, 200], [240, 180], [320, 220]]) {
+    test(`long wrapped texts never take the arrows or fullscreen away at ${width}x${height} @cross-browser`, async ({ page }) => {
+        const long = 'This text is left-aligned. This text is left-aligned. This text is left-aligned.';
+        await page.setContent(`<style>
+            body { margin:0; font-family:sans-serif }
+            .jzsa-album { position:relative; width:${width}px; height:${height}px; overflow:hidden }
+            button { position:absolute; width:44px; height:44px; margin:0; padding:0; border:0 }
+            .swiper-button-prev { left:10px; top:${height / 2 - 22}px } .swiper-button-next { right:10px; top:${height / 2 - 22}px }
+            .swiper-button-fullscreen { right:10px; top:10px }
+            .jzsa-info-stack-top { position:absolute; top:10px; left:10px; right:10px; display:flex; flex-direction:column; gap:6px }
+            .jzsa-info-box { font-size:14px; line-height:20px; padding:4px 12px; white-space:normal }
+            .left { align-self:flex-start; text-align:left }
+            .bottom { position:absolute; left:10px; bottom:10px }
+        </style><div class="jzsa-album" id="arrows-album" data-mode="slider" data-jzsa-controls-style="outline">
+            <button class="swiper-button-prev" aria-label="Previous"></button>
+            <button class="swiper-button-next" aria-label="Next"></button>
+            <button class="swiper-button-fullscreen" aria-label="Fullscreen"></button>
+            <div class="jzsa-info-stack-top">
+                <div class="jzsa-info-box" style="align-self:center" data-jzsa-layout-role="info.top.primary">This text is centered.</div>
+                <div class="jzsa-info-box left" data-jzsa-layout-role="info.top.secondary">${long}</div>
+            </div>
+            <div class="jzsa-info-box bottom" data-jzsa-layout-role="info.pagination">${long}</div>
+        </div><div id="jzsa-layout-warning-arrows-album" hidden></div>`);
+        for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+            await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+        }
+        const result = await page.locator('#arrows-album').evaluate((host) => {
+            const w = window as any;
+            const plan = w.JZSALayoutInlineAdapter.plan(host, w.JZSALayoutEngine);
+            w.JZSALayoutInlineAdapter.apply(host, plan);
+            const shown = (selector: string) => Array.from(host.querySelectorAll(selector))
+                .filter((element) => getComputedStyle(element).display !== 'none').length;
+            return { buttons: shown('button'), texts: shown('.jzsa-info-box') };
+        });
+        expect(result.buttons).toBe(3);
+        expect(result.texts).toBeGreaterThan(0);
+        // The bottom line stays at the bottom edge.
+        const bottom = (await page.locator('.bottom').boundingBox())!;
+        expect(bottom.y + bottom.height).toBeGreaterThan(height - 16);
+        // A bottom line that does not fit ends with "...", never a silent cut.
+        const cut = await page.locator('.bottom').evaluate((element) => {
+            const style = getComputedStyle(element);
+            return { overflows: element.scrollHeight > element.clientHeight + 1,
+                ellipsis: style.whiteSpace === 'nowrap' && style.textOverflow === 'ellipsis' };
+        });
+        expect(!cut.overflows || cut.ellipsis).toBe(true);
+    });
+}

@@ -556,6 +556,7 @@
             } else {
                 // Bottom text may move up above an obstacle, such as the control bar of a playing video.
                 item.shiftUp = true;
+                item.authoredBottom = r.y + r.height;
             }
             items.push(item);
         });
@@ -745,12 +746,12 @@
         var gap = input.gap;
         // Degradation steps measure text clones, which forces layout. Build
         // them only when the authored sizes do not fit (most surfaces fit).
-        function buildDegradationSteps() {
+        function buildDegradationSteps(textItems) {
             var degradationSteps = [];
             degradationSteps.push({ id: 'reduce-spacing-1', gap: 4, changes: [] });
             degradationSteps.push({ id: 'reduce-spacing-2', gap: 2, changes: [] });
             if (sizePolicy && Number.isFinite(sizePolicy.fontSize)) {
-                var fontChanges = boxItems.map(function (item) {
+                var fontChanges = textItems.map(function (item) {
                     var box = findBox(boxes, item.id);
                     if (!box) return null;
                     var currentFontSize = parseFloat(box.ownerDocument.defaultView.getComputedStyle(box).fontSize) || 16;
@@ -763,7 +764,7 @@
                 if (fontChanges.length) degradationSteps.push({ id: 'reduce-font-size', changes: fontChanges });
             }
             [0.8, 0.6].forEach(function (ratio) {
-                var changes = boxItems.map(function (item) {
+                var changes = textItems.map(function (item) {
                     var box = findBox(boxes, item.id);
                     var width = item.measurement.width * ratio;
                     if (!box || width < 24 || width >= item.measurement.width) return null;
@@ -774,36 +775,24 @@
             });
             // Text that may wrap but cannot be shown whole keeps one line with
             // "..." before any information is hidden.
-            var singleLine = boxItems.filter(function (item) {
+            var singleLine = textItems.filter(function (item) {
                 return item.wrap && Number.isFinite(item.ellipsisWidth) && Number.isFinite(item.ellipsisHeight);
             }).map(function (item) {
                 return { kind: 'resize', item: item.id, minWidth: item.minWidth, wrap: false,
                     measurement: { state: 'known', width: item.ellipsisWidth, height: item.ellipsisHeight } };
             });
             if (singleLine.length) degradationSteps.push({ id: 'single-line-information', changes: singleLine });
-            boxItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
+            textItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
                 .forEach(function (item) { degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] }); });
-            // Keep only the most useful actions when all other reversible options fail.
-            var groupedSteps = {};
+            // Arrows and fullscreen/lightbox never give way to anything else here.
             actionItems.slice().sort(function (a, b) { return a.priority - b.priority || (a.id < b.id ? -1 : 1); })
                 .slice(0, Math.max(0, actionItems.length - 1))
                 .forEach(function (item) {
                     var element = findAction(actions, item.id);
-                    if (!element || item.pinned) return;
-                    if (item.group !== undefined) {
-                        // Both arrows go together; one lonely arrow helps nobody.
-                        if (groupedSteps[item.group]) return;
-                        groupedSteps[item.group] = true;
-                        degradationSteps.push({ id: 'hide-' + item.group, changes: actionItems.filter(function (other) {
-                            return other.group === item.group && !other.pinned;
-                        }).map(function (other) { return { kind: 'hide', item: other.id }; }) });
-                        return;
-                    }
+                    if (!element || item.pinned || item.role === 'arrow' || item.priority >= 100) return;
                     degradationSteps.push({ id: 'hide-' + item.id, changes: [{ kind: 'hide', item: item.id }] });
                 });
-            degradationSteps.push({ id: 'image-only', changes: input.items.filter(function (item) {
-                return !item.pinned;
-            }).map(function (item) {
+            degradationSteps.push({ id: 'image-only', changes: textItems.map(function (item) {
                 return { kind: 'hide', item: item.id };
             }) });
             return degradationSteps;
@@ -868,9 +857,33 @@
         // Search controls and information together. If a preferred control row
         // blocks text, bounded backtracking can try another control placement
         // before declaring the complete layout unfit.
-        var progressive = fitProgressively(actionItems.concat(boxItems), []);
+        function fitWithTexts(textItems) {
+            var items = actionItems.concat(textItems);
+            var fitted = fitProgressively(items, []);
+            if (fitted && fitted.status !== 'ok') fitted = fitProgressively(items, buildDegradationSteps(textItems));
+            return fitted;
+        }
+        var progressive = fitWithTexts(boxItems);
         if (progressive && progressive.status !== 'ok') {
-            progressive = fitProgressively(actionItems.concat(boxItems), buildDegradationSteps());
+            // Wrapped heights could not be settled: one line with "..." needs none.
+            var oneLine = fitWithTexts(boxItems.map(function (item) {
+                if (!item.wrap || !Number.isFinite(item.ellipsisWidth) || !Number.isFinite(item.ellipsisHeight)) return item;
+                var single = Object.assign({}, item, { wrap: false, ellipsisFirst: true,
+                    measurement: { state: 'known', width: item.ellipsisWidth, height: item.ellipsisHeight } });
+                // A bottom line stays at the bottom although it is now lower.
+                if (Number.isFinite(item.authoredBottom)) single.y = item.authoredBottom - item.ellipsisHeight;
+                return single;
+            }));
+            if (oneLine.status === 'ok') {
+                progressive = oneLine;
+                progressive.degraded = (progressive.degraded || []).concat(['single-line-fallback']);
+            } else {
+                var buttonsOnly = fitWithTexts([]);
+                if (buttonsOnly.status === 'ok') {
+                    progressive = buttonsOnly;
+                    progressive.hidden = (progressive.hidden || []).concat(boxItems.map(function (item) { return item.id; }));
+                }
+            }
         }
         if (progressive) {
             if (progressive.status === 'ok') {
@@ -881,10 +894,13 @@
                 }
                 return progressive;
             }
-            // A failed bounded search or unresolved text measurement must not
-            // expose the original colliding CSS. Fall back to the explicit
-            // image-only PDL state, with a warning for administrators.
-            return safeImageOnlyPlan(host, engine, allowViewer, progressive.profile);
+            // Even the buttons could not be placed: hide the texts, leave the
+            // buttons where the stylesheet puts them, and warn administrators.
+            var failed = safeImageOnlyPlan(host, engine, allowViewer, progressive.profile);
+            if (failed && (!failed.profile || failed.profile.maxControls !== 0)) {
+                failed.hidden = failed.hidden.filter(function (id) { return id.indexOf('action-') !== 0; });
+            }
+            return failed;
         }
 
         var combinedResult = fitItems(actionItems.concat(boxItems), input.obstacles);
@@ -1052,6 +1068,21 @@
                 }
             });
         }
+        // A narrowed line ends with "..."; a wrapped one may use more lines.
+        function fitLines(box, entry) {
+            if (entry.overflow === 'ellipsis') {
+                set(box, 'white-space', 'nowrap');
+                set(box, 'overflow', 'hidden');
+                set(box, 'text-overflow', 'ellipsis');
+                var boxStyle = box.ownerDocument.defaultView.getComputedStyle(box);
+                ['left', 'right'].forEach(function (side) {
+                    var padding = parseFloat(boxStyle.getPropertyValue('padding-' + side));
+                    set(box, 'padding-' + side, (Number.isFinite(padding) ? Math.min(4, padding) : 4) + 'px');
+                });
+            } else if (entry.wrap) {
+                set(box, 'white-space', 'normal');
+            }
+        }
         var metrics = new Map();
         var invalidStack = stacks.some(function (stack) {
             var bounds = rect(stack);
@@ -1077,18 +1108,7 @@
             set(box, 'height', entry.rect.height / m.yScale + 'px');
             set(box, 'max-width', 'none');
             set(box, 'min-width', '0');
-            if (entry.overflow === 'ellipsis') {
-                set(box, 'white-space', 'nowrap');
-                set(box, 'overflow', 'hidden');
-                set(box, 'text-overflow', 'ellipsis');
-                var boxStyle = box.ownerDocument.defaultView.getComputedStyle(box);
-                ['left', 'right'].forEach(function (side) {
-                    var padding = parseFloat(boxStyle.getPropertyValue('padding-' + side));
-                    set(box, 'padding-' + side, (Number.isFinite(padding) ? Math.min(4, padding) : 4) + 'px');
-                });
-            } else if (entry.wrap) {
-                set(box, 'white-space', 'normal');
-            }
+            fitLines(box, entry);
             if (entry.fill) {
                 // Two lines fill the height of the controls beside them.
                 set(box, 'display', 'flex');
@@ -1132,6 +1152,7 @@
             set(button, 'height', entry.rect.height / hostYScale / enlarged + 'px');
             // Themes often give every button a minimum size, a maximum size or padding.
             set(button, 'max-width', 'none');
+            if (entry.standalone) fitLines(button, entry);
             if (entry.action) {
                 ['min-width', 'min-height'].forEach(function (property) { set(button, property, '0px'); });
                 set(button, 'max-height', 'none');

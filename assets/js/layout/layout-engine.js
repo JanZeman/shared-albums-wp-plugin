@@ -11,6 +11,8 @@
 
     /** Agreed minimum vertical space between an arrow and a button above or below it. */
     var ARROW_BUTTON_GAP = 6;
+    // Arrows closer to another control than this count as touching it.
+    var MIN_CONTROL_GAP = 4;
 
     /** Rounding tolerance: browser zoom never changes a layout decision. */
     var EPSILON = geometry.EPSILON;
@@ -170,7 +172,10 @@
                     var verticalGap = box.lockX ? Math.max(input.gap, ARROW_BUTTON_GAP) : 0;
                     var intervals = geometry.freeIntervals(bounds,
                         { x: bounds.x, y: y - verticalGap, width: bounds.width, height: height + 2 * verticalGap },
-                        blocking, box.lockX ? 0 : input.gap);
+                        box.lockX ? blocking.map(function (obstacle) {
+                            return { x: obstacle.x - MIN_CONTROL_GAP, y: obstacle.y,
+                                width: obstacle.width + 2 * MIN_CONTROL_GAP, height: obstacle.height };
+                        }) : blocking, box.lockX ? 0 : input.gap);
                     intervals.forEach(function (range) {
                         if (box.lockX) {
                             var lockedX = Number.isFinite(box.preferredX) ? box.preferredX :
@@ -367,6 +372,14 @@
         return { profile: 'full', minSide: minSide, maxControls: Infinity, allowText: true };
     }
 
+    /** Pinned controls first, then fullscreen/lightbox, then the arrows, then the rest. */
+    function controlRank(control) {
+        if (control.pinned) return 3;
+        // The viewer has large arrows of its own, so the way into it matters more.
+        if (control.priority >= 100) return 2;
+        return control.role === 'arrow' || control.group === 'arrows' ? 1 : 0;
+    }
+
     /**
      * Ids of the controls that stay on a small surface, most important first. A group
      * (both arrows) stays or goes as a whole, because one lonely arrow helps nobody.
@@ -381,7 +394,10 @@
             });
             // A group that cannot fit must not prevent a smaller, lower-priority
             // control from using an otherwise empty slot.
-            if (retained.size + members.length > maxControls && !control.pinned) continue;
+            // The way into the viewer and the arrows are not counted out: they stay
+            // wherever they physically fit.
+            var keep = control.pinned || (maxControls > 0 && controlRank(control) > 0);
+            if (retained.size + members.length > maxControls && !keep) continue;
             members.forEach(function (item) { retained.add(item.id); });
         }
         return retained;
@@ -429,7 +445,7 @@
             }
             if (Number.isFinite(profile.maxControls)) {
                 var controls = eligibleItems.filter(function (item) { return item.kind === 'control'; })
-                    .sort(function (a, b) { return Number(!!b.pinned) - Number(!!a.pinned) || (b.priority || 0) - (a.priority || 0) ||
+                    .sort(function (a, b) { return controlRank(b) - controlRank(a) || (b.priority || 0) - (a.priority || 0) ||
                         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
                 var retained = retainedControls(controls, profile.maxControls);
                 eligibleItems = eligibleItems.filter(function (item) {
@@ -449,11 +465,34 @@
                     gap: input.gap });
             };
             var controlResult = controlCheck();
+            if (controlResult.status === 'unfit') {
+                // Before anything is dropped, place the arrows first, so that a
+                // top button can slide along its row out of their way.
+                var authored = eligibleItems;
+                eligibleItems = eligibleItems.map(function (item) {
+                    return item.kind === 'control' && item.group === 'arrows' ?
+                        Object.assign({}, item, { order: -1 + item.order * 0.001 }) : item;
+                });
+                controlResult = controlCheck();
+                if (controlResult.status === 'unfit') {
+                    eligibleItems = authored;
+                    controlResult = controlCheck();
+                }
+            }
             while (controlResult.status === 'unfit') {
                 var removable = eligibleItems.filter(function (item) { return item.kind === 'control' && !item.pinned; })
-                    .sort(function (a, b) { return (a.priority || 0) - (b.priority || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+                    .sort(function (a, b) { return controlRank(a) - controlRank(b) || (a.priority || 0) - (b.priority || 0) ||
+                        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
                 if (!removable.length) break;
                 var victim = removable[0];
+                // Arrows that do not fit even on their own go first, so that
+                // they never take a button with them for nothing.
+                var pair = eligibleItems.filter(function (item) {
+                    return item.kind === 'control' && (item.group === 'arrows' || item.pinned);
+                });
+                var arrow = removable.find(function (item) { return item.group === 'arrows'; });
+                if (arrow && computeLayout({ stage: input.stage, visibleRect: input.visibleRect, obstacles: input.obstacles,
+                        items: pair, gap: input.gap }).status === 'unfit') victim = arrow;
                 eligibleItems = eligibleItems.filter(function (item) {
                     var drop = item.id === victim.id || (victim.group !== undefined && item.group === victim.group && !item.pinned);
                     if (drop) profileHidden.push(item.id);
