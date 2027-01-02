@@ -174,6 +174,15 @@
         setDegradationState(album, active ? ['layout'] : [], surface, active ? [fill(texts.hidden, texts.mosaic)] : []);
     }
 
+    /**
+     * The zoom of an element: what is painted against what is laid out. The browser
+     * rounds the laid-out size to whole pixels, so a difference under a pixel is not
+     * zoom; taking it for one cuts a text that fits by a fraction of a pixel.
+     */
+    function zoomOf(painted, laidOut) {
+        return Math.abs(painted - laidOut) <= 0.5 ? 1 : painted / laidOut;
+    }
+
     function rect(element) {
         var r = element.getBoundingClientRect();
         return { x: r.x, y: r.y, width: r.width, height: r.height };
@@ -305,7 +314,7 @@
     function measureWrappedText(box, maxWidth, whiteSpace) {
         if (!box || !box.parentElement || !box.offsetWidth) return null;
         var current = rect(box);
-        var scale = current.width / box.offsetWidth;
+        var scale = zoomOf(current.width, box.offsetWidth);
         if (!Number.isFinite(scale) || scale <= 0 || !Number.isFinite(maxWidth) || maxWidth <= 0) return null;
         return measureInPlace(box, { width: 'max-content', 'min-width': '0', 'white-space': 'nowrap' }, function (set) {
             var natural = rect(box);
@@ -332,7 +341,7 @@
     function measureAtWidth(box, width, preferredWidth, whiteSpace, fontSize) {
         if (!box || !box.parentElement || !Number.isFinite(width) || width <= 0 || !box.offsetWidth) return null;
         var current = rect(box);
-        var scale = current.width / box.offsetWidth;
+        var scale = zoomOf(current.width, box.offsetWidth);
         if (!Number.isFinite(scale) || scale <= 0) return null;
         var styles = { width: width / scale + 'px' };
         if (Number.isFinite(fontSize)) styles['font-size'] = fontSize + 'px';
@@ -470,7 +479,7 @@
             var ellipsisMeasurement = measureWrappedText(box, Math.max(1, stage.width - 12), 'nowrap');
             if (style.whiteSpace === 'nowrap' && box.offsetWidth > 0) {
                 // scrollWidth includes clipped text and padding but not borders.
-                var scale = r.width / box.offsetWidth;
+                var scale = zoomOf(r.width, box.offsetWidth);
                 naturalWidth = Math.max(r.width, (box.scrollWidth + box.offsetWidth - box.clientWidth) * scale);
                 measurement.width = naturalWidth;
             } else {
@@ -1018,8 +1027,8 @@
         var metrics = new Map();
         var invalidStack = stacks.some(function (stack) {
             var bounds = rect(stack);
-            var xScale = bounds.width / stack.offsetWidth;
-            var yScale = bounds.height / stack.offsetHeight;
+            var xScale = zoomOf(bounds.width, stack.offsetWidth);
+            var yScale = zoomOf(bounds.height, stack.offsetHeight);
             if (!Number.isFinite(xScale) || xScale <= 0 || !Number.isFinite(yScale) || yScale <= 0) return true;
             metrics.set(stack, { bounds: bounds, xScale: xScale, yScale: yScale });
             return false;
@@ -1064,8 +1073,8 @@
             set(box, 'transform', 'none');
         });
         var hostBounds = rect(host);
-        var hostXScale = hostBounds.width / host.offsetWidth;
-        var hostYScale = hostBounds.height / host.offsetHeight;
+        var hostXScale = zoomOf(hostBounds.width, host.offsetWidth);
+        var hostYScale = zoomOf(hostBounds.height, host.offsetHeight);
         if (!Number.isFinite(hostXScale) || hostXScale <= 0 || !Number.isFinite(hostYScale) || hostYScale <= 0) {
             restore(); return null;
         }

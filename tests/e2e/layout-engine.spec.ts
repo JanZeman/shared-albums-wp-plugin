@@ -29,6 +29,30 @@ test('the gated inline controller keeps managing the active viewer surface', asy
     await expect.poll(() => box.evaluate((el: HTMLElement) => el.style.position)).toBe('absolute');
 });
 
+// A surface a fraction of a pixel wide is not a zoomed one. Taken for one, every text
+// box got a little less width than its text and ended in "..." with room to spare.
+test('text that fits is not cut on a surface of a fractional width @cross-browser', async ({ page }) => {
+    await gotoFixture(page, '/?pagename=info-fixture');
+    const album = page.locator('.jzsa-album:not(.jzsa-gallery-slideshow):not(.jzsa-gallery-controls)').nth(1);
+    await album.scrollIntoViewIfNeeded();
+    const box = album.locator(':scope > .jzsa-info-stack-top > .jzsa-info-top');
+    await expect(box).toBeVisible({ timeout: 20_000 });
+    for (const width of ['400.4px', '350.45px', '300.3px']) {
+        await album.evaluate((el: HTMLElement, value) => { el.style.setProperty('width', value, 'important'); }, width);
+        await expect.poll(() => album.evaluate((el) => el.getBoundingClientRect().width)).toBeCloseTo(parseFloat(width), 0);
+        await page.waitForTimeout(1000);
+        const missing = await box.evaluate((el: HTMLElement) => {
+            const text = document.createRange();
+            text.selectNodeContents(el);
+            const style = getComputedStyle(el);
+            const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+                + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+            return text.getBoundingClientRect().width - (el.getBoundingClientRect().width - padding);
+        });
+        expect(missing, `pixels of text missing at ${width}`).toBeLessThan(0.02);
+    }
+});
+
 test('progressive degradation warns the authorized admin and sends no warning to visitors', async ({ page }) => {
     // Keep the WordPress album and layout behavior real without relying on public photo delivery.
     await page.route('https://lh3.googleusercontent.com/**', (route) => route.fulfill({
