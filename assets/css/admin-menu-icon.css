@@ -1,7 +1,4 @@
-#adminmenu #toplevel_page_janzeman-shared-albums-for-google-photos div.wp-menu-image {
-	color: rgba(240, 246, 252, 0.6);
-}
-
+/* The icon takes the colour WordPress gives to menu icons, in every admin colour scheme. */
 #adminmenu #toplevel_page_janzeman-shared-albums-for-google-photos div.wp-menu-image::before {
 	content: "";
 	display: block;
@@ -18,15 +15,4 @@
 	mask-repeat: no-repeat;
 	-webkit-mask-size: contain;
 	mask-size: contain;
-}
-
-#adminmenu #toplevel_page_janzeman-shared-albums-for-google-photos:hover div.wp-menu-image,
-#adminmenu #toplevel_page_janzeman-shared-albums-for-google-photos.opensub div.wp-menu-image,
-#adminmenu #toplevel_page_janzeman-shared-albums-for-google-photos > a:focus div.wp-menu-image {
-	color: #72aee6;
-}
-
-#adminmenu #toplevel_page_janzeman-shared-albums-for-google-photos.current div.wp-menu-image,
-#adminmenu #toplevel_page_janzeman-shared-albums-for-google-photos.wp-has-current-submenu div.wp-menu-image {
-	color: #fff;
 }
