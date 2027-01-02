@@ -170,33 +170,14 @@ Contact: support@janzeman.com
 == Changelog ==
 
 = 3.1.0 =
-* New: `video-quality` for Google Photos videos. "auto" (default) picks 360p, 720p or 1080p for the size the video is shown at and for the connection: a first video starts in 720p at most, a video lowers its quality while it plays when the connection cannot keep up, and the next video may start higher once the connection has proved fast enough. "720p" and "1080p" prefer the selected rendition without an adaptive upgrade, but may fall back to another rendition on failure; "original" uses the uploaded file.
-* New: Choose from four control styles - Classic, Soft, Circular, and Outline. Set a site-wide default in Settings or override it per gallery with `controls-style`. New installations start with Outline; existing installations keep Classic unless changed.
-* Changed: Video controls are no longer blue by default. In every style the video controls, including the big play button, its triangle, length and loading ring, follow video-controls-color, which is controls-color unless set (white unless changed); set video-controls-color="#00b2ff" for blue.
-* Changed: Controls and photo information no longer overlap. When space is short they move, get smaller, or long text ends with "..."; on very small photos or tiles some are hidden, and administrators see a notice. Photo information now uses the free space beside the buttons (for example the title in the row of the top buttons), also with Classic controls, so existing galleries may look slightly different.
-* Changed: Redesigned admin pages, Guide, and Community Directory with a cleaner, more consistent appearance.
-* Changed: Improved visibility of loading indicators, errors, and warnings on light, dark, and photo backgrounds.
-* Changed: The lightbox backdrop is darker (95% black instead of 85%), and on phones the lightbox keeps a narrow black margin instead of a grey frame. Set lightbox-backdrop-color="rgba(0,0,0,0.85)" for the old color.
-* Changed: With a photo strip (mosaic) in the lightbox or fullscreen, the photo now sits in the middle of the screen when there is room, and in small viewers and on phones the strip uses smaller thumbnails (scaled to the viewer) so the photo gets more space.
-* Changed: In the lightbox and fullscreen, the counter, the play button and the bottom photo information now sit right under the photo when it leaves free space below, instead of at the bottom of the screen. A viewer mosaic is hidden when the viewer is less than 140 px across the strip.
-* Changed: The browsing hint in the lightbox and fullscreen now disappears after about 5 seconds, or about 1 second after a swipe, click, or arrow key.
-* Changed: Once a video is clicked, its play button shows a pause sign in a thin spinning ring until the video plays (no triangle and no length); a click on it cancels the start. The same ring shows while a playing video waits for data. On a long wait the ring fills with how much of what the video needs has arrived after 3 s (it never goes back, and a glint runs round it while no data comes), and the first time on a page it says "Low connectivity" for a few seconds, with the first glint. A video that cannot be loaded shows a retry arrow and "Tap to try again" instead of a red triangle.
-* Changed: A video paused part way keeps its control bar, so pause and play stay on the same button. The big play button only starts a video, and comes back when the video is at its start again. It also stays paused at its moment when the lightbox or fullscreen opens or closes, and between a gallery tile and its viewer, instead of going back to its start; viewer-video-autoplay no longer starts it.
-* Changed: A click on a playing or paused video in a slider, lightbox or fullscreen does nothing: it no longer pauses the video, moves to another photo or closes the viewer. The video's control bar plays and pauses it.
-* Changed: Text at the bottom of a video, such as the counter, is hidden while the video's control bar shows, instead of moving up over the picture.
-* Changed: A Google video that Google offers only as its original file plays only with video-quality="original"; otherwise it shows "Tap to try again".
-* Fixed: Google Photos videos start on the first click: they play from Google's web versions instead of the original file, which can be hundreds of MB, and the next video starts loading once the playing one has loaded in full. Downloads still give the original.
-* Fixed: When a video cannot be loaded, the plugin more reliably tries another version or a new address and continues where the video stopped. A video left behind while it was still loading no longer starts later. On small screens a video no longer stops by itself right after the lightbox closes.
-* Fixed: A large video no longer starts its download over every few seconds while it is still loading.
-* Fixed: Large galleries scroll more smoothly.
-* Fixed: Community examples now use shortcode syntax compatible with the installed plugin version.
-* Fixed: The lightbox and fullscreen show the already loaded smaller photo at once instead of a black loading screen, and keep it if the full photo fails to load.
-* Changed: Full-size photos load only in the lightbox and fullscreen: the current photo first, then the next, the previous and the one after next. Photos left behind stop loading. Albums on the page no longer download full-size photos ahead, so videos start sooner.
-* Fixed: After clicking through photos in the lightbox or fullscreen, the slideshow countdown ring no longer stays on screen while the slideshow is running.
-* Fixed: On right-to-left sites the previous and next arrows no longer lie on top of each other.
-* Fixed: Galleries can continue loading photos and refreshing expired media URLs after cache eviction.
-* Fixed: On iPhone and iPad, the lightbox or fullscreen of a large album no longer closes the page (or Safari) at the first swipe.
-* Changed: Album chunk and refresh requests support signed, album-specific access tokens as an alternative to valid action-specific nonces, so cached pages can recover after album cache eviction. Legacy nonce-based requests remain supported.
+* New: A new smart layout arranges the controls and photo information to fit every photo, tile and screen size. They no longer overlap and make better use of free space, so existing galleries may look slightly different.
+* New: Four control styles: Classic, Soft, Circular and Outline. Existing sites keep Classic, new installations get Outline.
+* New: `video-quality` for Google Photos videos. The default "auto" fits the quality to the player size and connection, so small players start in 360p.
+* Changed: Redesigned admin pages, Guide and Community Directory.
+* Changed: Video controls are no longer blue. Set video-controls-color="#00b2ff" to get blue back.
+* Changed: A click on a playing video no longer pauses it (use its control bar), and a paused video stays at its moment when the lightbox or fullscreen opens or closes.
+* Changed: A video that Google offers only as the original file now needs video-quality="original".
+* Fixed: Google Photos videos start faster and recover better, large albums scroll more smoothly, and they no longer crash Safari on iPhone and iPad.
 
 = 3.0.32 =
 * Fixed: with a transparent info background, the comment and reaction icons and the video length now get the same dark halo as the info boxes, so they stay readable on light photos.
