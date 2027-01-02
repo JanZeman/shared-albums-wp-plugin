@@ -51,6 +51,23 @@ test.describe('Info overlay - info-bottom placeholder substitution', () => {
         await gotoFixture(page, FIXTURE_URL);
     });
 
+    test('the counter pill does not fade in again when the photo changes @cross-browser', async ({ page }) => {
+        const album = await waitForAlbum(page, 0);
+        const pagination = album.locator('.swiper-pagination');
+        await expect(pagination).toHaveCSS('opacity', /^(0\.[5-9]|1)/);
+        await page.waitForTimeout(1500); // Past the one fade-in after loading.
+        await pagination.evaluate((pill) => {
+            pill.addEventListener('animationstart', () => {
+                pill.setAttribute('data-faded-in-again', 'true');
+            });
+        });
+        const before = await pagination.textContent();
+        await album.evaluate((el) => (el as HTMLElement & { swiper: { slideNext(): void } }).swiper.slideNext());
+        await expect(pagination).not.toHaveText(before ?? '');
+        await page.waitForTimeout(1500);
+        await expect(pagination).not.toHaveAttribute('data-faded-in-again', 'true');
+    });
+
     test('album 0 pagination shows substituted info-bottom text', async ({ page }) => {
         const album = await waitForAlbum(page, 0);
         // info-bottom="{item} / {items}" renders as "1 / N" inside .swiper-pagination.

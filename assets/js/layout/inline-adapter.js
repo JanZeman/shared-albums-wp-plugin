@@ -284,7 +284,9 @@
         var css = box.style;
         var authored = box.hasAttribute('style') ? css.cssText : null;
         function set(property, value) { css.setProperty(property, value, 'important'); }
-        ['transition-property', 'animation-name'].forEach(function (property) { set(property, 'none'); });
+        // Transitions only: naming no animation would start the fade-in of the counter
+        // pill again once its styles are back, a blink on every layout pass.
+        set('transition-property', 'none');
         set('position', 'absolute');
         ['right', 'bottom', 'height'].forEach(function (property) { set(property, 'auto'); });
         ['top', 'left'].forEach(function (property) { set(property, '0'); });
