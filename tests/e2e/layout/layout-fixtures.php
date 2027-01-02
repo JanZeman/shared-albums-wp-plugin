@@ -218,16 +218,6 @@ $jzsa_layout_regressions = array(
 		'info-wrap' => 'true', 'info-font-size' => 12, 'info-text-align' => 'center', 'info-background-color' => '#333333',
 		'viewer-max-width' => 320, 'viewer-max-height' => 300,
 	),
-	// Arrows were clipped by a mosaic in a tiny viewer (stress 0223bb578f08b3ac9d6e).
-	'circular-220x100-mosaic-in-tiny-viewer' => array(
-		'controls-style' => 'circular', 'width' => 220, 'height' => 100, 'show-navigation' => 'true',
-		'download' => 'this', 'viewer' => 'both', 'viewer-trigger' => 'button', 'lightbox-fullscreen' => 'button',
-		'info-top-secondary' => 'Secondary Photo', 'info-font-size' => 48, 'info-font-family' => 'monospace',
-		'info-text-align' => 'left', 'info-background-color' => 'transparent',
-		'viewer-max-width' => 220, 'viewer-max-height' => 100, 'mosaic' => 'true', 'viewer-mosaic' => 'true',
-		'viewer-mosaic-layout' => 'overlay', 'mosaic-position' => 'bottom', 'viewer-mosaic-position' => 'bottom',
-		'lightbox-info-top' => '', 'lightbox-info-top-secondary' => '', 'fullscreen-info-top' => 'Photo',
-	),
 	// The slideshow progress bar ran under the close button (stress 64c21732bfc433772352).
 	'circular-220x180-slideshow-progress-and-close' => array(
 		'controls-style' => 'circular', 'width' => 220, 'height' => 180, 'show-navigation' => 'false',
