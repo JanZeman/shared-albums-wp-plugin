@@ -10,7 +10,13 @@ describe('navigation hint timing', () => {
 
     beforeEach(() => {
         vi.useFakeTimers();
-        localStorage.clear();
+        // Newer Node has a localStorage of its own that hides the one of jsdom and does
+        // not work without a file behind it, so the test brings its own.
+        const store = new Map();
+        vi.stubGlobal('localStorage', {
+            getItem: (key) => (store.has(key) ? store.get(key) : null),
+            setItem: (key, value) => store.set(key, String(value)),
+        });
         document.body.innerHTML = '<div id="g1"></div>';
         const { createHintSystem } = loadHelpers(['createHintSystem'], {
             $: jQuery,
@@ -21,6 +27,7 @@ describe('navigation hint timing', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+        vi.unstubAllGlobals();
     });
 
     const hint = () => document.querySelector('#g1 .jzsa-hint');
