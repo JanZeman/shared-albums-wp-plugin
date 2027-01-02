@@ -168,6 +168,22 @@ describe('inline progressive layout adapter', () => {
         expect(titlePlacement.rect.x + titlePlacement.rect.width).toBeLessThanOrEqual(actionPlacement.rect.x - 6);
     });
 
+    test('a single-line text keeps the fraction of a pixel the whole-pixel sizes leave out', () => {
+        const { host, title } = fixture();
+        setRect(host, { x: 0, y: 0, width: 400, height: 300 });
+        setRect(title, { x: 10, y: 10, width: 150, height: 24 });
+        const atAllowedWidth = title.getBoundingClientRect;
+        title.getBoundingClientRect = () => title.style.width === 'max-content' ?
+            { x: 0, y: 0, width: 200.4, height: 24 } : atAllowedWidth();
+        Object.defineProperty(title, 'scrollWidth', { configurable: true, get: () => 200 });
+        Object.defineProperty(title, 'clientWidth', { configurable: true, get: () => 150 });
+
+        const item = adapter.snapshot(host).items.find(({ id }) => id === 'info.title');
+
+        // A width of 200 would already end in "...".
+        expect(item.measurement.width).toBe(200.4);
+    });
+
     test('assigns unique layout IDs to pagination and photo bottom information', () => {
         const { host } = fixture();
         const bottomStack = document.createElement('div');

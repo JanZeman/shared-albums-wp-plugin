@@ -502,6 +502,8 @@
                 // scrollWidth includes clipped text and padding but not borders.
                 var scale = zoomOf(r.width, box.offsetWidth);
                 naturalWidth = Math.max(r.width, (box.scrollWidth + box.offsetWidth - box.clientWidth) * scale);
+                // Those sizes are whole pixels: a fraction short already ends in "...".
+                if (ellipsisMeasurement) naturalWidth = Math.max(naturalWidth, ellipsisMeasurement.width);
                 measurement.width = naturalWidth;
             } else {
                 // Seed the allocator with a height measured at a useful width. If
