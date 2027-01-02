@@ -45,7 +45,6 @@
                     (item.allowVerticalShift !== undefined && typeof item.allowVerticalShift !== 'boolean') ||
                     (item.fixed !== undefined && typeof item.fixed !== 'boolean') ||
                     (item.lockX !== undefined && typeof item.lockX !== 'boolean') ||
-                    (item.flexCenter !== undefined && typeof item.flexCenter !== 'boolean') ||
                     (item.followAfter !== undefined && typeof item.followAfter !== 'boolean') ||
                     (item.edgeInset !== undefined && (!Number.isFinite(item.edgeInset) || item.edgeInset < 0)) ||
                     (item.group !== undefined && (typeof item.group !== 'string' || !item.group)) ||
@@ -150,10 +149,6 @@
             if ((box.fixed || groupY !== null) && rows.some(function (y) { return y !== (groupY !== null ? groupY : box.y); })) rows = [];
             // Clipping limits available space but must not move the stage's anchor.
             var center = input.stage.x + input.stage.width / 2;
-            function homeRow(y) {
-                // The row of the top buttons.
-                return !!band && y >= band.y - 0.5 && y <= band.y + band.height + 0.5;
-            }
             function candidatesAt(y) {
                 var candidates = [];
                 if (y < stage.y - EPSILON || !rowHeights.some(function (height) { return y + height <= stage.y + stage.height + EPSILON; })) return candidates;
@@ -187,9 +182,9 @@
                             return;
                         }
                         var capacity = range.end - range.start;
-                        if (box.anchor === 'center' && (!box.flexCenter || !homeRow(y))) {
-                            // Only beside the top buttons may centered text leave the
-                            // center; elsewhere it stays centered or is not shown.
+                        if (box.anchor === 'center') {
+                            // Centered text never leaves the center: it is cut on both
+                            // sides alike, moves to another row or is not shown.
                             if (center < range.start - EPSILON || center > range.end + EPSILON) return;
                             capacity = 2 * Math.min(center - range.start, range.end - center);
                         }
@@ -206,11 +201,7 @@
                         }
                         if (width < box.minWidth - EPSILON || width <= 0) return;
                         var x;
-                        if (box.anchor === 'center' && box.flexCenter) {
-                            // Centered text uses the whole free part of its row and
-                            // stays as close to the center as that width allows.
-                            x = Math.max(range.start, Math.min(center - width / 2, range.end - width));
-                        } else if (box.anchor === 'center') {
+                        if (box.anchor === 'center') {
                             x = center - width / 2;
                         } else if (Number.isFinite(box.preferredX)) {
                             x = Math.max(range.start, Math.min(box.preferredX, range.end - width));
@@ -221,7 +212,7 @@
                             x = box.anchor === 'left' ? range.start : range.end - width;
                         }
                         var edgeDistance = box.anchor === 'right' ? stage.x + stage.width - (x + width) : x - stage.x;
-                        var displacement = box.anchor === 'center' && box.flexCenter ? Math.abs(x + width / 2 - center) :
+                        var displacement = box.anchor === 'center' ? 0 :
                             Number.isFinite(box.preferredX) ? Math.abs(x - box.preferredX) :
                             box.anchor === 'right' && Number.isFinite(box.preferredRight) ? Math.abs(x + width - box.preferredRight) : 0;
                         // A button may slide along its row to make room: next to its
@@ -234,9 +225,6 @@
                     });
                 });
                 candidates.sort(function (a, b) {
-                    if (box.flexCenter && box.anchor === 'center') {
-                        return b.width - a.width || a.displacement - b.displacement || a.height - b.height || a.x - b.x;
-                    }
                     return a.displacement - b.displacement || b.width - a.width || a.height - b.height ||
                         a.edgeDistance - b.edgeDistance || a.x - b.x;
                 });
@@ -244,13 +232,9 @@
             }
             var rowCandidates = rows.map(function (y) { return { y: y, candidates: candidatesAt(y) }; });
             if (Number.isFinite(box.fullWidthShift) && rowCandidates.length && rowCandidates[0].candidates.length) {
-                // Moving a following line down a little beats cutting its text,
-                // and centered text also moves down rather than leave the center.
+                // Moving a following line down a little beats cutting its text.
                 var firstY = rowCandidates[0].y;
                 var fullWidth = function (candidate) { return candidate.width >= size.width - EPSILON; };
-                var centered = function (candidate) {
-                    return fullWidth(candidate) && (!box.flexCenter || box.anchor !== 'center' || candidate.displacement <= 1);
-                };
                 var findRow = function (accept) {
                     var found = rowCandidates.filter(function (row) {
                         return row.y > firstY && row.y - firstY <= box.fullWidthShift + EPSILON && row.candidates.some(accept);
@@ -267,7 +251,7 @@
                     return null;
                 };
                 var first = rowCandidates[0].candidates[0];
-                var full = centered(first) ? null : findRow(centered) || (fullWidth(first) ? null : findRow(fullWidth));
+                var full = fullWidth(first) ? null : findRow(fullWidth);
                 if (full) rowCandidates = [full].concat(rowCandidates.filter(function (row) { return row.y !== full.y; }));
             }
             if (!rowCandidates.length) failure = 'outside-stage';

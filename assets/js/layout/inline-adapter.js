@@ -740,7 +740,6 @@
             item.edgeInset = Number.isFinite(item.preferredX) ? Math.min(edgeInset, Math.max(0, item.preferredX - input.stage.x)) :
                 Number.isFinite(item.preferredRight) ? Math.min(edgeInset, Math.max(0, input.stage.x + input.stage.width - item.preferredRight)) :
                 edgeInset;
-            if (item.anchor === 'center') item.flexCenter = true;
             if (item.after !== undefined && Number.isFinite(item.ellipsisHeight)) item.fullWidthShift = item.ellipsisHeight;
         });
         var gap = input.gap;

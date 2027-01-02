@@ -175,7 +175,7 @@ describe('rule: the browser zoom never changes the layout', () => {
                 button('close', x(width, -44, -inset), y(inset), size, size, 2),
                 arrow('previous', x(inset), middle, size, 5),
                 arrow('next', x(width, -44, -inset), middle, size, 5.001),
-                { id: 'title', kind: 'info', priority: 10, anchor: 'center', flexCenter: true, y: y(10), order: 10,
+                { id: 'title', kind: 'info', priority: 10, anchor: 'center', y: y(10), order: 10,
                     minWidth: snap(30, zoom), wrap: false, ellipsisFirst: true, ellipsisHeight: snap(24, zoom),
                     allowVerticalShift: true,
                     measurement: known(snap(scene.textWidth, zoom), snap(24, zoom)) },

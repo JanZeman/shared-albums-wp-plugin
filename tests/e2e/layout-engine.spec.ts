@@ -877,7 +877,7 @@ test('gallery tile plans clear the real styled corner control without collision 
     }
 });
 
-test('a narrow carousel tile ellipsizes long text before moving it below its corner action', async ({ page }) => {
+test('a narrow carousel tile moves long text under its corner action and keeps it centered', async ({ page }) => {
     await gotoFixture(page, '/?pagename=viewer-fixture');
     const root = page.locator('.jzsa-album.swiper').first();
     await expect(root).toBeVisible();
@@ -901,7 +901,8 @@ test('a narrow carousel tile ellipsizes long text before moving it below its cor
                 textOverflow: getComputedStyle(box).textOverflow };
         });
         const b = tile.querySelector('button')!.getBoundingClientRect();
-        const result = { status: plan?.status, applied: !!restore, boxes, authoredTop,
+        const t = tile.getBoundingClientRect();
+        const result = { status: plan?.status, applied: !!restore, boxes, authoredTop, tileMiddle: t.left + t.width / 2,
             button: { left: b.left, right: b.right, top: b.top, bottom: b.bottom } };
         if (restore) restore();
         tile.remove();
@@ -910,8 +911,9 @@ test('a narrow carousel tile ellipsizes long text before moving it below its cor
     expect(result.status).toBe('ok');
     expect(result.applied).toBe(true);
     expect(result.boxes[0].textOverflow).toBe('ellipsis');
-    // One line sits vertically centered with the corner action of its row.
-    expect((result.boxes[0].top + result.boxes[0].bottom) / 2).toBeCloseTo((result.button.top + result.button.bottom) / 2, 0);
+    // The corner action leaves no room in the middle of its row.
+    expect(result.boxes[0].top).toBeGreaterThanOrEqual(result.button.bottom);
+    expect((result.boxes[0].left + result.boxes[0].right) / 2).toBeCloseTo(result.tileMiddle, 0);
     for (const box of result.boxes) {
         const separate = box.right <= result.button.left || box.left >= result.button.right ||
             box.bottom <= result.button.top || box.top >= result.button.bottom;

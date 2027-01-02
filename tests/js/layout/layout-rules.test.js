@@ -12,7 +12,7 @@ const button = (id, x, y, size = 44, extra = {}) => ({ id, kind: 'control', prio
 const arrow = (id, x, y, extra = {}) => ({ id, kind: 'control', priority: 90, anchor: x < 200 ? 'left' : 'right',
     preferredX: x, y, order: 0, minWidth: 44, wrap: false, lockX: true, group: 'arrows', allowVerticalShift: true,
     measurement: known(44, 44), ...extra });
-const text = (id, width, extra = {}) => ({ id, kind: 'info', anchor: 'center', flexCenter: true, y: 10, order: 10,
+const text = (id, width, extra = {}) => ({ id, kind: 'info', anchor: 'center', y: 10, order: 10,
     minWidth: 30, wrap: false, ellipsisFirst: true, ellipsisHeight: 24, allowVerticalShift: true,
     measurement: known(width, 24), ...extra });
 const place = (result, id) => result.placements.find((placement) => placement.id === id);
@@ -89,7 +89,7 @@ describe('rule: both arrows share one height', () => {
     });
 });
 
-describe('rule: centered text uses the whole free part of its row', () => {
+describe('rule: centered text stays centered beside buttons', () => {
     const left = [{ x: 10, y: 10, width: 44, height: 44 }, { x: 60, y: 10, width: 44, height: 44 }];
     const right = [{ x: 346, y: 10, width: 44, height: 44 }];
 
@@ -99,18 +99,9 @@ describe('rule: centered text uses the whole free part of its row', () => {
         expect(place(result, 'title').overflow).toBe('none');
     });
 
-    test('long text takes the space left of center too instead of being cut symmetrically', () => {
+    test('long text is cut on both sides alike, never moved aside', () => {
         const result = computeLayout({ stage, gap: 6, obstacles: [...left, ...right], items: [text('title', 220, { rowBand: { y: 10, height: 44 } })] });
-        const rect = place(result, 'title').rect;
-        expect(rect.width).toBe(220);
-        expect(rect.x).toBeGreaterThanOrEqual(110);
-        expect(rect.x + rect.width).toBeLessThanOrEqual(340);
-        expect(place(result, 'title').overflow).toBe('none');
-    });
-
-    test('text longer than the whole free part ends with an ellipsis that fills it', () => {
-        const result = computeLayout({ stage, gap: 6, obstacles: [...left, ...right], items: [text('title', 600, { rowBand: { y: 10, height: 44 } })] });
-        expect(place(result, 'title').rect).toMatchObject({ x: 110, width: 230 });
+        expect(place(result, 'title').rect).toMatchObject({ x: 110, y: 20, width: 180 });
         expect(place(result, 'title').overflow).toBe('ellipsis');
     });
 });
@@ -119,7 +110,7 @@ describe('rule: text never touches the photo border', () => {
     test('a long line keeps the edge inset on the side without buttons', () => {
         const result = computeLayout({ stage, gap: 6, obstacles: [{ x: 346, y: 10, width: 44, height: 44 }],
             items: [text('title', 600, { edgeInset: 10, rowBand: { y: 10, height: 44 } })] });
-        expect(place(result, 'title').rect).toMatchObject({ x: 10, width: 330 });
+        expect(place(result, 'title').rect).toMatchObject({ x: 60, width: 280 });
     });
 });
 
@@ -230,7 +221,7 @@ describe('rule: text the author lets wrap is shown whole', () => {
     });
 });
 
-describe('rule: centered text leaves the center only beside the top buttons', () => {
+describe('rule: centered text never leaves the center', () => {
     test('a centered line that cannot stay centered is hidden instead of shifted beside an arrow', () => {
         const flat = { x: 0, y: 0, width: 300, height: 85 };
         const result = computeProgressiveLayout({ stage: flat, gap: 6, controlsStyle: 'outline',
@@ -249,13 +240,13 @@ describe('rule: centered text leaves the center only beside the top buttons', ()
         expect(date.overflow).toBe('ellipsis');
     });
 
-    test('in its own row a centered line may still use the free rest of the row', () => {
+    test('beside the top buttons a centered line stays centered too', () => {
         const result = computeLayout({ stage, gap: 6, obstacles: [{ x: 10, y: 10, width: 44, height: 44 },
             { x: 60, y: 10, width: 44, height: 44 }, { x: 346, y: 10, width: 44, height: 44 }],
             items: [text('title', 230, { y: 10, rowBand: { y: 10, height: 44 } })] });
         const title = place(result, 'title');
-        expect(title.overflow).toBe('none');
-        expect(title.rect.x).toBe(110);
+        expect(title.overflow).toBe('ellipsis');
+        expect(title.rect.x + title.rect.width / 2).toBe(200);
     });
 });
 

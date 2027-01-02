@@ -133,7 +133,7 @@ describe('inline progressive layout adapter', () => {
         restore();
     });
 
-    test('keeps a narrow carousel tile title in its top row when ellipsis fits beside the compact action', () => {
+    test('moves a narrow carousel tile title under the compact action, centered', () => {
         const { host: album } = fixture();
         album.replaceChildren();
         album.setAttribute('data-mode', 'carousel');
@@ -162,10 +162,11 @@ describe('inline progressive layout adapter', () => {
         const titlePlacement = plan.placements.find(({ id }) => id === 'info.title');
         const actionPlacement = plan.placements.find(({ id }) => id === 'action-0');
 
-        // One line is vertically centered with the 36px action beside it.
-        expect(titlePlacement).toMatchObject({ overflow: 'ellipsis', rect: { y: 10 } });
+        // No room is left in the middle of the button row, so the line goes under it.
+        expect(titlePlacement.overflow).toBe('ellipsis');
+        expect(titlePlacement.rect.x + titlePlacement.rect.width / 2).toBe(66);
         expect(actionPlacement.rect.width).toBe(36);
-        expect(titlePlacement.rect.x + titlePlacement.rect.width).toBeLessThanOrEqual(actionPlacement.rect.x - 6);
+        expect(titlePlacement.rect.y).toBeGreaterThanOrEqual(actionPlacement.rect.y + actionPlacement.rect.height);
     });
 
     test('a single-line text keeps the fraction of a pixel the whole-pixel sizes leave out', () => {

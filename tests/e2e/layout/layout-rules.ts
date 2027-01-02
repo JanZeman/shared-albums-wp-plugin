@@ -11,7 +11,7 @@ import { execFileSync } from 'child_process';
  * - ROW: a top button stays in the top half, a bottom button in the bottom half.
  * - ARROWS-LEVEL: both arrows sit at the same height.
  * - ARROWS-GAP: an arrow keeps at least 6 px from a button above or below it.
- * - CENTER: centered text is centered, except in the row of the top buttons.
+ * - CENTER: centered text is centered.
  * - ONE-LINE: text is one line high when its one line fits its box.
  * - HIDDEN-WITH-ROOM (video tests): text the layout hid must not leave a free spot of its size.
  *   Bottom text under a video's control bar is the exception: it is hidden while the bar is
@@ -215,10 +215,7 @@ export async function layoutViolations(surface: Locator, options: { viewer?: boo
         for (const item of items.filter((entry) => entry.el.classList.contains('jzsa-info-box'))) {
             const style = getComputedStyle(item.el);
             const fontSize = parseFloat(style.fontSize) || 12;
-            // Centered text may leave the center only in the row of the top buttons.
-            const shareRow = items.some((other) => has(other, TOP) &&
-                other.r.top < item.r.bottom && item.r.top < other.r.bottom);
-            if (style.textAlign === 'center' && !shareRow) {
+            if (style.textAlign === 'center') {
                 const offset = (item.r.left + item.r.width / 2) - (rootRect.left + rootRect.width / 2);
                 if (Math.abs(offset) > 1.5) violations.push({ rule: 'CENTER', detail: `${item.name} is ${Math.round(offset)} px off center` });
             }
