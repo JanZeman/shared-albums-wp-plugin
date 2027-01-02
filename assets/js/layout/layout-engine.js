@@ -234,7 +234,12 @@
             if (Number.isFinite(box.fullWidthShift) && rowCandidates.length && rowCandidates[0].candidates.length) {
                 // Moving a following line down a little beats cutting its text.
                 var firstY = rowCandidates[0].y;
-                var fullWidth = function (candidate) { return candidate.width >= size.width - EPSILON; };
+                // Full is the room the surface itself gives: wrapped text is longer than
+                // that in one line, and still moves down to get all of it.
+                var fullInset = Number.isFinite(box.edgeInset) ? Math.min(box.edgeInset, stage.width / 4) : 0;
+                var wanted = Math.min(size.width, stage.width - 2 * fullInset,
+                    Number.isFinite(box.maxWidth) ? Math.max(box.minWidth, box.maxWidth) : Infinity);
+                var fullWidth = function (candidate) { return candidate.width >= wanted - EPSILON; };
                 var findRow = function (accept) {
                     var found = rowCandidates.filter(function (row) {
                         return row.y > firstY && row.y - firstY <= box.fullWidthShift + EPSILON && row.candidates.some(accept);

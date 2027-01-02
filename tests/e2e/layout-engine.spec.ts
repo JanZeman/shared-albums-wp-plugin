@@ -1405,6 +1405,55 @@ test('left or right aligned top text keeps the width of the top box, only its li
     }
 });
 
+for (const [height, narrowed] of [[300, false], [230, true]] as const) {
+    test(`a wrapped second top line ${narrowed ? 'beside the arrows stays narrow and leaves the bottom text alone' : 'moves down below a button to get the full width'}`, async ({ page }) => {
+        await page.setContent(`<style>
+            body { margin:0 }
+            .jzsa-album { position:relative; width:384px; height:${height}px }
+            .swiper-button-prev, .swiper-button-next, .swiper-button-fullscreen { position:absolute; width:44px; height:44px; margin:0; padding:0 }
+            .swiper-button-prev { left:10px; top:calc(50% - 22px) } .swiper-button-next { right:10px; top:calc(50% - 22px) }
+            .swiper-button-fullscreen { right:0; top:0 }
+            .jzsa-info-stack-top { position:absolute; left:0; right:0; top:9px; display:flex; flex-direction:column; align-items:center; gap:4px }
+            .jzsa-info-stack-bottom { position:absolute; left:0; right:0; bottom:9px; display:flex; flex-direction:column; align-items:center }
+            .jzsa-info-box { box-sizing:border-box; font:14px/21px monospace; padding:4px 12px; max-width:360px }
+        </style><div class="jzsa-album" data-mode="slider" data-jzsa-controls-style="outline">
+            <button class="swiper-button-prev"></button><button class="swiper-button-next"></button><button class="swiper-button-fullscreen"></button>
+            <div class="jzsa-info-stack-top">
+                <div class="jzsa-info-box jzsa-info-top" data-jzsa-layout-role="info.top.primary">Short</div>
+                <div class="jzsa-info-box jzsa-info-top-secondary" data-jzsa-layout-role="info.top.secondary">${'words of the line '.repeat(4)}</div>
+            </div>
+            <div class="jzsa-info-stack-bottom">
+                <div class="jzsa-info-box jzsa-info-bottom" data-jzsa-layout-role="info.bottom">${'words of the line '.repeat(4)}</div>
+            </div>
+        </div>`);
+        for (const file of ['geometry.js', 'layout-engine.js', 'inline-adapter.js']) {
+            await page.addScriptTag({ path: resolve(process.cwd(), 'assets/js/layout', file) });
+        }
+        const result = await page.locator('.jzsa-album').evaluate((host) => {
+            const w = window as any;
+            const restore = w.JZSALayoutInlineAdapter.apply(host, w.JZSALayoutInlineAdapter.plan(host, w.JZSALayoutEngine));
+            const album = host.getBoundingClientRect();
+            const box = (name: string) => {
+                const r = host.querySelector(name)!.getBoundingClientRect();
+                return { width: r.width, top: r.top - album.top, below: album.bottom - r.bottom };
+            };
+            const out = { applied: !!restore, second: box('.jzsa-info-top-secondary'), bottom: box('.jzsa-info-bottom') };
+            if (restore) restore();
+            return out;
+        });
+        expect(result.applied).toBe(true);
+        if (narrowed) {
+            expect(result.second.width).toBeLessThan(320); // Between the arrows.
+            expect(result.bottom.width).toBeGreaterThan(350);
+        } else {
+            expect(result.second.width).toBeGreaterThan(350);
+            expect(result.second.top).toBeGreaterThanOrEqual(49.5); // 6 px below the button.
+            expect(result.bottom.width).toBeGreaterThan(350);
+        }
+        expect(result.bottom.below).toBeGreaterThanOrEqual(4); // Never onto the edge.
+    });
+}
+
 test('hovering one tile replans only that tile, not the whole visible gallery', async ({ page }) => {
     const tiles = Array.from({ length: 12 }, (_, index) => `<div class="jzsa-gallery-item" id="tile-${index}">
         <button class="jzsa-gallery-thumb-link-btn"></button><button class="jzsa-gallery-thumb-download-btn"></button></div>`).join('');
