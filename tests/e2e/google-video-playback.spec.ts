@@ -605,7 +605,8 @@ test.describe('Google video renditions - playback', () => {
         await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=m18$/);
         const time = await timeOf(page);
         await expect.poll(() => timeOf(page)).toBeGreaterThan(time + 1);
-        expect(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-one='))).toEqual(['jzsa-e2e-video-one=m22', 'jzsa-e2e-video-one=m18']);
+        // WebKit on macOS asks for a video twice, so compare the renditions, not the requests.
+        expect([...new Set(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-one=')))]).toEqual(['jzsa-e2e-video-one=m22', 'jzsa-e2e-video-one=m18']);
     });
 
     test('pause, seek, the next video and a return never play two sounds @cross-browser', async ({ page }) => {

@@ -130,7 +130,8 @@ test.describe('Google video renditions - adaptive quality', () => {
         expect(await renditionOf(page)).toBe('m22');
         expect(await inFrame(page).locator('video').count()).toBe(1);
         expect(await playingVideos(page)).toBe(1);
-        expect(google.requests.filter((id) => id.startsWith('jzsa-e2e-video-one='))).toEqual(['jzsa-e2e-video-one=m22']);
+        // WebKit on macOS asks for a video twice, so compare the renditions, not the requests.
+        expect([...new Set(google.requests.filter((id) => id.startsWith('jzsa-e2e-video-one=')))]).toEqual(['jzsa-e2e-video-one=m22']);
     });
 
     test('a video in a small box plays 360p @cross-browser', async ({ page }) => {

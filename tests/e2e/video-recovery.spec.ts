@@ -488,7 +488,8 @@ test.describe('Video recovery', () => {
         }
         await play(page);
         await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-two=m18$/);
-        expect(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-two'))).toEqual(['jzsa-e2e-video-two=m18']);
+        // WebKit on macOS asks for a video twice, so compare the renditions, not the requests.
+        expect([...new Set(google.requests.filter((key) => key.startsWith('jzsa-e2e-video-two')))]).toEqual(['jzsa-e2e-video-two=m18']);
     });
 
     test('a slow iCloud start keeps its slow look but leaves the next Google videos of the page in 720p @cross-browser', async ({ page }) => {

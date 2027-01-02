@@ -79,6 +79,8 @@ function fullAt(album: Locator, offsets: number[]): Promise<string[]> {
 async function step(page: Page, album: Locator, key: 'ArrowRight' | 'ArrowLeft'): Promise<void> {
     const index = () => album.evaluate((el: any) => el.swiper.realIndex);
     const before = await index();
+    // A key pressed before the viewer owns the keyboard is lost.
+    await expect.poll(() => album.evaluate((el: any) => el.swiper.keyboard.enabled), { timeout: 5_000 }).toBe(true);
     await page.keyboard.press(key);
     await expect.poll(index, { timeout: 5_000 }).not.toBe(before);
     await expect.poll(() => album.evaluate((el: any) => el.swiper.animating), { timeout: 5_000 }).toBe(false);
