@@ -29,8 +29,7 @@ import { execFileSync } from 'child_process';
  * - ZOOM: the layout is the same at every browser zoom and display scale: the same items
  *   are shown, in the same places. Differences under 0.01 px (EPSILON in geometry.js) never
  *   decide anything. Checked by tests/js/layout/layout-subpixel.test.js, not by this file.
- * - EDGE: left or right aligned text with no button on its side of the row
- *   starts at most 10 px from that edge.
+ * - MARGIN: text never touches the left or right edge; it keeps at least 4 px.
  */
 
 export interface LayoutViolation {
@@ -193,24 +192,9 @@ export async function layoutViolations(surface: Locator, options: { viewer?: boo
             const limit = isClassic ? 46 : 20;
             if (distance > limit) violations.push({ rule: 'COMPACT', detail: `${a.name} and ${b.name} are ${Math.round(distance)} px apart (limit ${limit})` });
         }
-        for (const item of items.filter((entry) => entry.el.classList.contains('jzsa-info-box'))) {
-            const align = getComputedStyle(item.el).textAlign;
-            // A button within the 6 px gap above or below still blocks that side.
-            const rowButtons = items.filter((other) => other.button && other.r.top < item.r.bottom + 6 && item.r.top - 6 < other.r.bottom);
-            // Open question for the owner: in the viewer, left and right aligned
-            // text is centered (also without the layout engine), so EDGE is
-            // checked only inline for now.
-            if (viewer) continue;
-            if (align === 'left' || align === 'start') {
-                const blocked = rowButtons.some((other) => other.r.right <= item.r.left + 1);
-                const inset = item.r.left - rootRect.left;
-                if (!blocked && inset > 10.5) violations.push({ rule: 'EDGE', detail: `left text ${item.name} starts ${Math.round(inset)} px from the edge` });
-            }
-            if (align === 'right' || align === 'end') {
-                const blocked = rowButtons.some((other) => other.r.left >= item.r.right - 1);
-                const inset = rootRect.right - item.r.right;
-                if (!blocked && inset > 10.5) violations.push({ rule: 'EDGE', detail: `right text ${item.name} ends ${Math.round(inset)} px from the edge` });
-            }
+        for (const item of items.filter((entry) => entry.el.classList.contains('jzsa-info-box') || entry.el.classList.contains('swiper-pagination'))) {
+            const inset = Math.min(item.r.left - rootRect.left, rootRect.right - item.r.right);
+            if (inset < 3.5) violations.push({ rule: 'MARGIN', detail: `${item.name} is ${inset.toFixed(1)} px from the side edge` });
         }
         for (const item of items.filter((entry) => entry.el.classList.contains('jzsa-info-box'))) {
             const style = getComputedStyle(item.el);

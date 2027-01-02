@@ -1385,6 +1385,26 @@ test('corner-aligned information keeps its side and starts at the edge inset whe
     expect(result.rightRight).toBeCloseTo(370, 0);
 });
 
+test('left or right aligned top text keeps the width of the top box, only its lines are aligned', async ({ page }) => {
+    await page.setContent(`<div class="jzsa-album swiper" data-jzsa-controls-style="classic" data-info-top-text-align="left"
+            data-info-top-secondary-text-align="right" style="position:relative; width:384px; height:300px">
+        <div class="jzsa-info-stack jzsa-info-stack-top">
+            <div class="jzsa-info-box jzsa-info-top">This text is left-aligned. This text is left-aligned.</div>
+            <div class="jzsa-info-box jzsa-info-top-secondary">This text is right-aligned. This text is right-aligned.</div>
+        </div>
+    </div>`);
+    await page.addStyleTag({ path: resolve(process.cwd(), 'assets/css/swiper-style.css') });
+    for (const name of ['.jzsa-info-top', '.jzsa-info-top-secondary']) {
+        const box = await page.locator(name).evaluate((element) => {
+            const own = element.getBoundingClientRect();
+            const album = element.closest('.jzsa-album')!.getBoundingClientRect();
+            return { width: own.width, fromCenter: Math.abs((own.left + own.right) / 2 - (album.left + album.right) / 2) };
+        });
+        expect(box.width, name).toBeGreaterThan(250); // Not squeezed into a third beside the corner.
+        expect(box.fromCenter, name).toBeLessThan(1);
+    }
+});
+
 test('hovering one tile replans only that tile, not the whole visible gallery', async ({ page }) => {
     const tiles = Array.from({ length: 12 }, (_, index) => `<div class="jzsa-gallery-item" id="tile-${index}">
         <button class="jzsa-gallery-thumb-link-btn"></button><button class="jzsa-gallery-thumb-download-btn"></button></div>`).join('');
