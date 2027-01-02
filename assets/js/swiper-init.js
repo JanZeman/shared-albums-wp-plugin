@@ -2092,7 +2092,8 @@
     // rendition (no 1080p for a 720p upload, some answer 500), so a start that fails
     // moves on to the next one in GOOGLE_VIDEO_ORDER. Never on to the original:
     // browsers report a missing rendition and a lost connection alike, and a failing
-    // connection must not start a download of hundreds of MB. Downloads keep the
+    // connection must not start a download of hundreds of MB. Only a video that has
+    // no rendition at all (isOriginalOnly) plays its original. Downloads keep the
     // original. With "auto", the adaptive quality (video-quality.js) picks the rendition
     // of each start (adaptiveUrl).
     var GOOGLE_VIDEO_ORDER = {
@@ -2110,6 +2111,35 @@
 
     function googleVideoOrder(quality) {
         return GOOGLE_VIDEO_ORDER[quality] || GOOGLE_VIDEO_ORDER.auto;
+    }
+
+    /**
+     * Whether Google has no web rendition of this video, so only its original can play.
+     * Only a 404 for each of them proves it: a lost connection, a server error or a
+     * rendition that exists never reads as one. No Referer, as for playback.
+     */
+    function isOriginalOnly(url) {
+        var parsed = parseGoogleVideoUrl(url);
+        if (!parsed || !window.fetch) {
+            return Promise.resolve(false);
+        }
+        return Promise.all(['m18', 'm22', 'm37'].map(function(rendition) {
+            var abort = window.AbortController ? new AbortController() : null;
+            return window.fetch(parsed.base + '=' + rendition, {
+                referrerPolicy: 'no-referrer',
+                cache: 'no-store',
+                signal: abort ? abort.signal : undefined
+            }).then(function(response) {
+                if (abort) {
+                    abort.abort(); // The status is all that is wanted.
+                }
+                return response.status === 404;
+            }, function() {
+                return false;
+            });
+        })).then(function(missing) {
+            return missing.indexOf(false) === -1;
+        });
     }
 
     /** URL a video element plays: the first rendition of video-quality instead of the original. */
@@ -3687,6 +3717,32 @@
                     playNow(s);
                     return;
                 }
+                if (s.checkingOriginal) {
+                    armDeadline();
+                    return;
+                }
+                if (!hasPlayed(s) && reason === 'error' && !s.originalChecked && isGoogleRendition(src)) {
+                    s.originalChecked = true;
+                    s.checkingOriginal = true;
+                    armDeadline(); // A check that never answers ends like any start without data.
+                    isOriginalOnly(src).then(function(only) {
+                        if (session !== s) {
+                            return;
+                        }
+                        s.checkingOriginal = false;
+                        if (!only) {
+                            recover(reason);
+                            return;
+                        }
+                        videoEl._jzsaOriginalOnly = true;
+                        var original = originalVideoUrl(src);
+                        trace('original-only', { to: shortMediaUrl(original) });
+                        switchSource(videoEl, original, 0);
+                        armDeadline();
+                        playNow(s);
+                    });
+                    return;
+                }
                 if (s.retries >= MAX_RETRIES) {
                     failPlayback('retries-used', { trigger: reason });
                     return;
@@ -3701,7 +3757,7 @@
                     $wrapper.addClass('jzsa-video-buffering');
                 }
                 // A start begins again with the rendition it would start with; a video part way keeps its own.
-                var again = hasPlayed(s) ? src : adaptiveUrl(videoEl, src, false) || videoPlaybackUrl(src, videoEl._jzsaVideoQuality);
+                var again = hasPlayed(s) || videoEl._jzsaOriginalOnly ? src : adaptiveUrl(videoEl, src, false) || videoPlaybackUrl(src, videoEl._jzsaVideoQuality);
                 trace('heal-start', { reason: reason, attempt: s.retries });
                 function load(url) {
                     switchSource(videoEl, url, s.position);
@@ -4105,7 +4161,7 @@
                 var src = videoEl.getAttribute('src') || '';
                 var picked = s.position ? '' : adaptiveUrl(videoEl, src, true);
                 if (again) {
-                    switchSource(videoEl, s.position ? src : picked || videoPlaybackUrl(src, videoEl._jzsaVideoQuality), s.position);
+                    switchSource(videoEl, s.position || videoEl._jzsaOriginalOnly ? src : picked || videoPlaybackUrl(src, videoEl._jzsaVideoQuality), s.position);
                 } else if (picked && picked !== src && !keepLoadedAhead(videoEl, src, picked)) {
                     switchSource(videoEl, picked, 0);
                 }

@@ -338,7 +338,12 @@ test.describe('Google video renditions - playback', () => {
 
     test('loading ahead never downloads an original, and neither does a click @cross-browser', async ({ page, browserName }) => {
         test.setTimeout(60_000); // The click's own error may take up to its 45 s below.
-        for (const rendition of ['m22', 'm37', 'm18']) google.missing.add(`jzsa-e2e-video-two=${rendition}`);
+        for (const rendition of ['m22', 'm37']) google.missing.add(`jzsa-e2e-video-two=${rendition}`);
+        // One rendition fails without being missing, so the original stays out of it.
+        await page.route(/jzsa-e2e-video-two=m18$/, (route) => {
+            google.requests.push('jzsa-e2e-video-two=m18');
+            return route.fulfill({ status: 500, body: '', headers: { 'access-control-allow-origin': '*' } });
+        });
         await gotoFixture(page, FIXTURE_URL);
         await play(page);
         // A failed load ahead tries no other rendition. WebKit gets no byte ranges from a
@@ -351,8 +356,9 @@ test.describe('Google video renditions - playback', () => {
             expect(google.requests).not.toContain(`jzsa-e2e-video-two=${rendition}`);
         }
 
-        // Browsers report a missing rendition and a lost connection alike: the visitor gets
-        // the error to try again, not a download of the original (Step 3, decision Q3).
+        // A video element reports a missing rendition, a server error and a lost connection
+        // alike: unless all renditions answer 404, the visitor gets the error to try again,
+        // not a download of the original.
         await showVideoTwo(page);
         await page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`).click();
         await expect(page.locator(`${ALBUM} .swiper-slide-active .plyr__control--overlaid`)).toHaveClass(/jzsa-plyr-error/, { timeout: 45_000 });

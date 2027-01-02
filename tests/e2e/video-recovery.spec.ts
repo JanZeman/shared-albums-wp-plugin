@@ -19,13 +19,13 @@ const BIG = `${ALBUM} .swiper-slide-active .plyr__control--overlaid`;
 const VIDEO_720P = readFileSync(resolve(__dirname, 'fixtures/video-14s.mp4'));
 const VIDEO_1080P = readFileSync(resolve(__dirname, 'fixtures/video-14s-1080p.mp4'));
 
-type Google = { requests: string[]; missing: Set<string>; held: Set<string>; release: () => void };
+type Google = { requests: string[]; missing: Set<string>; broken: Set<string>; held: Set<string>; release: () => void };
 
 /** Google's video URLs, with byte ranges; requests for a held name wait until released. */
 async function serveGoogleVideos(page: Page): Promise<Google> {
     let release = () => {};
     let released = new Promise<void>((done) => { release = done; });
-    const google: Google = { requests: [], missing: new Set(), held: new Set(), release: () => release() };
+    const google: Google = { requests: [], missing: new Set(), broken: new Set(), held: new Set(), release: () => release() };
     google.release = () => { release(); released = new Promise<void>((done) => { release = done; }); };
     await page.route(/googleusercontent\.com\/.*=(dv|m\d+)$/, async (route) => {
         const [, name, rendition] = /\/([^/=]+)=(\w+)$/.exec(route.request().url())!;
@@ -34,8 +34,9 @@ async function serveGoogleVideos(page: Page): Promise<Google> {
         if (google.held.has(name)) {
             await released;
         }
-        if (google.missing.has(key)) {
-            await route.fulfill({ status: 404, body: '' }).catch(() => {});
+        if (google.missing.has(key) || google.broken.has(key)) {
+            // Google lets the page read these answers.
+            await route.fulfill({ status: google.missing.has(key) ? 404 : 500, body: '', headers: { 'access-control-allow-origin': '*' } }).catch(() => {});
             return;
         }
         const video = rendition === 'm37' ? VIDEO_1080P : VIDEO_720P;
@@ -303,14 +304,28 @@ test.describe('Video recovery', () => {
         expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(false);
     });
 
-    test('a start whose web renditions all fail shows the error and never downloads the original @cross-browser', async ({ page }) => {
+    for (const [name, broken] of [['all answer an error', ['m22', 'm37', 'm18']], ['are missing except one that answers an error', ['m18']]] as const) {
+        test(`a start whose web renditions ${name} shows the error and never downloads the original @cross-browser`, async ({ page }) => {
+            for (const rendition of ['m22', 'm37', 'm18']) {
+                ((broken as readonly string[]).includes(rendition) ? google.broken : google.missing).add(`jzsa-e2e-video-one=${rendition}`);
+            }
+            await ready(page);
+            await page.locator(BIG).click();
+
+            await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 45_000 });
+            expect(google.requests).not.toContain('jzsa-e2e-video-one=dv');
+            expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+        });
+    }
+
+    test('a video without any web rendition plays its original @cross-browser', async ({ page }) => {
         for (const rendition of ['m22', 'm37', 'm18']) google.missing.add(`jzsa-e2e-video-one=${rendition}`);
         await ready(page);
         await page.locator(BIG).click();
 
-        await expect(page.locator(BIG)).toHaveClass(/jzsa-plyr-error/, { timeout: 45_000 });
-        expect(google.requests).not.toContain('jzsa-e2e-video-one=dv');
-        expect(await page.locator(PLAYER).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+        await expect.poll(() => timeOf(page), { timeout: 20_000 }).toBeGreaterThan(1);
+        await expect(page.locator(PLAYER)).toHaveAttribute('src', /video-one=dv/);
+        await expect(page.locator(BIG)).not.toHaveClass(/jzsa-plyr-error/);
     });
 
     test('a video that fails again after every recovery gives up, paused at its moment, and a click goes on from there @cross-browser', async ({ page }) => {

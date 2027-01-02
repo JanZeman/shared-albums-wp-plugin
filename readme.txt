@@ -176,7 +176,6 @@ Contact: support@janzeman.com
 * Changed: Redesigned admin pages, Guide and Community Directory.
 * Changed: Video controls are no longer blue. Set video-controls-color="#00b2ff" to get blue back.
 * Changed: A click on a playing video no longer pauses it (use its control bar), and a paused video stays at its moment when the lightbox or fullscreen opens or closes.
-* Changed: A video that Google offers only as the original file now needs video-quality="original".
 * Fixed: Google Photos videos start faster and recover better, large albums scroll more smoothly, and they no longer crash Safari on iPhone and iPad.
 
 = 3.0.32 =
