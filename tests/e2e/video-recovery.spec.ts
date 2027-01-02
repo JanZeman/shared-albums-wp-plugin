@@ -715,8 +715,8 @@ test.describe('Video recovery', () => {
             expect(look.arc, style).toMatch(blue);
         }
 
-        // The control bar (built with the player, on the first click): buttons and the dot
-        // of the progress bar take the color too, the time stays white.
+        // The control bar (built with the player, on the first click): times and the dot
+        // of the progress bar take the color too.
         for (const style of CONTROLS_STYLES) {
             await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
             const bar = await page.locator(BIG).evaluate((button, classic) => {
@@ -727,14 +727,27 @@ test.describe('Video recovery', () => {
                     ring: getComputedStyle(restart).borderTopColor,
                     dot: getComputedStyle(controls.querySelector('input[data-plyr="seek"]')!).getPropertyValue('--plyr-range-thumb-background'),
                     time: getComputedStyle(controls.querySelector('.plyr__time')!).color,
+                    weight: getComputedStyle(controls.querySelector('.plyr__time')!).fontWeight,
                 };
             }, style === 'classic');
             expect(bar.icon, style).toMatch(blue);
             if (style !== 'classic') expect(bar.ring, style).toMatch(blue);
             expect(bar.dot, style).toMatch(/00b2ff/i);
-            expect(bar.time, style).toBe('rgb(255, 255, 255)');
+            expect(bar.time, style).toMatch(blue);
+            expect(bar.weight, style).toBe('600');
         }
         await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
+
+        // Playing, a hovered Classic button keeps the color too.
+        google.held.clear();
+        google.release();
+        await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
+        const restart = page.locator(`${ALBUM} .plyr__controls [data-plyr="restart"]`).first();
+        const box = (await restart.boundingBox())!; // The mouse over it, whatever lies on top meanwhile.
+        await page.mouse.move(box.x + box.width / 2, box.y - 40);
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await expect.poll(() => restart.evaluate((button) => button.matches(':hover'))).toBe(true);
+        await expect(restart).toHaveCSS('color', 'rgb(0, 178, 255)');
     });
 
     test('a start the browser calls playing but that never moves still gives up at its start limit, loads nothing ahead, and never counts as started @cross-browser', async ({ page }) => {

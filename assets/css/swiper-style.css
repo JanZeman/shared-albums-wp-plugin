@@ -3740,10 +3740,17 @@ html.jzsa-lightbox-open body {
     --plyr-range-thumb-background: var(--jzsa-video-controls-color, #fff);
 }
 
-/* The buttons of the control bar take the color too; the times stay white, which reads
-   best on the black bar. Hovered buttons keep Plyr's white icon on the tinted background. */
-.jzsa-video-wrapper .plyr .plyr__controls button.plyr__control:not(:hover):not(:focus-visible) {
+/* The buttons and times of the control bar take the color too. A hovered button keeps
+   its color; only its background changes. */
+.jzsa-video-wrapper .plyr .plyr__controls button.plyr__control,
+.jzsa-video-wrapper .plyr .plyr__controls .plyr__time {
     color: var(--jzsa-video-controls-color, #fff);
+}
+
+/* Readable in any color: the same weight and dark shade as the length under the big button. */
+.jzsa-video-wrapper .plyr .plyr__controls .plyr__time {
+    font-weight: 600;
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.8);
 }
 
 /* Responsive Plyr controls          */

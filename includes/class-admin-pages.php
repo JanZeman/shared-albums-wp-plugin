@@ -2784,9 +2784,9 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<h3 data-jzsa-anchor="video-classic-controls-with-color"><?php echo 'Sample 61: ' . esc_html__( 'Video - Classic Controls with a Color', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'The same sample with controls-style="classic". The color applies to the video buttons, the length under the big play button and the progress and volume sliders; the times in the control bar stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+							<p><?php esc_html_e( 'The same sample with controls-style="classic". One color covers all video controls, the same one in controls-color covers the album buttons and the counter. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="classic" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="classic" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35" controls-color="#FF6B35"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2802,9 +2802,9 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<h3 data-jzsa-anchor="video-outline-controls-with-color"><?php echo 'Sample 62: ' . esc_html__( 'Video - Outline Controls with a Color', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'The same sample with controls-style="outline". The color applies to the video buttons, the length under the big play button and the progress and volume sliders; the times in the control bar stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+							<p><?php esc_html_e( 'The same sample with controls-style="outline". One color covers all video controls, the same one in controls-color covers the album buttons and the counter. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="outline" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="outline" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35" controls-color="#FF6B35"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
@@ -2820,9 +2820,9 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<h3 data-jzsa-anchor="video-soft-controls-with-color"><?php echo 'Sample 63: ' . esc_html__( 'Video - Soft Controls with a Color', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'The same sample with controls-style="soft". The color applies to the video buttons, the length under the big play button and the progress and volume sliders; the times in the control bar stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+							<p><?php esc_html_e( 'The same sample with controls-style="soft". One color covers all video controls, the same one in controls-color covers the album buttons and the counter. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="soft" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35"]';
+							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="soft" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35" controls-color="#FF6B35"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
