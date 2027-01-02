@@ -225,6 +225,10 @@ $pages = array(
 			)
 		),
 	),
+	'slideshow-no-counter-fixture' => array(
+		'title'   => 'Slideshow Without Counter Fixture',
+		'content' => '[jzsa-album link="' . $album_link . '" mode="slider" slideshow="auto" info-bottom=""]',
+	),
 	'slideshow-fixture' => array(
 		'title'   => 'Slideshow Fixture',
 		'content' => implode(

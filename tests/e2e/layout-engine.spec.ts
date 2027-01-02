@@ -81,6 +81,18 @@ for (const style of ['classic', 'outline', 'soft', 'circular']) {
     });
 }
 
+test('the play button of a running slideshow without a counter stays in the middle @cross-browser', async ({ page }) => {
+    await gotoFixture(page, '/?pagename=slideshow-no-counter-fixture');
+    const album = page.locator('.jzsa-album').first();
+    await album.scrollIntoViewIfNeeded();
+    await expect(album.locator(':scope > .swiper-slideshow-progress')).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => album.evaluate((el) => {
+        const middle = (box: DOMRect) => box.left + box.width / 2;
+        const button = el.querySelector(':scope > .swiper-button-play-pause')!.getBoundingClientRect();
+        return Math.abs(middle(button) - middle(el.getBoundingClientRect()));
+    })).toBeLessThan(1);
+});
+
 test('progressive degradation warns the authorized admin and sends no warning to visitors', async ({ page }) => {
     // Keep the WordPress album and layout behavior real without relying on public photo delivery.
     await page.route('https://lh3.googleusercontent.com/**', (route) => route.fulfill({

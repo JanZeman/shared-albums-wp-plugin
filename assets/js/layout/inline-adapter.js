@@ -427,7 +427,13 @@
         Array.prototype.forEach.call(boxes, function (box) { if (measurable(box)) movable.add(box); });
         var obstacles = Array.prototype.filter.call(host.querySelectorAll(slider ? CONTROL_SELECTOR : TILE_CONTROL_SELECTOR), function (element) {
             return measurable(element) && !movable.has(element);
-        }).map(rect);
+        }).map(function (element) {
+            var r = rect(element);
+            // The thin progress bar sits closer under the play button than the layout's
+            // gap. Text keeps clear of it; the button does not move aside for it.
+            if (element.classList.contains('swiper-slideshow-progress')) r.textOnly = true;
+            return r;
+        });
         if (galleryTile || carouselTile) {
             // Some galleries place their shared controls beside the album under
             // the shell. They still occupy pixels on every tile's surface.
