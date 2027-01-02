@@ -53,6 +53,34 @@ test('text that fits is not cut on a surface of a fractional width @cross-browse
     }
 });
 
+// The button is hidden until the visitor points at the photo: a counter moved above it
+// would float in the middle of the photo.
+for (const style of ['classic', 'outline', 'soft', 'circular']) {
+    test(`the counter pill of a running slideshow stays at the bottom, under the play button, in the ${style} style @cross-browser`, async ({ page }) => {
+        await gotoFixture(page, '/?pagename=slideshow-fixture');
+        const album = page.locator('.jzsa-album').first();
+        await album.scrollIntoViewIfNeeded();
+        const pill = album.locator(':scope > .swiper-pagination');
+        await expect(pill).toBeVisible({ timeout: 20_000 });
+        await album.evaluate((el, value) => {
+            el.setAttribute('data-jzsa-controls-style', value);
+            (window as any).jQuery(el).trigger('jzsa:fullscreen-state');
+        }, style);
+        await page.waitForTimeout(1500);
+        const place = await album.evaluate((el) => {
+            const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+            const counter = box(':scope > .swiper-pagination');
+            const button = box(':scope > .swiper-button-play-pause');
+            return {
+                underCounter: el.getBoundingClientRect().bottom - counter.bottom,
+                counterBelowButton: counter.top + counter.height / 2 - (button.top + button.height / 2),
+            };
+        });
+        expect(place.underCounter).toBeLessThan(20);
+        expect(place.counterBelowButton).toBeGreaterThan(0);
+    });
+}
+
 test('progressive degradation warns the authorized admin and sends no warning to visitors', async ({ page }) => {
     // Keep the WordPress album and layout behavior real without relying on public photo delivery.
     await page.route('https://lh3.googleusercontent.com/**', (route) => route.fulfill({

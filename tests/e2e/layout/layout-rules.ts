@@ -113,9 +113,20 @@ export async function layoutViolations(surface: Locator, options: { viewer?: boo
                 violations.push({ rule: 'INSIDE', detail: `mosaic at ${fmt(r)} leaves ${Math.round(rootRect.width)}x${Math.round(rootRect.height)}` });
             }
         });
+        // A Classic play button is an invisible hit area around a small glyph, and the
+        // stylesheet puts the counter pill under the glyph, inside that area. The two
+        // are compared by what the visitor sees.
+        const classic = (root.closest('[data-jzsa-controls-style]')?.getAttribute('data-jzsa-controls-style') ?? 'classic') === 'classic';
+        const seen = (item: Item, other: Item): DOMRect => {
+            if (!classic || !item.el.classList.contains('swiper-button-play-pause') ||
+                !other.el.classList.contains('swiper-pagination')) return item.r;
+            const glyph = parseFloat(getComputedStyle(item.el, '::after').height);
+            if (!(glyph > 0 && glyph < item.r.height)) return item.r;
+            return new DOMRect(item.r.left, item.r.top + (item.r.height - glyph) / 2, item.r.width, glyph);
+        };
         for (let i = 0; i < items.length; i++) {
             for (let j = i + 1; j < items.length; j++) {
-                const a = items[i].r, b = items[j].r;
+                const a = seen(items[i], items[j]), b = seen(items[j], items[i]);
                 const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
                 const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
                 if (w > 0.5 && h > 0.5 && w * h > 2) {

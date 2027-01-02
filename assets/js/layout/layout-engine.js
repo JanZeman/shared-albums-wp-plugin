@@ -108,9 +108,12 @@
             if (box.ellipsisFirst && Number.isFinite(box.ellipsisHeight) && box.ellipsisHeight < size.height) {
                 rowHeights.push(box.ellipsisHeight);
             }
+            // Some surfaces take room from text only, not from controls.
+            var blocking = box.kind === 'control' ?
+                obstacles.filter(function (obstacle) { return !obstacle.textOnly; }) : obstacles;
             var alternatives = (box.alternativeY || []).slice();
             if (box.allowVerticalShift) {
-                obstacles.forEach(function (obstacle) {
+                blocking.forEach(function (obstacle) {
                     rowHeights.forEach(function (height) {
                         alternatives.push(obstacle.y + obstacle.height + input.gap);
                         alternatives.push(obstacle.y - height - input.gap);
@@ -172,7 +175,7 @@
                     var verticalGap = box.lockX ? Math.max(input.gap, ARROW_BUTTON_GAP) : 0;
                     var intervals = geometry.freeIntervals(bounds,
                         { x: bounds.x, y: y - verticalGap, width: bounds.width, height: height + 2 * verticalGap },
-                        obstacles, box.lockX ? 0 : input.gap);
+                        blocking, box.lockX ? 0 : input.gap);
                     intervals.forEach(function (range) {
                         if (box.lockX) {
                             var lockedX = Number.isFinite(box.preferredX) ? box.preferredX :

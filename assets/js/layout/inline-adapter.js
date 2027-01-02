@@ -449,8 +449,10 @@
         // fullscreen the same button that opened it (an iPhone has no Escape key).
         var inFullscreen = !!album && (album.classList.contains('jzsa-pseudo-fullscreen') ||
             album.ownerDocument.fullscreenElement === album || album.ownerDocument.webkitFullscreenElement === album);
+        var playRect = null;
         actions.forEach(function (action, index) {
             var r = rect(action);
+            if (action.classList.contains('swiper-button-play-pause')) playRect = r;
             var center = r.x + r.width / 2;
             // A control larger than a tiny photo overflows on the side away
             // from its authored corner; it still belongs to that corner.
@@ -468,6 +470,19 @@
                 measurement: { state: 'known', width: r.width, height: r.height } });
         });
         var previousTop;
+        // The stylesheet puts a slider's counter pill at the bottom, under the play
+        // button, closer to it and to the progress bar than the layout's gap. It stays
+        // there while it fits whole and nothing covers it; moved, it would float above
+        // a button that is hidden until the visitor points at the photo.
+        function staysUnderPlayButton(r, naturalWidth, align) {
+            return align === 'center' && !!playRect && stage.height >= 150 &&
+                naturalWidth <= r.width + 0.5 && r.x >= stage.x && r.x + r.width <= stage.x + stage.width &&
+                r.y + r.height <= stage.y + stage.height && r.y + r.height / 2 > playRect.y + playRect.height / 2 &&
+                !obstacles.some(function (other) {
+                    return other.x < r.x + r.width && r.x < other.x + other.width &&
+                        other.y < r.y + r.height && r.y < other.y + other.height;
+                });
+        }
         var videoHidden = videoBarHiddenIds(host);
         Array.prototype.forEach.call(boxes, function (box, index) {
             if (!measurable(box) || videoHidden.indexOf(boxId(box, index)) >= 0) return;
@@ -507,6 +522,11 @@
                 }
             }
             var id = boxId(box, index);
+            if (id === 'info.pagination' && staysUnderPlayButton(r, naturalWidth, align)) {
+                // Other text keeps clear of it; the buttons do not move for it.
+                obstacles.push({ x: r.x, y: r.y, width: r.width, height: r.height, textOnly: true });
+                return;
+            }
             var item = { id: id, kind: 'info', priority: infoPriority(id), anchor: align, y: r.y, order: actions.length + index,
                 minWidth: Math.min(naturalWidth, minimumEllipsisWidth(box)), wrap: style.whiteSpace !== 'nowrap',
                 // Text the author lets wrap is shown whole; other text ends with "...".
