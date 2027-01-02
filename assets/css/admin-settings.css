@@ -70,7 +70,7 @@
 }
 
 .jzsa-admin-page-logo {
-	filter: grayscale(1);
+	mix-blend-mode: multiply; /* The white background of the logo takes the page colour. */
 	width: 48px;
 	height: 48px;
     object-fit: contain;
