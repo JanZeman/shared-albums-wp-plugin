@@ -439,7 +439,9 @@
 /* Existing Plyr actions only; no vendor source or playback logic is changed. */
 /* The big play button looks like the album's own buttons; its triangle takes the video controls color. */
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .jzsa-video-wrapper .plyr__control--overlaid {
-	border: 1px solid var(--jzsa-new-control-border);
+	/* The ring takes the video controls color too; without one it stays as the style draws it. */
+	--jzsa-video-ring: color-mix(in srgb, var(--jzsa-video-controls-color) 60%, transparent);
+	border: 1px solid var(--jzsa-video-ring, var(--jzsa-new-control-border));
 	border-radius: 50%;
 	background: var(--jzsa-new-control-surface) !important;
 }

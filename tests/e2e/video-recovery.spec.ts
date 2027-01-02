@@ -692,6 +692,8 @@ test.describe('Video recovery', () => {
                         triangle: classic ? getComputedStyle(svg!).color : getComputedStyle(button, '::before').backgroundColor,
                         duration: getComputedStyle(wrapper.querySelector('.jzsa-video-duration')!).color,
                         arc: getComputedStyle(button, '::after').borderTopColor,
+                        ring: getComputedStyle(button).borderTopColor,
+                        shade: getComputedStyle(wrapper.querySelector('.jzsa-video-duration')!).textShadow,
                     };
                 }, style === 'classic');
             }
@@ -703,6 +705,8 @@ test.describe('Video recovery', () => {
         for (const [style, look] of Object.entries(idle)) {
             expect(look.triangle, style).toMatch(blue);
             expect(look.duration, style).toMatch(blue);
+            expect(look.shade, style).not.toBe('none');
+            if (style !== 'classic') expect(look.ring, style).toMatch(blue); // Classic draws no ring.
         }
         google.held.add('jzsa-e2e-video-one');
         await page.locator(BIG).click();

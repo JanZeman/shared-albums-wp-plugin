@@ -3361,6 +3361,9 @@ html.jzsa-lightbox-open body {
     font-size: 10px;
     line-height: 1;
     color: var(--jzsa-video-controls-color, #fff);
+    /* Small digits over a photo: a dark shade keeps them readable in any color. */
+    font-weight: 600;
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.8);
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.02em;
     white-space: nowrap;

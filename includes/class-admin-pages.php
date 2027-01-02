@@ -2784,7 +2784,7 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<h3 data-jzsa-anchor="video-classic-controls-with-color"><?php echo 'Sample 61: ' . esc_html__( 'Video - Classic Controls with a Color', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'The same sample with controls-style="classic". The color applies to the progress and volume sliders; the buttons stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+							<p><?php esc_html_e( 'The same sample with controls-style="classic". The color applies to the big play button, the length under it and the progress and volume sliders; the buttons in the control bar stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="classic" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35"]';
 						?>
@@ -2802,7 +2802,7 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<h3 data-jzsa-anchor="video-outline-controls-with-color"><?php echo 'Sample 62: ' . esc_html__( 'Video - Outline Controls with a Color', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'The same sample with controls-style="outline". The color applies to the progress and volume sliders; the buttons stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+							<p><?php esc_html_e( 'The same sample with controls-style="outline". The color applies to the big play button, the length under it and the progress and volume sliders; the buttons in the control bar stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="outline" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35"]';
 						?>
@@ -2820,7 +2820,7 @@ class JZSA_Admin_Pages {
 
 					<div class="jzsa-sample-card">
 						<h3 data-jzsa-anchor="video-soft-controls-with-color"><?php echo 'Sample 63: ' . esc_html__( 'Video - Soft Controls with a Color', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-							<p><?php esc_html_e( 'The same sample with controls-style="soft". The color applies to the progress and volume sliders; the buttons stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+							<p><?php esc_html_e( 'The same sample with controls-style="soft". The color applies to the big play button, the length under it and the progress and volume sliders; the buttons in the control bar stay white. Compare samples 61 to 63: only the style differs.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
 							$sample_shortcode = '[jzsa-album link="' . $video_sample_link . '" mode="slider" viewer="lightbox" controls-style="soft" limit="8" order="newest" corner-radius="16" video-controls-color="#FF6B35"]';
 						?>
