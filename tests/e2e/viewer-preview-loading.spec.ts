@@ -197,16 +197,15 @@ test.describe('Viewer shows the preview while the full photo loads', () => {
         const second = await expectPreviewShown(album);
 
         await releaseHeld(gate, first.full);
+        // The earlier slide gets its own full photo, however long it takes to arrive.
+        await expect.poll(() => album.evaluate((el: any, i: number) => {
+            return el.querySelector('.swiper-slide[data-jzsa-global-index="' + i + '"] img.jzsa-progressive-image').getAttribute('src');
+        }, first.index), { timeout: 15_000 }).toBe(first.full);
         await page.waitForTimeout(500);
         const now = await activeImage(album);
         expect(now.index).toBe(second.index);
         expect(now.src).toBe(second.src);
         expect(now.waiting).toBe(false);
-        // The earlier slide got its own full photo.
-        const previous = await album.evaluate((el: any, i: number) => {
-            return el.querySelector('.swiper-slide[data-jzsa-global-index="' + i + '"] img.jzsa-progressive-image').getAttribute('src');
-        }, first.index);
-        expect(previous).toBe(first.full);
     });
 
     test('a slide with nothing loaded yet shows the loader until its preview arrives', async ({ page }) => {

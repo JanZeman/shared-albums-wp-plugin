@@ -743,6 +743,7 @@ test.describe('Video recovery', () => {
         google.release();
         await expect(page.locator(ALBUM)).toHaveClass(/jzsa-video-playing/, { timeout: 10_000 });
         const restart = page.locator(`${ALBUM} .plyr__controls [data-plyr="restart"]`).first();
+        await restart.scrollIntoViewIfNeeded(); // A tall theme header leaves the bar below the window.
         const box = (await restart.boundingBox())!; // The mouse over it, whatever lies on top meanwhile.
         await page.mouse.move(box.x + box.width / 2, box.y - 40);
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
