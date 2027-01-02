@@ -138,6 +138,18 @@ describe('rule: text beside the top buttons is vertically centered with them', (
         expect(place(result, 'title')).toMatchObject({ rect: { y: 10, height: 44 }, fill: true });
     });
 
+    test('two lines a little taller than the buttons give up padding to match them', () => {
+        const result = computeLayout({ stage, gap: 6, obstacles: buttons, items: [text('title', 200, {
+            rowBand: band, wrap: true, ellipsisFirst: false, verticalPadding: 8, measurement: known(200, 50) })] });
+        expect(place(result, 'title')).toMatchObject({ rect: { y: 10, height: 44 }, fill: true });
+    });
+
+    test('two lines taller than the buttons even without padding keep their height', () => {
+        const result = computeLayout({ stage, gap: 6, obstacles: buttons, items: [text('title', 200, {
+            rowBand: band, wrap: true, ellipsisFirst: false, verticalPadding: 8, measurement: known(200, 56) })] });
+        expect(place(result, 'title').rect).toMatchObject({ y: 10, height: 56 });
+    });
+
     test('three lines are top aligned and simply grow', () => {
         const result = computeLayout({ stage, gap: 6, obstacles: buttons, items: [text('title', 200, {
             rowBand: band, wrap: true, ellipsisFirst: false, measurement: known(200, 60) })] });

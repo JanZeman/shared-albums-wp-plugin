@@ -155,7 +155,10 @@
                 var candidates = [];
                 if (y < stage.y - EPSILON || !rowHeights.some(function (height) { return y + height <= stage.y + stage.height + EPSILON; })) return candidates;
                 var heights = rowHeights.slice();
-                if (band && multiline && y === band.y && size.height <= band.height + EPSILON && box.ellipsisFirst !== true) heights = [band.height];
+                // A box a little taller than the row gives up padding, down to
+                // 1px above and below its text.
+                var squeeze = Math.max(0, (box.verticalPadding || 0) - 2);
+                if (band && multiline && y === band.y && size.height - squeeze <= band.height + EPSILON && box.ellipsisFirst !== true) heights = [band.height];
                 heights.forEach(function (height) {
                     if (y + height > stage.y + stage.height + EPSILON) return;
                     // Controls only need to stay clear of each other; text keeps the gap.

@@ -511,6 +511,7 @@
                 minWidth: Math.min(naturalWidth, minimumEllipsisWidth(box)), wrap: style.whiteSpace !== 'nowrap',
                 // Text the author lets wrap is shown whole; other text ends with "...".
                 ellipsisFirst: style.whiteSpace === 'nowrap', ellipsisHeight: ellipsisMeasurement ? ellipsisMeasurement.height : r.height,
+                verticalPadding: (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0),
                 allowVerticalShift: true,
                 measurement: measurement };
             if (cornerMaxWidth !== null) item.maxWidth = cornerMaxWidth;
@@ -1066,6 +1067,9 @@
                 set(box, 'display', 'flex');
                 set(box, 'flex-direction', 'column');
                 set(box, 'justify-content', 'center');
+                // The padding gives way, so the box is no taller than the button.
+                set(box, 'padding-top', '0px');
+                set(box, 'padding-bottom', '0px');
             }
             ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'].forEach(function (property) {
                 set(box, property, '0px');
