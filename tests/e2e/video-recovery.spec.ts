@@ -714,6 +714,27 @@ test.describe('Video recovery', () => {
         for (const [style, look] of Object.entries(await colors())) {
             expect(look.arc, style).toMatch(blue);
         }
+
+        // The control bar (built with the player, on the first click): buttons and the dot
+        // of the progress bar take the color too, the time stays white.
+        for (const style of CONTROLS_STYLES) {
+            await page.locator(ALBUM).evaluate((album, name) => album.setAttribute('data-jzsa-controls-style', name), style);
+            const bar = await page.locator(BIG).evaluate((button, classic) => {
+                const controls = button.closest('.jzsa-video-wrapper')!.querySelector('.plyr__controls')!;
+                const restart = controls.querySelector('[data-plyr="restart"]')!;
+                return {
+                    icon: classic ? getComputedStyle(restart).color : getComputedStyle(restart, '::before').backgroundColor,
+                    ring: getComputedStyle(restart).borderTopColor,
+                    dot: getComputedStyle(controls.querySelector('input[data-plyr="seek"]')!).getPropertyValue('--plyr-range-thumb-background'),
+                    time: getComputedStyle(controls.querySelector('.plyr__time')!).color,
+                };
+            }, style === 'classic');
+            expect(bar.icon, style).toMatch(blue);
+            if (style !== 'classic') expect(bar.ring, style).toMatch(blue);
+            expect(bar.dot, style).toMatch(/00b2ff/i);
+            expect(bar.time, style).toBe('rgb(255, 255, 255)');
+        }
+        await page.locator(ALBUM).evaluate((album) => album.removeAttribute('data-jzsa-controls-style'));
     });
 
     test('a start the browser calls playing but that never moves still gives up at its start limit, loads nothing ahead, and never counts as started @cross-browser', async ({ page }) => {

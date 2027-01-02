@@ -506,7 +506,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							</tr>
 							<tr>
 								<td><code>video-controls-color</code></td>
-									<td><?php esc_html_e( 'Accent color for the big play button, the video length under it and the progress and volume sliders in inline mode. The buttons in the control bar stay white. Any valid CSS hex color (e.g. "#00b2ff", "#FF69B4"). Use viewer-video-controls-color for Lightbox and Fullscreen, then use mode-specific overrides only when one viewer mode needs a different color.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
+									<td><?php esc_html_e( 'Accent color for the video buttons, the length under the big play button and the progress and volume sliders in inline mode. The times in the control bar stay white. Any valid CSS hex color (e.g. "#00b2ff", "#FF69B4"). Use viewer-video-controls-color for Lightbox and Fullscreen, then use mode-specific overrides only when one viewer mode needs a different color.', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 								<td><code>#RRGGBB</code>, <code>rgb()</code>, <code>rgba()</code>, <code>hsl()</code>, <code>hsla()</code>, <code>transparent</code></td>
 								<td><?php esc_html_e( 'controls-color', 'janzeman-shared-albums-for-google-photos' ); ?></td>
 							</tr>

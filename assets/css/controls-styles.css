@@ -456,7 +456,8 @@
 	mask: url('../images/controls/play.svg') center / contain no-repeat;
 }
 [data-jzsa-controls-style]:not([data-jzsa-controls-style="classic"]) .plyr__controls button.plyr__control:not(.plyr__control--overlaid) {
-	border: 1px solid var(--jzsa-new-control-border);
+	--jzsa-video-ring: color-mix(in srgb, var(--jzsa-video-controls-color) 60%, transparent);
+	border: 1px solid var(--jzsa-video-ring, var(--jzsa-new-control-border));
 	border-radius: var(--jzsa-new-control-video-radius);
 	background-color: var(--jzsa-new-control-surface);
 }
@@ -475,7 +476,7 @@
 	display: block;
 	width: var(--jzsa-new-control-video-glyph);
 	height: var(--jzsa-new-control-video-glyph);
-	background: #fff;
+	background: var(--jzsa-video-controls-color, #fff);
 	-webkit-mask-position: center;
 	mask-position: center;
 	-webkit-mask-repeat: no-repeat;
