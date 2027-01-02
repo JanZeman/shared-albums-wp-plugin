@@ -3239,9 +3239,9 @@ class JZSA_Admin_Pages {
 
 				  <div class="jzsa-sample-card">
 						<h3 data-jzsa-anchor="per-box-text-alignment"><?php echo 'Sample 85: ' . esc_html__( 'Per-Box Text Alignment', 'janzeman-shared-albums-for-google-photos' ); ?></h3>
-						<p><?php esc_html_e( 'Each info box can have its own alignment: write {left}, {center} or {right} into its text. This overrides the global info-text-align for that box only. Here info-top is left-aligned, info-top-secondary is centered, and info-bottom is right-aligned.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
+						<p><?php esc_html_e( 'Each info box can have its own alignment: write {left}, {center} or {right} into its text. This overrides the global info-text-align for that box only. Here info-top is centered, info-top-secondary is left-aligned, and info-bottom is right-aligned.', 'janzeman-shared-albums-for-google-photos' ); ?></p>
 						<?php
-							$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="slider" viewer="lightbox" start-at="5" width="384" corner-radius="16" info-top="{left}This text is left-aligned. This text is left-aligned." info-top-secondary="{center}This text is centered. This text is centered." info-bottom="{right}This text is right-aligned. This text is right-aligned." info-font-size="14" info-wrap="true"]';
+							$sample_shortcode = '[jzsa-album link="' . $info_sample_link . '" mode="slider" viewer="lightbox" start-at="5" width="384" corner-radius="16" info-top="{center}This text is centered." info-top-secondary="{left}This text is left-aligned. This text is left-aligned. This text is left-aligned." info-bottom="{right}This text is right-aligned. This text is right-aligned. This text is right-aligned." info-font-size="14" info-wrap="true"]';
 						?>
 						<div class="jzsa-code-block">
 							<code><?php echo esc_html( $sample_shortcode ); ?></code>
